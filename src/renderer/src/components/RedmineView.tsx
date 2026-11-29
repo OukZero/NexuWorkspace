@@ -106,7 +106,8 @@ export function RedmineView(): ReactNode {
   const states = days.map((d) => stateOf(d, today))
   const count = (s: State): number => states.filter((x) => x === s).length
 
-  const yMax = Math.max(8, ...days.map((d) => Math.max(d.max, d.spent, (mine[d.day]?.total ?? 0) + 0))) * 1.08
+  // la barra fantasma se apila sobre lo imputado: el eje debe cubrir imputado + pendiente o el gráfico se corta por arriba
+  const yMax = Math.max(8, ...days.map((d) => Math.max(d.max, d.spent + (mine[d.day]?.pending ?? 0), mine[d.day]?.total ?? 0))) * 1.08
   const pct = (h: number): string => `${Math.min(100, (h / yMax) * 100)}%`
 
   const [y, m] = month.split('-').map(Number)

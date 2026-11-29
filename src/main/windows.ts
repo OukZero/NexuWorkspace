@@ -260,7 +260,8 @@ export function createWindows(): void {
     const launcher = path.join(app.getAppPath(), 'tools', 'launch.ps1')
     win.setAppDetails({
       appId: APP_ID,
-      appIconPath: iconPath,
+      // empaquetada, resources/ queda dentro de app.asar y el shell de Windows no lee ahí: se usa el icono incrustado en el .exe
+      appIconPath: app.isPackaged ? process.execPath : iconPath,
       appIconIndex: 0,
       relaunchDisplayName: 'Nexu Workspace',
       // en desarrollo, fijarla en la barra la reabre compilando los últimos cambios
