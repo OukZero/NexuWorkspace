@@ -1,10 +1,13 @@
 import { Notification } from 'electron'
+import { existsSync } from 'fs'
+import path from 'path'
 import type { AppNotification, NotificationKind } from '../shared/types'
 import { commit, getDb, uid } from './db'
 import { forward } from './features/telegram/service'
 import { emit, getMain, showWin } from './windows'
 
 const MAX = 100
+const ICON = path.join(__dirname, '../../resources/icon.png')
 
 interface Opts {
   kind: NotificationKind
@@ -30,7 +33,8 @@ export function notify({ kind, title, body, goto, os = true, flash = false, tg =
   commit()
   if (tg) forward(item)
   if (!os) return
-  const n = new Notification({ title, body })
+  // icono explícito: sin él Windows usa el del acceso directo (o el de Electron en desarrollo)
+  const n = new Notification({ title, body, ...(existsSync(ICON) ? { icon: ICON } : {}) })
   n.on('click', () => {
     markRead(item.id)
     if (onClick) return onClick()

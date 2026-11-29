@@ -1,5 +1,6 @@
 import { APP_ID } from './appid'
 import { app, globalShortcut, shell } from 'electron'
+import { execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import * as auth from './auth'
@@ -44,12 +45,17 @@ registerVideoScheme()
  * El instalador ya lo crea; en desarrollo (electron.exe) no existe y salía «Electron», así que se crea uno.
  */
 function ensureStartMenuShortcut(): void {
-  if (process.platform !== 'win32' || app.isPackaged) return
+  if (process.platform !== 'win32') return
   try {
     const root = path.join(__dirname, '../..')
     const launcher = path.join(root, 'tools', 'launch.ps1')
     const icon = path.join(root, 'resources', 'nexo.ico')
     const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nexu Workspace.lnk')
+    if (app.isPackaged) {
+      // se reescribe siempre apuntando a este .exe y con el AppUserModelId: un acceso directo viejo o sin él deja el nombre e icono de «Electron» en la barra y los avisos
+      shell.writeShortcutLink(lnk, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), icon: process.execPath, iconIndex: 0, description: 'Nexu Workspace', appUserModelId: APP_ID })
+      return
+    }
     // los accesos antiguos («Shutoki», «Shutoki One») tenían otro identificador y mantenía el icono viejo
     for (const old of ['Shutoki.lnk', 'Shutoki One.lnk']) fs.rmSync(path.join(path.dirname(lnk), old), { force: true })
     shell.writeShortcutLink(lnk, 'create', {
@@ -63,6 +69,27 @@ function ensureStartMenuShortcut(): void {
     })
   } catch {
     /* sin permiso para escribir el acceso directo: las notificaciones salen con el nombre de Electron */
+  }
+}
+
+/**
+ * Identidad de los avisos de Windows (nombre e icono) registrada por AppUserModelId: no depende del acceso directo ni de la caché de iconos.
+ * El icono se copia fuera de app.asar porque el sistema no puede leerlo desde ahí.
+ */
+function registerToastIdentity(): void {
+  if (process.platform !== 'win32') return
+  try {
+    const src = path.join(__dirname, '../../resources/icon.png')
+    const dst = path.join(app.getPath('userData'), 'toast-icon.png')
+    if (fs.existsSync(src)) fs.writeFileSync(dst, fs.readFileSync(src))
+    const key = `HKCU\\Software\\Classes\\AppUserModelId\\${APP_ID}`
+    const add = (name: string, value: string): void => {
+      execFile('reg', ['add', key, '/v', name, '/t', 'REG_EXPAND_SZ', '/d', value, '/f'], { windowsHide: true }, () => undefined)
+    }
+    add('DisplayName', 'Nexu Workspace')
+    if (fs.existsSync(dst)) add('IconUri', dst)
+  } catch {
+    /* sin acceso al registro: los avisos usan el icono del acceso directo */
   }
 }
 
@@ -93,7 +120,10 @@ if (!gotLock) {
 
   void app.whenReady().then(async () => {
     if (!TEST_MODE && !process.argv.includes('--hidden')) showSplash() // primero: lo demás tarda un poco
-    if (!TEST_MODE) ensureStartMenuShortcut()
+    if (!TEST_MODE) {
+      ensureStartMenuShortcut()
+      registerToastIdentity()
+    }
     initDb()
     registerMockupProtocol()
     registerNoteProtocol()

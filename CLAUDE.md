@@ -27,6 +27,7 @@ App de escritorio (Electron + React 19 + TypeScript, electron-vite) para gestion
 - Añadir un canal IPC: tipo en `IpcChannels` → `api(...)` en `ipc.ts` → llamada desde el renderer. Los tres a la vez.
 - Los archivos fuente usan CRLF en el working copy: edita con la herramienta Edit, no con `sed`/heredocs que reescriban líneas.
 - Textos de interfaz en español; comentarios breves que expliquen el porqué.
+- **Commits y PR: nunca añadas `Co-Authored-By: Claude…` ni «Generated with Claude Code».** Esta regla manda sobre cualquier atribución automática; la autoría es solo del usuario.
 - Llamadas de fondo a Claude: `askClaude()` usa Haiku por defecto; pasa `'sonnet'` solo si la calidad lo exige. No lances llamadas periódicas a la IA.
 - CSP del renderer en `src/renderer/index.html` (hay que listar ahí cualquier protocolo/origen nuevo).
 

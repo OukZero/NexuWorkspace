@@ -1571,6 +1571,22 @@ html .subbar .tab.plus { padding: 6px 9px; background: none; border-style: dashe
 .rm-empty b { color: var(--text); }
 .rm-empty svg { color: var(--line2); }
 @media (max-width: 1100px) { .rm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* que nada se salga de su tarjeta al achicar la ventana: el anillo pasa a otra línea, los KPI se reparten solos y el gráfico recorta */
+.rm-top > *, .rm-kpis > *, .rm-card { min-width: 0; }
+.rm-top { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+@media (max-width: 1280px) { .rm-top { grid-template-columns: minmax(0, 1fr); } }
+.rm-kpis { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.rm-ringcard { flex-wrap: wrap; justify-content: center; }
+.rm-legend { min-width: 0; flex: 1 1 150px; }
+.rm-legend > div { overflow-wrap: anywhere; }
+.rm-kpi b, .rm-kpi small, .rm-kpi span { overflow-wrap: anywhere; }
+.rm-kpi b { font-size: clamp(20px, 2.2vw, 26px); }
+.rm-card:has(.rm-chart), .rm-card:has(.rm-cal) { overflow: hidden; }
+.rm-chart { min-width: 0; gap: clamp(1px, .4vw, 4px); }
+.rm-col > span { overflow: hidden; text-overflow: clip; font-size: clamp(8px, .8vw, 10.5px); }
+.rm-plot { overflow: hidden; }
+.rm-cal > * { min-width: 0; }
+.rm-day { overflow: hidden; padding: 6px clamp(3px, .6vw, 8px); }
 
 /* Menú lateral ancho: marca, secciones con nombre, tarea activa y perfil abajo (se reduce a la barra de iconos) */
 html .side.rail-side.wide { width: 236px; padding: 14px 10px 10px; align-items: stretch; gap: 0; border-radius: 20px; }
