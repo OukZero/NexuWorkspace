@@ -68,6 +68,8 @@ create table if not exists public.plaza_layout (
   updated_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now()
 );
+-- orientación de las sillas (se añade a las instalaciones anteriores)
+alter table public.plaza_layout add column if not exists rot text[];
 alter table public.plaza_layout enable row level security;
 drop policy if exists "oficina visible" on public.plaza_layout;
 create policy "oficina visible" on public.plaza_layout for select to authenticated using (true);

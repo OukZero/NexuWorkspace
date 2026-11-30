@@ -625,7 +625,7 @@ export function App(): ReactNode {
         <div className="scroll">
           <section id="view">
             {socialOn && (
-              <div style={{ display: view === 'social' ? 'contents' : 'none' }}>
+              <div className={view === 'social' ? 'soc-on' : undefined} style={{ display: view === 'social' ? 'contents' : 'none' }}>
                 <ErrorBoundary>
                   <SocialView />
                 </ErrorBoundary>

@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { chairFacing, PLAZA_COLS, PLAZA_ROWS, PLAZA_WALLS } from '../../../shared/plazaMap'
+import { chairFacing, type ChairFace, deskGet, PLAZA_COLS, PLAZA_ROWS, PLAZA_WALLS } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
 
 /** Dibujo de la oficina: suelo y paredes en una capa y cada mueble como un sprite SVG con el mismo trazo oscuro que los personajes. */
@@ -28,25 +28,50 @@ interface Prop {
   /** suelo bajo el mueble: los escritorios sobre madera se dibujan como mesas de reunión */
   floor: string
   /** orientación de las sillas: 'u' de espaldas (mira al escritorio de arriba), 'd' de frente */
-  face: 'u' | 'd'
+  face: ChairFace
+  /** diseño de la pantalla (p programador, m marketing, g diseño, e correo); vacío = el de serie */
+  scr: string
+  /** ordenador encendido: hay alguien sentado a su lado */
+  on: boolean
+  /** accesorios por celda del escritorio (bit 1 teclado, bit 2 alfombrilla) */
+  acc: number[]
+  /** monitor de cada celda de un escritorio vacío (0 ninguno · 1 monitor · 2 doble · 3 portátil) */
+  mons: number[]
+  /** tramo de un escritorio vertical: one · top · mid · bot */
+  v: string
+  /** pieza espejada (girada a mano) */
+  flip: boolean
+  /** lámpara encendida (L, l) */
+  lit: boolean
 }
 /** Cuánto sobresale cada mueble por encima de su celda (pantallas, hojas, respaldo, copa), en celdas. */
-const RISE: Record<string, number> = { T: 0.85, U: 0.6, W: 0.85, V: 0.8, P: 0.9, F: 0.75, Y: 0.75, A: 1.3, Z: 0.55, S: 0.4, B: 0.9, M: 0.25, K: 0.6, L: 1, C: 0.5, H: 0.6, J: 0.3 }
+const RISE: Record<string, number> = { T: 0.85, U: 0.6, W: 0.85, V: 0.8, P: 0.9, F: 0.75, Y: 0.75, A: 1.3, Z: 0.55, p: 1.35, b: 1.1, u: 0.35, m: 0.3, n: 0.25, l: 0.5, i: 0.45, y: 0.1, o: 0.05, S: 0.4, B: 0.9, M: 0.25, K: 0.6, L: 1, X: 1.3, D: 0.85, I: 0.85, C: 0.5, H: 0.6, J: 0.3 }
 /** Los que se unen en un solo sprite cuando hay varias celdas seguidas. */
-const MERGE = 'TUWSBMKCHJ'
+const MERGE = 'TUWSBMKCHJmD'
 const CHAIRS = 'CHJ'
 
-function props(l: PlazaLayout): Prop[] {
+function props(l: PlazaLayout, seated: ReadonlySet<string>, lamps: ReadonlySet<string>): Prop[] {
   const out: Prop[] = []
   l.obj.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       const c = row[x]!
       if (!RISE[c]) continue
-      const face = CHAIRS.includes(c) ? chairFacing(l.obj, x, y) : 'd'
+      const face = CHAIRS.includes(c) ? chairFacing(l.obj, x, y, l.rot) : 'd'
       let n = 1
       // las sillas contiguas solo se unen si miran igual
-      if (MERGE.includes(c)) while (row[x + n] === c && (!CHAIRS.includes(c) || chairFacing(l.obj, x + n, y) === face)) n++
-      out.push({ ch: c, x, y, n, floor: l.floor[y]?.[x] ?? '.', face })
+      if (MERGE.includes(c)) while (row[x + n] === c && (!CHAIRS.includes(c) || chairFacing(l.obj, x + n, y, l.rot) === face)) n++
+      let on = false
+      // encendido si hay alguien sentado al lado o si se encendió a mano (la propia celda del escritorio)
+      for (let i = 0; i < n && !on; i++) for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]] as const) on ||= seated.has(`${x + i + dx},${y + dy}`)
+      const desk = 'TUWVDI'.includes(c)
+      const info = (i: number): ReturnType<typeof deskGet> => deskGet(c, l.rot?.[y]?.[x + i] ?? '.')
+      const scr = desk ? ['', 'p', 'm', 'g', 'e'][info(0).d]! : ''
+      const acc = desk ? Array.from({ length: n }, (_, i) => info(i).a & 3) : []
+      const mons = desk ? Array.from({ length: n }, (_, i) => info(i).mon) : []
+      const v = c === 'I' ? (l.obj[y - 1]?.[x] === c ? (l.obj[y + 1]?.[x] === c ? 'mid' : 'bot') : l.obj[y + 1]?.[x] === c ? 'top' : 'one') : ''
+      const r0 = l.rot?.[y]?.[x] ?? '.'
+      const flip = desk ? (info(0).a & 4) > 0 : !CHAIRS.includes(c) && r0 === 'x'
+      out.push({ ch: c, x, y, n, floor: l.floor[y]?.[x] ?? '.', face, scr, on, acc, mons, v, flip, lit: lamps.has(`${x},${y}`) })
       x += n - 1
     }
   })
@@ -74,8 +99,64 @@ const Mug = ({ w, R }: { w: number; R: number }): ReactNode => (
   </>
 )
 
+/** Contenido de un monitor: apagado es negro; encendido muestra el diseño elegido o el degradado de serie. */
+function Display({ x, y, w, h, d, on, grad }: { x: number; y: number; w: number; h: number; d: string; on: boolean; grad: string }): ReactNode {
+  if (!on) {
+    return (
+      <>
+        <rect x={x} y={y} width={w} height={h} rx="1.5" fill="#0b0d18" />
+        <path d={`M${x + 1} ${y + h - 1}L${x + w * 0.55} ${y + 1}h${w * 0.2}L${x + w * 0.2} ${y + h - 1}z`} fill="#fff" opacity=".07" />
+      </>
+    )
+  }
+  const u = (f: number): number => x + w * f
+  const v = (f: number): number => y + h * f
+  switch (d) {
+    case 'p': // programador: editor oscuro con código
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={h} rx="1.5" fill="#12172b" />
+          <path d={`M${u(0.1)} ${v(0.2)}h${w * 0.3}`} stroke="#c678dd" strokeWidth="1.6" strokeLinecap="round" />
+          <path d={`M${u(0.2)} ${v(0.45)}h${w * 0.5}`} stroke="#61afef" strokeWidth="1.6" strokeLinecap="round" />
+          <path d={`M${u(0.2)} ${v(0.7)}h${w * 0.35}`} stroke="#98c379" strokeWidth="1.6" strokeLinecap="round" />
+          <path d={`M${u(0.1)} ${v(0.9)}h${w * 0.2}`} stroke="#e5c07b" strokeWidth="1.6" strokeLinecap="round" />
+        </>
+      )
+    case 'm': // marketing: gráfico de barras
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={h} rx="1.5" fill="#fff4ea" />
+          {[0.35, 0.6, 0.45, 0.85].map((a, i) => (
+            <rect key={i} x={u(0.12 + i * 0.22)} y={v(0.92 - a * 0.8)} width={w * 0.15} height={h * a * 0.8} fill={['#ff8a5c', '#ffb86c', '#43b9a0', '#6a7cf5'][i]} />
+          ))}
+          <path d={`M${u(0.08)} ${v(0.5)}L${u(0.4)} ${v(0.3)}L${u(0.6)} ${v(0.4)}L${u(0.92)} ${v(0.1)}`} fill="none" stroke="#2a2f4a" strokeWidth="1.2" />
+        </>
+      )
+    case 'g': // diseño: formas sobre lienzo
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={h} rx="1.5" fill="#2b2540" />
+          <circle cx={u(0.3)} cy={v(0.42)} r={h * 0.25} fill="#ff6fa8" />
+          <rect x={u(0.5)} y={v(0.2)} width={w * 0.3} height={h * 0.4} fill="#6fe0ff" />
+          <path d={`M${u(0.2)} ${v(0.9)}l${w * 0.2} -${h * 0.3}l${w * 0.2} ${h * 0.3}z`} fill="#ffd166" />
+        </>
+      )
+    case 'e': // correo: bandeja de entrada
+      return (
+        <>
+          <rect x={x} y={y} width={w} height={h} rx="1.5" fill="#eaf1ff" />
+          <rect x={u(0.12)} y={v(0.15)} width={w * 0.76} height={h * 0.3} rx="1" fill="#fff" stroke="#6a7cf5" strokeWidth="1" />
+          <path d={`M${u(0.12)} ${v(0.15)}l${w * 0.38} ${h * 0.15}l${w * 0.38} -${h * 0.15}`} fill="none" stroke="#6a7cf5" strokeWidth="1" />
+          <path d={`M${u(0.12)} ${v(0.62)}h${w * 0.6}M${u(0.12)} ${v(0.84)}h${w * 0.45}`} stroke="#9aa3c4" strokeWidth="1.6" strokeLinecap="round" />
+        </>
+      )
+    default:
+      return <rect x={x} y={y} width={w} height={h} rx="1.5" fill={grad} />
+  }
+}
+
 /** T: doble pantalla en la oficina; sobre madera, una mesa con papeles. */
-function Desk({ n, office }: { n: number; office: boolean }): ReactNode {
+function Desk({ n, office, scr, on }: { n: number; office: boolean; scr: string; on: boolean }): ReactNode {
   const w = n * T
   const R = RISE.T! * T
   return (
@@ -87,10 +168,10 @@ function Desk({ n, office }: { n: number; office: boolean }): ReactNode {
           <g key={i}>
             <rect x={cx - 3} y={R + 1} width="6" height="8" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
             <rect x={cx - 19} y={R - 15} width="18" height="17" rx="2.5" fill="#1a1d33" stroke={OL} strokeWidth="2" />
-            <rect x={cx - 17} y={R - 13} width="14" height="12" rx="1.5" fill="url(#plz-scr0)" />
+            <Display x={cx - 17} y={R - 13} w={14} h={12} d={scr} on={on} grad="url(#plz-scr0)" />
             <rect x={cx + 1} y={R - 15} width="18" height="17" rx="2.5" fill="#1a1d33" stroke={OL} strokeWidth="2" />
-            <rect x={cx + 3} y={R - 13} width="14" height="12" rx="1.5" fill="url(#plz-scr1)" />
-            <path d={`M${cx - 15} ${R - 9}h8M${cx - 15} ${R - 5}h5M${cx + 5} ${R - 9}h9M${cx + 5} ${R - 5}h6`} stroke="#fff" strokeOpacity=".6" strokeWidth="1.6" strokeLinecap="round" />
+            <Display x={cx + 3} y={R - 13} w={14} h={12} d={scr} on={on} grad="url(#plz-scr1)" />
+            {on && !scr && <path d={`M${cx - 15} ${R - 9}h8M${cx - 15} ${R - 5}h5M${cx + 5} ${R - 9}h9M${cx + 5} ${R - 5}h6`} stroke="#fff" strokeOpacity=".6" strokeWidth="1.6" strokeLinecap="round" />}
             <rect x={cx - 11} y={R + 13} width="22" height="6" rx="2" fill="#cfd5ea" stroke={OL} strokeWidth="1.5" />
           </g>
         ) : (
@@ -106,7 +187,7 @@ function Desk({ n, office }: { n: number; office: boolean }): ReactNode {
 }
 
 /** U: escritorio claro con portátil. */
-function LaptopDesk({ n }: { n: number }): ReactNode {
+function LaptopDesk({ n, scr, on }: { n: number; scr: string; on: boolean }): ReactNode {
   const w = n * T
   const R = RISE.U! * T
   return (
@@ -117,8 +198,8 @@ function LaptopDesk({ n }: { n: number }): ReactNode {
         return (
           <g key={i}>
             <path d={`M${cx - 12} ${R + 12}l2 -19h20l2 19z`} fill="#2b3150" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
-            <path d={`M${cx - 9.5} ${R + 10}l1.5 -15h16l1.5 15z`} fill="url(#plz-scr2)" />
-            <circle cx={cx} cy={R + 1} r="2.2" fill="#fff" opacity=".7" />
+            {scr || !on ? <Display x={cx - 8} y={R - 4} w={16} h={13} d={scr} on={on} grad="url(#plz-scr2)" /> : <path d={`M${cx - 9.5} ${R + 10}l1.5 -15h16l1.5 15z`} fill="url(#plz-scr2)" />}
+            {on && !scr && <circle cx={cx} cy={R + 1} r="2.2" fill="#fff" opacity=".7" />}
             <rect x={cx - 15} y={R + 12} width="30" height="6" rx="2" fill="#cfd5ea" stroke={OL} strokeWidth="1.5" />
             <path d={`M${cx - 9} ${R + 15}h18`} stroke="#8a93b4" strokeWidth="1.5" strokeDasharray="2 2" />
           </g>
@@ -130,7 +211,7 @@ function LaptopDesk({ n }: { n: number }): ReactNode {
 }
 
 /** W: escritorio gaming con tira RGB, monitor panorámico, teclado luminoso y torre. */
-function GamingDesk({ n }: { n: number }): ReactNode {
+function GamingDesk({ n, scr, on }: { n: number; scr: string; on: boolean }): ReactNode {
   const w = n * T
   const R = RISE.W! * T
   const tower = n >= 2
@@ -141,8 +222,8 @@ function GamingDesk({ n }: { n: number }): ReactNode {
       <DeskBase w={w} R={R} top="#2b2e4a" front="#191b30" edge="url(#plz-rgb)" />
       <rect x={mx + mw / 2 - 3} y={R + 1} width="6" height="8" fill="#14162b" stroke={OL} strokeWidth="1.5" />
       <rect x={mx} y={R - 18} width={mw} height="21" rx="3" fill="#10121f" stroke={OL} strokeWidth="2" />
-      <rect x={mx + 2} y={R - 16} width={mw - 4} height="17" rx="2" fill="url(#plz-scr2)" />
-      <path d={`M${mx + 6} ${R - 11}h${mw * 0.3}M${mx + 6} ${R - 6}h${mw * 0.2}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
+      <Display x={mx + 2} y={R - 16} w={mw - 4} h={17} d={scr} on={on} grad="url(#plz-scr2)" />
+      {on && !scr && <path d={`M${mx + 6} ${R - 11}h${mw * 0.3}M${mx + 6} ${R - 6}h${mw * 0.2}`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />}
       <rect x={mx + 2} y={R - 2} width={mw - 4} height="2" fill="url(#plz-rgb)" />
       <rect x={mx + mw / 2 - 12} y={R + 12} width="24" height="6" rx="2" fill="#0f1120" stroke={OL} strokeWidth="1.5" />
       <rect x={mx + mw / 2 - 9} y={R + 14} width="18" height="2" fill="url(#plz-rgb)" />
@@ -159,7 +240,7 @@ function GamingDesk({ n }: { n: number }): ReactNode {
 }
 
 /** V: pantalla de pie (para presentaciones). */
-function Screen(): ReactNode {
+function Screen({ scr, on }: { scr: string; on: boolean }): ReactNode {
   const R = RISE.V! * T
   return (
     <>
@@ -167,9 +248,13 @@ function Screen(): ReactNode {
       <ellipse cx="20" cy={R + 33} rx="11" ry="3" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
       <rect x="18" y="30" width="4" height={R + 4} fill="#8a92aa" stroke={OL} strokeWidth="1" />
       <rect x="2" y="2" width="36" height="30" rx="3" fill="#1a1d33" stroke={OL} strokeWidth="2" />
-      <rect x="5" y="5" width="30" height="24" rx="2" fill="url(#plz-scr1)" />
-      <path d="M5 24Q13 16 20 22T35 18V29H5z" fill="#fff" opacity=".22" />
-      <circle cx="27" cy="12" r="3" fill="#fff" opacity=".6" />
+      <Display x={5} y={5} w={30} h={24} d={scr} on={on} grad="url(#plz-scr1)" />
+      {on && !scr && (
+        <>
+          <path d="M5 24Q13 16 20 22T35 18V29H5z" fill="#fff" opacity=".22" />
+          <circle cx="27" cy="12" r="3" fill="#fff" opacity=".6" />
+        </>
+      )}
     </>
   )
 }
@@ -390,23 +475,142 @@ function Counter({ n }: { n: number }): ReactNode {
   )
 }
 
-function Lamp(): ReactNode {
+/** Monitor suelto sobre un escritorio vacío: 1 monitor, 2 doble, 3 portátil; sin teclado ni tazas. */
+function BareMonitor({ cx, R, mon, scr, on }: { cx: number; R: number; mon: number; scr: string; on: boolean }): ReactNode {
+  if (mon === 1)
+    return (
+      <g>
+        <rect x={cx - 3} y={R + 1} width="6" height="8" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
+        <rect x={cx - 6} y={R + 8} width="12" height="3" rx="1.5" fill="#2a2f4a" stroke={OL} strokeWidth="1.2" />
+        <rect x={cx - 14} y={R - 17} width="28" height="20" rx="2.5" fill="#1a1d33" stroke={OL} strokeWidth="2" />
+        <Display x={cx - 12} y={R - 15} w={24} h={16} d={scr} on={on} grad="url(#plz-scr1)" />
+      </g>
+    )
+  if (mon === 2)
+    return (
+      <g>
+        <rect x={cx - 3} y={R + 1} width="6" height="8" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
+        <rect x={cx - 19} y={R - 15} width="18" height="17" rx="2.5" fill="#1a1d33" stroke={OL} strokeWidth="2" />
+        <Display x={cx - 17} y={R - 13} w={14} h={12} d={scr} on={on} grad="url(#plz-scr0)" />
+        <rect x={cx + 1} y={R - 15} width="18" height="17" rx="2.5" fill="#1a1d33" stroke={OL} strokeWidth="2" />
+        <Display x={cx + 3} y={R - 13} w={14} h={12} d={scr} on={on} grad="url(#plz-scr1)" />
+      </g>
+    )
+  if (mon === 3)
+    return (
+      <g>
+        <path d={`M${cx - 12} ${R + 12}l2 -19h20l2 19z`} fill="#2b3150" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+        <Display x={cx - 8} y={R - 4} w={16} h={13} d={scr} on={on} grad="url(#plz-scr2)" />
+        <rect x={cx - 15} y={R + 12} width="30" height="6" rx="2" fill="#cfd5ea" stroke={OL} strokeWidth="1.5" />
+      </g>
+    )
+  return null
+}
+
+/** D: escritorio horizontal vacío; los monitores y accesorios se le añaden aparte. */
+function BareDesk({ n, scr, on, mons }: { n: number; scr: string; on: boolean; mons: number[] }): ReactNode {
+  const w = n * T
+  const R = RISE.D! * T
+  return (
+    <>
+      <DeskBase w={w} R={R} top="#a97c50" front="#6a4630" />
+      {mons.map((m, i) => (
+        <BareMonitor key={i} cx={i * T + T / 2} R={R} mon={m} scr={scr} on={on} />
+      ))}
+    </>
+  )
+}
+
+/** I: tramo de escritorio vertical (visto de lado); un tramo por celda, con el monitor mirando a la izquierda (o a la derecha si se espeja). */
+function VDesk({ v, mon, acc, on }: { v: string; mon: number; acc: number; on: boolean }): ReactNode {
+  const R = RISE.I! * T
+  const top = v === 'top' || v === 'one'
+  const bot = v === 'bot' || v === 'one'
+  const y0 = top ? R + 4 : R
+  const y1 = bot ? R + 34 : R + T
+  const m3 = mon === 3
+  return (
+    <>
+      {bot && <rect x="8" y={R + 34} width="26" height="7" rx="3" fill="#000" opacity=".3" />}
+      {bot && <rect x="8" y={y1 - 6} width="26" height="12" rx="3" fill="#6a4630" stroke={OL} strokeWidth="2" />}
+      <rect x="7" y={y0} width="26" height={y1 - y0} rx={top || bot ? 5 : 0} fill="#a97c50" stroke={top || bot ? OL : 'none'} strokeWidth="2" />
+      {!top && !bot && <path d={`M7 ${y0}V${y1}M33 ${y0}V${y1}`} stroke={OL} strokeWidth="2" />}
+      {top && !bot && <path d={`M7 ${y0 + 4}V${y1}M33 ${y0 + 4}V${y1}`} stroke={OL} strokeWidth="2" />}
+      {bot && !top && <path d={`M7 ${y0}V${y1 - 4}M33 ${y0}V${y1 - 4}`} stroke={OL} strokeWidth="2" />}
+      <path d={`M10 ${y0 + 3}V${y1 - 4}`} stroke="#fff" strokeOpacity=".2" strokeWidth="2.5" strokeLinecap="round" />
+      {acc & 1 ? (
+        <g>
+          <rect x="9" y={R + 6} width="8" height="22" rx="2" fill="#e8ecf8" stroke={OL} strokeWidth="1.4" />
+          <path d={`M12 ${R + 9}v16M15 ${R + 9}v16`} stroke="#8a93b4" strokeWidth="1.2" strokeDasharray="2 1.5" />
+        </g>
+      ) : null}
+      {acc & 2 ? (
+        <g>
+          <rect x="21" y={R + 24} width="10" height="12" rx="3" fill="#3b3a7a" stroke={OL} strokeWidth="1.4" />
+          <ellipse cx="26" cy={R + 30} rx="2.2" ry="3" fill="#f4f6fc" stroke={OL} strokeWidth="1" />
+        </g>
+      ) : null}
+      {mon > 0 && (
+        <g>
+          {mon === 2 && <path d={`M17 ${R - 8}L26 ${R - 12}V${R + 3}L17 ${R + 7}z`} fill={on ? 'url(#plz-scr0)' : '#0b0d18'} stroke={OL} strokeWidth="1.6" strokeLinejoin="round" />}
+          <rect x="22" y={R + 17} width="3" height="6" fill="#2a2f4a" stroke={OL} strokeWidth="1" />
+          <path d={`M14 ${R + (m3 ? 6 : 2)}L26 ${R - (m3 ? 1 : 4)}V${R + (m3 ? 12 : 17)}L14 ${R + (m3 ? 18 : 21)}z`} fill={on ? 'url(#plz-scr1)' : '#0b0d18'} stroke={OL} strokeWidth="1.8" strokeLinejoin="round" />
+          <path d={`M26 ${R - (m3 ? 1 : 4)}L30 ${R - (m3 ? 0 : -1)}V${R + (m3 ? 11 : 16)}L26 ${R + (m3 ? 12 : 17)}z`} fill="#1a1d33" stroke={OL} strokeWidth="1.4" strokeLinejoin="round" />
+        </g>
+      )}
+    </>
+  )
+}
+
+/** X: lámpara de sala (farola alta con pantalla ancha); alumbra toda la sala. */
+function Floodlamp({ lit }: { lit: boolean }): ReactNode {
+  const R = RISE.X! * T
+  return (
+    <>
+      {lit && <ellipse cx="20" cy={R + 4} rx="34" ry="26" fill="#fff3c4" opacity=".25" />}
+      <ellipse cx="20" cy={R + 36} rx="12" ry="4" fill="#000" opacity=".3" />
+      <ellipse cx="20" cy={R + 33} rx="9" ry="3.2" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
+      <rect x="18.5" y={R + 2} width="3" height="32" fill="#8a92aa" stroke={OL} strokeWidth="1" />
+      <path d={`M5 ${R + 4}L13 ${R - 12}H27L35 ${R + 4}z`} fill={lit ? '#fff3c4' : '#6b7088'} stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      <ellipse cx="20" cy={R + 4} rx="15" ry="3.5" fill={lit ? '#fffbe6' : '#8a92aa'} stroke={OL} strokeWidth="1.5" />
+      <path d={`M13 ${R - 7}h10`} stroke="#fff" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+    </>
+  )
+}
+
+function Lamp({ lit }: { lit: boolean }): ReactNode {
   const R = RISE.L! * T
   return (
     <>
-      <circle cx="20" cy={R - 24} r="26" fill="#ffd166" opacity=".1" />
+      {lit && <circle cx="20" cy={R - 24} r="30" fill="#ffd166" opacity=".22" />}
       <ellipse cx="20" cy={R + 36} rx="11" ry="3.5" fill="#000" opacity=".3" />
       <ellipse cx="20" cy={R + 33} rx="8" ry="3" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
       <rect x="19" y={R - 18} width="2.5" height="52" fill="#8a92aa" stroke={OL} strokeWidth="1" />
-      <path d={`M8 ${R - 18}L32 ${R - 18}L27 ${R - 36}L13 ${R - 36}z`} fill="#ffd166" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      <path d={`M8 ${R - 18}L32 ${R - 18}L27 ${R - 36}L13 ${R - 36}z`} fill={lit ? '#ffd166' : '#6b7088'} stroke={OL} strokeWidth="2" strokeLinejoin="round" />
       <path d={`M14 ${R - 33}h12`} stroke="#fff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
     </>
   )
 }
 
-/** C: silla de oficina con respaldo del acento. */
-function Chair({ face }: { face: 'u' | 'd' }): ReactNode {
+/** Silla vista de perfil: el respaldo queda en el lado opuesto al que mira quien se sienta. */
+function SideChair({ face, color, tall }: { face: 'l' | 'r'; color: CSSProperties['fill']; tall?: boolean }): ReactNode {
   const R = RISE.C! * T
+  const top = tall ? R - 10 : R - 4
+  return (
+    <g transform={face === 'l' ? 'translate(40 0) scale(-1 1)' : undefined}>
+      <ellipse cx="20" cy={R + 36} rx="12" ry="3.5" fill="#000" opacity=".3" />
+      <path d={`M20 ${R + 28}l-9 7M20 ${R + 28}l9 7M20 ${R + 28}v8`} stroke={OL} strokeWidth="2" strokeLinecap="round" />
+      <rect x="18.5" y={R + 20} width="3" height="10" fill="#2a2f4a" />
+      <rect x="8" y={top} width="7" height={R + 22 - top} rx="3.5" style={{ fill: color }} stroke={OL} strokeWidth="2" />
+      <rect x="10" y={R + 16} width="22" height="7" rx="3" fill="#3a4064" stroke={OL} strokeWidth="2" />
+    </g>
+  )
+}
+
+/** C: silla de oficina con respaldo del acento. */
+function Chair({ face }: { face: ChairFace }): ReactNode {
+  const R = RISE.C! * T
+  if (face === 'l' || face === 'r') return <SideChair face={face} color={mix(55, '#1b1530')} />
   const base = (
     <>
       <ellipse cx="20" cy={R + 36} rx="12" ry="3.5" fill="#000" opacity=".3" />
@@ -439,8 +643,9 @@ function Chair({ face }: { face: 'u' | 'd' }): ReactNode {
 }
 
 /** H: silla gamer de respaldo alto con reposacabezas y laterales. */
-function GamerChair({ face }: { face: 'u' | 'd' }): ReactNode {
+function GamerChair({ face }: { face: ChairFace }): ReactNode {
   const R = RISE.H! * T
+  if (face === 'l' || face === 'r') return <SideChair face={face} color={mix(80, '#2a1630')} tall />
   const acc = { fill: mix(80, '#2a1630') }
   const base = (
     <>
@@ -501,16 +706,220 @@ function Stool(): ReactNode {
   )
 }
 
+const Pot = ({ y = 26 }: { y?: number }): ReactNode => (
+  <>
+    <ellipse cx="20" cy={y + 12} rx="11" ry="3.5" fill="#000" opacity=".3" />
+    <path d={`M10 ${y}h20l-3 12h-14z`} fill="#b8643c" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+    <rect x="9" y={y - 2} width="22" height="4" rx="2" fill="#d27a4c" stroke={OL} strokeWidth="1.5" />
+  </>
+)
+
+/** p: palmera alta de hojas arqueadas. */
+function Palm(): ReactNode {
+  const R = RISE.p! * T
+  return (
+    <>
+      <g transform={`translate(0 ${R - 14})`}>
+        <Pot />
+      </g>
+      <path d={`M20 ${R + 12}Q23 ${R - 14} 20 ${R - 30}`} fill="none" stroke="#7a5230" strokeWidth="4" strokeLinecap="round" />
+      {[-62, -30, 0, 30, 62].map((a) => (
+        <path key={a} d="M0 0Q14 -6 24 6Q12 0 0 0z" transform={`translate(20 ${R - 30}) rotate(${a - 90}) scale(1.6)`} fill="#2a8f55" stroke={OL} strokeWidth="1.2" />
+      ))}
+    </>
+  )
+}
+
+/** b: bambú en maceta, cañas verdes con nudos. */
+function Bamboo(): ReactNode {
+  const R = RISE.b! * T
+  return (
+    <>
+      <g transform={`translate(0 ${R - 14})`}>
+        <Pot />
+      </g>
+      {[13, 20, 27].map((x, i) => (
+        <g key={x}>
+          <rect x={x - 2} y={R - 30 + i * 4} width="4" height={36 - i * 4} rx="2" fill="#6fbf5c" stroke={OL} strokeWidth="1.3" />
+          <path d={`M${x - 2} ${R - 18 + i * 4}h4M${x - 2} ${R - 6}h4`} stroke={OL} strokeWidth="1" />
+          <path d={`M${x} ${R - 24 + i * 4}l7 -4`} stroke="#2a8f55" strokeWidth="2.5" strokeLinecap="round" />
+        </g>
+      ))}
+    </>
+  )
+}
+
+/** u: suculenta pequeña. */
+function Succulent(): ReactNode {
+  const R = RISE.u! * T
+  return (
+    <>
+      <g transform={`translate(0 ${R - 16})`}>
+        <Pot y={28} />
+      </g>
+      {[-50, -25, 0, 25, 50].map((a) => (
+        <ellipse key={a} cx="20" cy={R + 6} rx="3.4" ry="9" transform={`rotate(${a} 20 ${R + 14})`} fill="#58b88a" stroke={OL} strokeWidth="1.3" />
+      ))}
+    </>
+  )
+}
+
+/** m: mesa redonda de reunión. */
+function RoundTable({ n }: { n: number }): ReactNode {
+  const w = n * T
+  const R = RISE.m! * T
+  return (
+    <>
+      <ellipse cx={w / 2} cy={R + 33} rx={w / 2 - 3} ry="5" fill="#000" opacity=".3" />
+      <rect x={w / 2 - 3} y={R + 18} width="6" height="15" fill="#5b3b25" stroke={OL} strokeWidth="1.5" />
+      <ellipse cx={w / 2} cy={R + 16} rx={w / 2 - 2} ry="13" fill="#a97449" stroke={OL} strokeWidth="2" />
+      <ellipse cx={w / 2} cy={R + 14} rx={w / 2 - 8} ry="8" fill="#fff" opacity=".12" />
+    </>
+  )
+}
+
+/** n: mesita auxiliar con un libro. */
+function SideTable(): ReactNode {
+  const R = RISE.n! * T
+  return (
+    <>
+      <ellipse cx="20" cy={R + 35} rx="12" ry="3.5" fill="#000" opacity=".3" />
+      <rect x="9" y={R + 14} width="3" height="21" fill="#5b3b25" />
+      <rect x="28" y={R + 14} width="3" height="21" fill="#5b3b25" />
+      <rect x="5" y={R + 8} width="30" height="9" rx="3" fill="#c9a679" stroke={OL} strokeWidth="2" />
+      <rect x="12" y={R + 3} width="14" height="5" rx="1" fill="var(--accent)" stroke={OL} strokeWidth="1.3" />
+    </>
+  )
+}
+
+/** l: lámpara de mesa pequeña. */
+function DeskLamp({ lit }: { lit: boolean }): ReactNode {
+  const R = RISE.l! * T
+  return (
+    <>
+      <ellipse cx="20" cy={R + 35} rx="9" ry="3" fill="#000" opacity=".3" />
+      <ellipse cx="20" cy={R + 33} rx="7" ry="2.6" fill="#2a2f4a" stroke={OL} strokeWidth="1.5" />
+      <rect x="19" y={R + 8} width="2.5" height="25" fill="#8a92aa" stroke={OL} strokeWidth="1" />
+      <path d={`M10 ${R + 8}L30 ${R + 8}L26 ${R - 8}L14 ${R - 8}z`} fill={lit ? '#ffd166' : '#6b7088'} stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      {lit && <circle cx="20" cy={R} r="20" fill="#ffd166" opacity=".25" />}
+    </>
+  )
+}
+
+/** i: impresora de oficina con una hoja asomando. */
+function Printer(): ReactNode {
+  const R = RISE.i! * T
+  return (
+    <>
+      <ellipse cx="20" cy={R + 36} rx="16" ry="3.5" fill="#000" opacity=".3" />
+      <rect x="9" y={R - 2} width="22" height="9" fill="#fff" stroke={OL} strokeWidth="1.5" />
+      <path d={`M13 ${R + 2}h14M13 ${R + 5}h9`} stroke="#9aa3c4" strokeWidth="1" />
+      <rect x="4" y={R + 8} width="32" height="22" rx="4" fill="#dfe4f2" stroke={OL} strokeWidth="2" />
+      <rect x="8" y={R + 20} width="24" height="6" rx="2" fill="#8a93b4" stroke={OL} strokeWidth="1.3" />
+      <circle cx="30" cy={R + 13} r="1.8" fill="#43e0a0" />
+      <rect x="7" y={R + 12} width="10" height="3" rx="1" fill="#2a2f4a" />
+    </>
+  )
+}
+
+/** y: teclado suelto. */
+function Keyboard(): ReactNode {
+  const R = RISE.y! * T
+  return (
+    <>
+      <rect x="4" y={R + 18} width="32" height="14" rx="3" fill="#2a2f4a" stroke={OL} strokeWidth="2" />
+      {[0, 1, 2].map((r) => (
+        <path key={r} d={`M${8 + r} ${R + 22 + r * 3.2}h${24 - r * 2}`} stroke="#cfd5ea" strokeWidth="1.7" strokeDasharray="2.5 1.5" />
+      ))}
+    </>
+  )
+}
+
+/** o: alfombrilla con ratón. */
+function Mousepad(): ReactNode {
+  const R = RISE.o! * T
+  return (
+    <>
+      <rect x="5" y={R + 12} width="30" height="22" rx="5" fill="#3b3a7a" stroke={OL} strokeWidth="2" />
+      <rect x="7" y={R + 14} width="26" height="3" rx="1.5" fill="var(--accent)" opacity=".7" />
+      <ellipse cx="22" cy={R + 25} rx="4" ry="5.5" fill="#f4f6fc" stroke={OL} strokeWidth="1.5" />
+      <path d={`M22 ${R + 20}v4`} stroke={OL} strokeWidth="1" />
+    </>
+  )
+}
+
+/** Teclado y alfombrilla sueltos sobre cada celda del escritorio. */
+function DeskAcc({ p }: { p: Prop }): ReactNode {
+  const R = (RISE[p.ch] ?? 0.85) * T
+  return (
+    <>
+      {p.acc.map((a, i) => {
+        const cx = i * T + T / 2
+        return (
+          <g key={i}>
+            {a & 2 ? (
+              <g>
+                <rect x={cx + 6} y={R + 11} width="14" height="11" rx="3" fill="#3b3a7a" stroke={OL} strokeWidth="1.5" />
+                <ellipse cx={cx + 13} cy={R + 16} rx="2.3" ry="3.2" fill="#f4f6fc" stroke={OL} strokeWidth="1.2" />
+              </g>
+            ) : null}
+            {a & 1 ? (
+              <g>
+                <rect x={cx - 17} y={R + 13} width="22" height="8" rx="2" fill="#e8ecf8" stroke={OL} strokeWidth="1.5" />
+                <path d={`M${cx - 14} ${R + 16}h16M${cx - 14} ${R + 19}h16`} stroke="#8a93b4" strokeWidth="1.4" strokeDasharray="2 1.5" />
+              </g>
+            ) : null}
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
 function Art({ p }: { p: Prop }): ReactNode {
+  if (p.ch !== 'I' && p.acc.some((a) => a > 0)) {
+    return (
+      <>
+        <ArtBase p={p} />
+        <DeskAcc p={p} />
+      </>
+    )
+  }
+  return <ArtBase p={p} />
+}
+
+function ArtBase({ p }: { p: Prop }): ReactNode {
   switch (p.ch) {
     case 'T':
-      return <Desk n={p.n} office={p.floor !== 'w'} />
+      return <Desk n={p.n} office={p.floor !== 'w'} scr={p.scr} on={p.on} />
     case 'U':
-      return <LaptopDesk n={p.n} />
+      return <LaptopDesk n={p.n} scr={p.scr} on={p.on} />
     case 'W':
-      return <GamingDesk n={p.n} />
+      return <GamingDesk n={p.n} scr={p.scr} on={p.on} />
     case 'V':
-      return <Screen />
+      return <Screen scr={p.scr} on={p.on} />
+    case 'D':
+      return <BareDesk n={p.n} scr={p.scr} on={p.on} mons={p.mons} />
+    case 'I':
+      return <VDesk v={p.v} mon={p.mons[0] ?? 0} acc={p.acc[0] ?? 0} on={p.on} />
+    case 'p':
+      return <Palm />
+    case 'b':
+      return <Bamboo />
+    case 'u':
+      return <Succulent />
+    case 'm':
+      return <RoundTable n={p.n} />
+    case 'n':
+      return <SideTable />
+    case 'l':
+      return <DeskLamp lit={p.lit} />
+    case 'i':
+      return <Printer />
+    case 'y':
+      return <Keyboard />
+    case 'o':
+      return <Mousepad />
     case 'P':
       return <Monstera />
     case 'F':
@@ -530,7 +939,9 @@ function Art({ p }: { p: Prop }): ReactNode {
     case 'K':
       return <Counter n={p.n} />
     case 'L':
-      return <Lamp />
+      return <Lamp lit={p.lit} />
+    case 'X':
+      return <Floodlamp lit={p.lit} />
     default:
       return (
         <>
@@ -552,7 +963,7 @@ function Sprite({ p }: { p: Prop }): ReactNode {
     <div
       className="plaza-prop"
       // las sillas se pisan: quien se sienta mirando al escritorio queda entre el escritorio y el respaldo (se ve su espalda tras la silla)
-      style={{ left: `${(p.x / PLAZA_COLS) * 100}%`, top: `${((p.y - rise) / PLAZA_ROWS) * 100}%`, width: `${(p.n / PLAZA_COLS) * 100}%`, height: `${((1 + rise) / PLAZA_ROWS) * 100}%`, zIndex: CHAIRS.includes(p.ch) ? p.y * 10 + 4 : (p.y + 1) * 10 }}
+      style={{ left: `${(p.x / PLAZA_COLS) * 100}%`, top: `${((p.y - rise) / PLAZA_ROWS) * 100}%`, width: `${(p.n / PLAZA_COLS) * 100}%`, height: `${((1 + rise) / PLAZA_ROWS) * 100}%`, zIndex: CHAIRS.includes(p.ch) ? p.y * 10 + 4 : (p.y + 1) * 10, transform: p.flip ? 'scaleX(-1)' : undefined }}
     >
       <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">
         <Art p={p} />
@@ -625,12 +1036,25 @@ function FloorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): React
 }
 
 /** Detalle de la cara frontal (la que se ve cuando hay suelo debajo) de cada tipo de pared. */
-function WallFace({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactNode {
+/** k: aplique de pared; encendido, un halo cálido. */
+function Sconce({ px, py, lit }: { px: number; py: number; lit: boolean }): ReactNode {
+  return (
+    <g>
+      {lit && <circle cx={px + T / 2} cy={py + 16} r="17" fill="#ffd166" opacity=".3" />}
+      <rect x={px + 17} y={py + 5} width="6" height="16" rx="2" fill="#8a92aa" stroke={OL} strokeWidth="1.5" />
+      <path d={`M${px + 12} ${py + 18}h16l-3 -10h-10z`} fill={lit ? '#ffd166' : '#6b7088'} stroke={OL} strokeWidth="1.8" strokeLinejoin="round" />
+    </g>
+  )
+}
+
+function WallFace({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; lamps: ReadonlySet<string> }): ReactNode {
   const c = l.obj[y]![x]!
   const px = x * T
   const py = y * T
   const at = (dx: number, dy: number): string => l.obj[y + dy]?.[x + dx] ?? '#'
   switch (c) {
+    case 'k':
+      return <Sconce px={px} py={py} lit={lamps.has(`${x},${y}`)} />
     case 'N':
       return (
         <g>
@@ -676,6 +1100,33 @@ function WallFace({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactN
           <rect x={px + 3} y={py + T - 9} width={T - 6} height="3" rx="1" fill="#d6dbea" />
         </g>
       )
+    case 'r': // reloj
+      return (
+        <g>
+          <circle cx={px + T / 2} cy={py + 15} r="12" fill="#f4f6fc" stroke={OL} strokeWidth="2.5" />
+          <path d={`M${px + T / 2} ${py + 15}v-7M${px + T / 2} ${py + 15}l5 3`} stroke={OL} strokeWidth="2" strokeLinecap="round" />
+          {[0, 90, 180, 270].map((a) => (
+            <circle key={a} cx={px + T / 2 + Math.sin((a * Math.PI) / 180) * 9} cy={py + 15 - Math.cos((a * Math.PI) / 180) * 9} r="1" fill={OL} />
+          ))}
+        </g>
+      )
+    case 'j': // póster
+      return (
+        <g>
+          <rect x={px + 8} y={py + 3} width={T - 16} height={T - 14} rx="1.5" fill="#f4f6fc" stroke={OL} strokeWidth="2" />
+          <rect x={px + 11} y={py + 6} width={T - 22} height="9" fill="url(#plz-art)" />
+          <path d={`M${px + 11} ${py + 19}h${T - 22}M${px + 11} ${py + 23}h12`} stroke="#9aa3c4" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      )
+    case 'f': // guirnalda de luces
+      return (
+        <g>
+          <path d={`M${px} ${py + 6}Q${px + T / 2} ${py + 22} ${px + T} ${py + 6}`} fill="none" stroke={OL} strokeWidth="1.5" />
+          {[0.2, 0.5, 0.8].map((f, i) => (
+            <circle key={f} cx={px + T * f} cy={py + 6 + Math.sin(f * Math.PI) * 11} r="3" fill={['#ffd166', '#ff8ab8', '#6fe0ff'][i]} stroke={OL} strokeWidth="1" />
+          ))}
+        </g>
+      )
     case 'E':
       return (
         <g>
@@ -698,7 +1149,7 @@ function WallFace({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactN
 }
 
 /** Pared con volumen: cara frontal (zócalo y detalle del material) donde hay suelo debajo y tapa más clara donde continúa. */
-function WallTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactNode {
+function WallTile({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; lamps: ReadonlySet<string> }): ReactNode {
   const c = l.obj[y]![x]!
   const px = x * T
   const py = y * T
@@ -715,6 +1166,7 @@ function WallTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactN
         {!wall(0, -1) && <rect x={px} y={py} width={T} height="4" fill="#fff" opacity=".22" />}
         {!wall(-1, 0) && <rect x={px} y={py} width="3" height={T} fill="#fff" opacity=".12" />}
         {!wall(1, 0) && <rect x={px + T - 4} y={py} width="4" height={T} fill="#000" opacity=".25" />}
+        {c === 'k' && <circle cx={px + T / 2} cy={py + T / 2} r="7" fill={lamps.has(`${x},${y}`) ? '#ffd166' : '#6b7088'} stroke={OL} strokeWidth="1.8" />}
       </g>
     )
   }
@@ -726,16 +1178,16 @@ function WallTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactN
       <rect x={px} y={py + T * 0.62} width={T} height="2" fill="#fff" opacity=".08" />
       <rect x={px} y={py + T - 7} width={T} height="7" fill="#000" opacity=".3" />
       <path d={`M${px} ${py + 5}v${T - 12}`} stroke="#000" strokeOpacity=".16" />
-      <WallFace l={l} x={x} y={y} />
+      <WallFace l={l} x={x} y={y} lamps={lamps} />
     </g>
   )
 }
 
-function Floor({ l }: { l: PlazaLayout }): ReactNode {
+const Floor = memo(function Floor({ l, lamps }: { l: PlazaLayout; lamps: ReadonlySet<string> }): ReactNode {
   const tiles: ReactNode[] = []
   for (let y = 0; y < PLAZA_ROWS; y++) {
     for (let x = 0; x < PLAZA_COLS; x++) {
-      tiles.push(solid(l, x, y) ? <WallTile key={`${x},${y}`} l={l} x={x} y={y} /> : <FloorTile key={`${x},${y}`} l={l} x={x} y={y} />)
+      tiles.push(solid(l, x, y) ? <WallTile key={`${x},${y}`} l={l} x={x} y={y} lamps={lamps} /> : <FloorTile key={`${x},${y}`} l={l} x={x} y={y} />)
     }
   }
   return (
@@ -777,15 +1229,18 @@ function Floor({ l }: { l: PlazaLayout }): ReactNode {
       {tiles}
     </svg>
   )
-}
+})
 
-export function PlazaScene({ layout }: { layout: PlazaLayout }): ReactNode {
-  const items = useMemo(() => props(layout), [layout])
+const NONE: ReadonlySet<string> = new Set()
+/** `seated`: celdas "x,y" donde hay alguien sentado; los ordenadores de al lado se encienden. */
+/** `lamps`: celdas "x,y" de lámparas encendidas. */
+export function PlazaScene({ layout, seated = NONE, lamps = NONE }: { layout: PlazaLayout; seated?: ReadonlySet<string>; lamps?: ReadonlySet<string> }): ReactNode {
+  const items = useMemo(() => props(layout, seated, lamps), [layout, seated, lamps])
   return (
     <>
-      <Floor l={layout} />
+      <Floor l={layout} lamps={lamps} />
       {items.map((p) => (
-        <Sprite key={`${p.ch}${p.face}${p.x},${p.y}`} p={p} />
+        <Sprite key={`${p.ch}${p.face}${p.scr}${p.acc.join('')}${p.on ? 1 : 0}${p.lit ? 1 : 0}${p.flip ? 1 : 0}${p.x},${p.y}`} p={p} />
       ))}
     </>
   )

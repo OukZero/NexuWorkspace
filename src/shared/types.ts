@@ -1062,6 +1062,10 @@ export interface SocialMedia {
   cam?: boolean
   share?: boolean
   call?: boolean
+  /** interruptores que esta persona ha tocado: [clave, 1 encendido | 0 apagado, marca de tiempo]. Clave = "x,y" de una lámpara o "zN" de una sala sin lámparas */
+  lights?: [string, number, number][]
+  /** ordenadores (celdas "x,y" de escritorio) que esta persona dejó encendidos a mano */
+  pcs?: string[]
 }
 /** Mensaje de señalización WebRTC (oferta, respuesta, candidatos…) de un compañero. */
 export interface SocialRtc {
@@ -1074,6 +1078,12 @@ export interface ScreenSource {
   thumb: string
 }
 export type PresenceStatus = 'disponible' | 'ocupado' | 'reunion' | 'fuera'
+/** Diagrama compartido de la llamada: el modelo completo en JSON (quien edita lo reenvía entero). */
+export interface SocialBoard {
+  id: string
+  type: string
+  code: string
+}
 /** Reacción rápida sobre un personaje. */
 export interface SocialEmote {
   id: string
@@ -1084,10 +1094,19 @@ export interface SocialLayout {
   id: string
   obj: string[]
   floor: string[]
+  rot?: string[]
+}
+/** Imagen o nota de voz adjunta a un mensaje (data URL pequeño: viaja por el canal en tiempo real). */
+export interface SocialAttach {
+  kind: 'img' | 'voice'
+  data: string
+  /** duración de la nota de voz, en segundos */
+  secs?: number
 }
 export interface SocialSay {
   id: string
   text: string
+  attach?: SocialAttach
   /** Mensaje para toda la oficina; si no, solo lo oye quien está cerca. */
   all?: boolean
   /** Mensaje privado: solo lo ven quien lo envía y este destinatario. */
@@ -1166,15 +1185,17 @@ export interface IpcChannels {
   'social:join': { args: [string?, { x: number; y: number; sit?: boolean }?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
   'social:leave': { args: []; ret: void }
   'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
-  'social:say': { args: [string, boolean?, string?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
+  'social:say': { args: [string, boolean?, string?, SocialAttach?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
   'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa
   'social:emote': { args: [string]; ret: void }
+  'social:board': { args: [string, string]; ret: void }
+  'social:boardAi': { args: [string, string]; ret: string } // tipo de diagrama, descripción -> JSON del diagrama (una sola llamada a Haiku, solo bajo demanda)
   'social:media': { args: [SocialMedia]; ret: void } // qué medios tienes activos (visible para los demás)
   'social:rtc': { args: [string, unknown]; ret: void } // señalización WebRTC hacia un compañero
   'social:screenSources': { args: []; ret: ScreenSource[] }
   'social:screenChoose': { args: [string | null]; ret: void } // la próxima captura de pantalla usará esta fuente
-  'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[] } | null } // oficina compartida del equipo
-  'social:layoutSave': { args: [{ obj: string[]; floor: string[] }]; ret: void }
+  'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[]; rot?: string[] } | null } // oficina compartida del equipo
+  'social:layoutSave': { args: [{ obj: string[]; floor: string[]; rot?: string[] }]; ret: void }
   'window:fullscreen': { args: [boolean?]; ret: boolean } // pantalla completa de la ventana actual (sin argumento alterna); devuelve el estado nuevo
   'win:restore': { args: []; ret: void }
   'mini:resize': { args: [number, number]; ret: void } // tamaño que necesita la ventana flotante (formato completo)
@@ -1511,6 +1532,7 @@ export interface Api {
   onSocialSay(cb: (m: SocialSay) => void): Unsubscribe
   onSocialPos(cb: (m: SocialMove) => void): Unsubscribe
   onSocialEmote(cb: (m: SocialEmote) => void): Unsubscribe
+  onSocialBoard(cb: (m: SocialBoard) => void): Unsubscribe
   onSocialLayout(cb: (m: SocialLayout) => void): Unsubscribe
   onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
 }

@@ -9,6 +9,7 @@ import { getDb } from '../../db'
 import { emit } from '../../windows'
 import { activeEntry } from '../time/timer'
 import { setShareSource } from '../meetings/service'
+import { askClaude } from '../ai/summary'
 
 // La clave «publishable» es pública por diseño: la seguridad real la dan las reglas RLS de supabase/schema.sql.
 const URL = 'https://gihxzjqsijdlkalndkbc.supabase.co'
@@ -215,6 +216,9 @@ export function registerSocialIpc(): void {
       if (p.to === meId && p.id) emit('social:rtc', { id: p.id, data: p.data })
     })
     ch.on('broadcast', { event: 'emote' }, ({ payload }) => emit('social:emote', payload))
+    ch.on('broadcast', { event: 'board' }, ({ payload }) => {
+      if ((payload as { id?: string }).id !== meId) emit('social:board', payload)
+    })
     ch.on('broadcast', { event: 'layout' }, ({ payload }) => {
       if ((payload as { id?: string }).id !== meId) emit('social:layout', payload)
     })
@@ -251,10 +255,13 @@ export function registerSocialIpc(): void {
       if (room) void mine().then((m) => room?.track(m))
     }, 600)
   })
-  api('social:say', async (text, all, to) => {
+  api('social:say', async (text, all, to, attach) => {
     const id = await requireUser()
     const t = text.trim().slice(0, 240)
-    if (room && t) await room.send({ type: 'broadcast', event: 'say', payload: { id, text: t, all: all === true, ...(to ? { to } : {}) } })
+    // el canal limita el tamaño del mensaje: solo pasan data URL de imagen o audio y de tamaño razonable
+    const ok = attach && /^data:(image\/(jpeg|png|webp)|audio\/(webm|ogg|mp4))[;,]/.test(attach.data) && attach.data.length <= 190_000
+    if (attach && !ok) throw new Error('El archivo es demasiado grande o no es compatible.')
+    if (room && (t || ok)) await room.send({ type: 'broadcast', event: 'say', payload: { id, text: t, all: all === true, ...(to ? { to } : {}), ...(ok ? { attach: { kind: attach.kind === 'voice' ? 'voice' : 'img', data: attach.data, secs: attach.secs } } : {}) } })
   })
   api('social:presence', async (st, share) => {
     meStatus = STATUSES.includes(st) ? st : 'disponible'
@@ -262,7 +269,7 @@ export function registerSocialIpc(): void {
     if (room) await room.track(await mine())
   })
   api('social:media', async (md) => {
-    meMedia = { mic: md.mic === true, cam: md.cam === true, share: md.share === true, call: md.call === true }
+    meMedia = { mic: md.mic === true, cam: md.cam === true, share: md.share === true, call: md.call === true, lights: Array.isArray(md.lights) ? md.lights.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && /^(\d{1,2},\d{1,2}|z\d)$/.test(e[0]) && Number.isFinite(e[2])).slice(-40).map((e) => [e[0], e[1] ? 1 : 0, Number(e[2])] as [string, number, number]) : [], pcs: Array.isArray(md.pcs) ? md.pcs.filter((s) => typeof s === 'string' && /^\d{1,2},\d{1,2}$/.test(s)).slice(0, 24) : [] }
     if (room) await room.track(await mine())
   })
   api('social:rtc', async (to, data) => {
@@ -283,20 +290,64 @@ export function registerSocialIpc(): void {
     const e = [...emoji.trim()].slice(0, 4).join('')
     if (room && e) await room.send({ type: 'broadcast', event: 'emote', payload: { id, emoji: e } })
   })
+  api('social:board', async (type, code) => {
+    const id = await requireUser()
+    // el canal en tiempo real limita el tamaño de cada mensaje
+    if (typeof code !== 'string' || code.length > 120_000) throw new Error('El diagrama es demasiado grande para compartirlo.')
+    if (room) await room.send({ type: 'broadcast', event: 'board', payload: { id, type: String(type).slice(0, 20), code } })
+  })
+  // diagrama generado por IA a partir de una descripción: solo cuando alguien lo pide en la pizarra
+  const BOARD_SHAPES: Record<string, string> = {
+    flow: 'start, process, decision, io, subprocess, doc, db, end, note',
+    sequence: 'participant, actor',
+    class: 'class, interface, note',
+    state: 'initial, state, choice, final, note',
+    er: 'entity, note'
+  }
+  const BOARD_EDGES: Record<string, string> = { flow: 'arrow, line, dashed', sequence: 'sync, async, return', class: 'association, arrow, inherit, realize, compose, aggregate, dashed', state: 'arrow, dashed', er: '1-1, 1-N, N-1, N-N' }
+  api('social:boardAi', async (type, desc) => {
+    await requireUser()
+    const shapes = BOARD_SHAPES[type]
+    const text = String(desc ?? '').trim().slice(0, 1200)
+    if (!shapes || !text) throw new Error('Describe qué diagrama quieres.')
+    const prompt = [
+      `Genera un diagrama de tipo "${type}" en español a partir de esta descripción:`,
+      text,
+      '',
+      'Responde SOLO con un JSON válido (sin texto ni bloques de código) con esta forma:',
+      '{"nodes":[{"id":"a","shape":"...","label":"...","rows":["..."]}],"edges":[{"from":"a","to":"b","label":"...","style":"..."}]}',
+      `Formas permitidas (shape): ${shapes}. Estilos de arista (style): ${BOARD_EDGES[type]}.`,
+      '"rows" solo para class, interface y entity (atributos y métodos; usa "--" como separador). Máximo 14 nodos, etiquetas cortas. No incluyas posiciones.'
+    ].join('\n')
+    const out = await askClaude(prompt, getDb().settings.claudeCmd, 90_000)
+    const m = out.match(/\{[\s\S]*\}/)
+    if (!m) throw new Error('La IA no devolvió un diagrama válido.')
+    try {
+      JSON.parse(m[0])
+    } catch {
+      throw new Error('La IA no devolvió un diagrama válido.')
+    }
+    return m[0]
+  })
   // oficina compartida: una sola fila en Supabase; quien edita la guarda y avisa en directo a los demás
   api('social:layoutLoad', async () => {
     await requireUser()
-    const { data, error } = await sb().from('plaza_layout').select('obj, floor').eq('id', 1).maybeSingle()
-    if (error) throw fail(error.message)
-    return data ? { obj: data.obj as string[], floor: data.floor as string[] } : null
+    let res = await sb().from('plaza_layout').select('obj, floor, rot').eq('id', 1).maybeSingle()
+    // sin la columna rot (schema.sql sin actualizar) la oficina carga igual, sin orientaciones
+    if (res.error && /rot/.test(res.error.message)) res = (await sb().from('plaza_layout').select('obj, floor').eq('id', 1).maybeSingle()) as typeof res
+    if (res.error) throw fail(res.error.message)
+    const data = res.data as { obj: string[]; floor: string[]; rot?: string[] | null } | null
+    return data ? { obj: data.obj, floor: data.floor, rot: data.rot ?? undefined } : null
   })
   api('social:layoutSave', async (l) => {
     const id = await requireUser()
     // valida (tamaño y piezas conocidas) antes de guardar: nadie puede dejar la oficina rota
     const ok = applyPlazaLayout(l)
     if (!ok) throw new Error('Diseño de oficina no válido.')
-    const { error } = await sb().from('plaza_layout').upsert({ id: 1, obj: ok.obj, floor: ok.floor, updated_by: id, updated_at: new Date().toISOString() })
+    const row = { id: 1, obj: ok.obj, floor: ok.floor, updated_by: id, updated_at: new Date().toISOString() }
+    let { error } = await sb().from('plaza_layout').upsert({ ...row, rot: ok.rot })
+    if (error && /rot/.test(error.message)) error = (await sb().from('plaza_layout').upsert(row)).error
     if (error) throw new Error(`${fail(error.message).message}. Ejecuta de nuevo supabase/schema.sql para crear la tabla de la oficina.`)
-    if (room) void room.send({ type: 'broadcast', event: 'layout', payload: { id, obj: ok.obj, floor: ok.floor } })
+    if (room) void room.send({ type: 'broadcast', event: 'layout', payload: { id, obj: ok.obj, floor: ok.floor, rot: ok.rot } })
   })
 }

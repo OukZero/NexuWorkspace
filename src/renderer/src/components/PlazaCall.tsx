@@ -3,8 +3,41 @@ import type { ReactNode } from 'react'
 import type { ScreenSource, SocialPeer } from '../../../shared/types'
 import { PlazaWalker } from './PlazaWalker'
 
+/** Ventanas abiertas, de la más antigua a la más reciente: Escape cierra solo la de encima. */
+const escStack: Array<{ current: () => void }> = []
+/** Cierra la ventana con Escape (solo si es la superior). `active` permite montarla siempre y activarla según un estado. */
+export function useEscape(onClose: () => void, active = true): void {
+  const fn = useRef(onClose)
+  fn.current = onClose
+  useEffect(() => {
+    if (!active) return
+    const me = fn
+    escStack.push(me)
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || escStack[escStack.length - 1] !== me) return
+      e.preventDefault()
+      me.current()
+    }
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('keydown', key)
+      const i = escStack.indexOf(me)
+      if (i >= 0) escStack.splice(i, 1)
+    }
+  }, [active])
+}
+
+/** Aspa de cierre arriba a la derecha de una ventana. */
+export function CloseX({ onClick }: { onClick: () => void }): ReactNode {
+  return (
+    <button type="button" className="win-x" onClick={onClick} title="Cerrar (Esc)" aria-label="Cerrar">
+      ✕
+    </button>
+  )
+}
+
 /** Reproduce la voz de un compañero; el volumen lo marca la distancia (o 1 si están en la llamada). */
-export function RemoteAudio({ stream, volume }: { stream: MediaStream; volume: number }): ReactNode {
+export function RemoteAudio({ stream, volume, sink }: { stream: MediaStream; volume: number; sink?: string }): ReactNode {
   const el = useRef<HTMLAudioElement>(null)
   useEffect(() => {
     if (el.current && el.current.srcObject !== stream) el.current.srcObject = stream
@@ -12,7 +45,64 @@ export function RemoteAudio({ stream, volume }: { stream: MediaStream; volume: n
   useEffect(() => {
     if (el.current) el.current.volume = Math.max(0, Math.min(1, volume))
   }, [volume])
+  // salida de audio elegida (setSinkId no está en los tipos de DOM)
+  useEffect(() => {
+    const a = el.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null
+    void a?.setSinkId?.(sink ?? '').catch(() => undefined)
+  }, [sink])
   return <audio ref={el} autoPlay />
+}
+
+export interface Devices {
+  mic?: string
+  cam?: string
+  spk?: string
+}
+
+/** Elige micrófono, cámara y salida de audio. Las etiquetas solo aparecen si ya se concedió algún permiso. */
+export function DeviceDialog({ value, onChange, onClose }: { value: Devices; onChange: (k: keyof Devices, id: string) => void; onClose: () => void }): ReactNode {
+  const [list, setList] = useState<MediaDeviceInfo[]>([])
+  useEscape(onClose)
+  useEffect(() => {
+    const load = (): void => void navigator.mediaDevices.enumerateDevices().then(setList).catch(() => undefined)
+    load()
+    navigator.mediaDevices.addEventListener('devicechange', load)
+    return () => navigator.mediaDevices.removeEventListener('devicechange', load)
+  }, [])
+  const sel = (label: string, kind: MediaDeviceKind, k: keyof Devices): ReactNode => {
+    const opts = list.filter((d) => d.kind === kind && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    return (
+      <label>
+        {label}
+        <select value={value[k] ?? ''} onChange={(e) => onChange(k, e.target.value)}>
+          <option value="">Predeterminado del sistema</option>
+          {opts.map((d, i) => (
+            <option key={d.deviceId} value={d.deviceId}>
+              {d.label || `${label} ${i + 1}`}
+            </option>
+          ))}
+        </select>
+      </label>
+    )
+  }
+  return (
+    <div className="dev-dialog" role="dialog" aria-label="Dispositivos de audio y vídeo">
+      <div className="dev-box">
+        <CloseX onClick={onClose} />
+        <b>Dispositivos</b>
+        {sel('Micrófono', 'audioinput', 'mic')}
+        {sel('Cámara', 'videoinput', 'cam')}
+        {sel('Salida de audio', 'audiooutput', 'spk')}
+        <button onClick={onClose}>Listo</button>
+      </div>
+    </div>
+  )
+}
+
+/** Registra Escape para una ventana mientras está montada. */
+export function EscapeKey({ onClose }: { onClose: () => void }): ReactNode {
+  useEscape(onClose)
+  return null
 }
 
 /** Vídeo sin sonido (la voz va en RemoteAudio). */
@@ -41,15 +131,19 @@ interface Props {
   onShare: () => void
   onLeave: () => void
   onMinimize: () => void
+  onDevices: () => void
+  onBoard: () => void
   /** selector de pantalla abierto */
   sources: ScreenSource[] | null
   onPick: (id: string | null) => void
 }
 
 /** Pantalla de llamada de la sala de reuniones, al estilo Teams: escenario con la pantalla compartida (o la cuadrícula) y barra de controles. */
-export function PlazaCall({ members, mic, cam, share, onMic, onCam, onShare, onLeave, onMinimize, sources, onPick }: Props): ReactNode {
+export function PlazaCall({ members, mic, cam, share, onMic, onCam, onShare, onLeave, onMinimize, onDevices, onBoard, sources, onPick }: Props): ReactNode {
   const shared = members.find((m) => m.screen)
   const [pin, setPin] = useState<string | null>(null)
+  // Escape minimiza la llamada (sin colgar); si hay un selector o diálogo encima, cierra primero ese
+  useEscape(onMinimize)
   const pinned = members.find((m) => m.peer.id === pin && (m.cam || m.screen))
   const tile = (m: CallMember, big = false): ReactNode => (
     <div key={m.peer.id} className={`call-tile ${big ? 'big' : ''} ${m.peer.media?.mic ? '' : 'muted'}`} onDoubleClick={() => setPin((p) => (p === m.peer.id ? null : m.peer.id))} title="Doble clic para fijar">
@@ -89,6 +183,12 @@ export function PlazaCall({ members, mic, cam, share, onMic, onCam, onShare, onL
         <button className={share ? 'on' : ''} onClick={onShare} title="Compartir pantalla o ventana">
           {share ? '🖥 Dejar de compartir' : '🖥 Compartir pantalla'}
         </button>
+        <button onClick={onBoard} title="Crear un diagrama o esquema entre todos">
+          🗂 Diagrama
+        </button>
+        <button onClick={onDevices} title="Elegir micrófono, cámara y altavoces">
+          ⚙ Dispositivos
+        </button>
         <button onClick={onMinimize} title="Seguir en la llamada y volver a la oficina">
           ⤢ Minimizar
         </button>
@@ -98,7 +198,9 @@ export function PlazaCall({ members, mic, cam, share, onMic, onCam, onShare, onL
       </div>
       {sources && (
         <div className="call-pick" role="dialog" aria-label="Elige qué compartir">
+          <EscapeKey onClose={() => onPick(null)} />
           <div className="call-pick-box">
+            <CloseX onClick={() => onPick(null)} />
             <b>Elige qué compartir</b>
             <div className="call-pick-grid">
               {sources.map((s) => (
@@ -109,7 +211,6 @@ export function PlazaCall({ members, mic, cam, share, onMic, onCam, onShare, onL
               ))}
               {!sources.length && <p>No hay pantallas disponibles.</p>}
             </div>
-            <button onClick={() => onPick(null)}>Cancelar</button>
           </div>
         </div>
       )}

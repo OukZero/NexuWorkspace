@@ -1,7 +1,7 @@
 {
   "name": "shutoki-ai-workspace",
   "productName": "Nexu Workspace",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "Gestor local de tareas con timer, horas en Excel y chat con Claude",
   "author": "Martin Escobedo",
   "license": "UNLICENSED",
