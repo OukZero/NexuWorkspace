@@ -523,6 +523,7 @@ export function App(): ReactNode {
     usage: 'Consumo de la IA y límites de tu plan',
     dashboard: 'Horas, tareas, foco y consumo de un vistazo',
     whatsapp: 'WhatsApp Web dentro de la app',
+    social: 'Comparte novedades con tu equipo',
     web: 'Pestañas integradas para webs de trabajo',
     notes: 'Se guardan como archivos Markdown en tu equipo',
     meetings: 'Graba la voz, transcribe en tu equipo y obtén el resumen',

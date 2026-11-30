@@ -9,6 +9,7 @@ import { MusicView } from './components/MusicView'
 import { NotesView } from './components/NotesView'
 import { RedmineView } from './components/RedmineView'
 import { SettingsView } from './components/SettingsView'
+import { SocialView } from './components/SocialView'
 import { ArchitectureView } from './components/ArchitectureView'
 import { DiagramsView } from './components/DiagramsView'
 import { TeamView } from './components/TeamView'
@@ -41,6 +42,7 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   diagrams: DiagramsView,
   web: WebView,
   whatsapp: WhatsAppView,
+  social: SocialView,
   groups: Groups,
   settings: SettingsView
 }
