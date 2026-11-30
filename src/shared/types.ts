@@ -1022,6 +1022,70 @@ export interface DB {
 export type TaskInput = Partial<Task>
 export type EntryPatch = Partial<Entry> & { id: string }
 
+/** Sesión del apartado social (Supabase Auth, independiente del acceso a la app). */
+export interface SocialStatus {
+  signedIn: boolean
+  email?: string
+  name?: string
+  id?: string
+}
+/** Publicación del feed social. */
+export interface SocialPost {
+  id: string
+  userId: string
+  author: string
+  body: string
+  createdAt: string
+  mine: boolean
+}
+
+/** Persona conectada a la plaza social: su personaje y dónde está (x/y en celdas del mapa, ver plazaMap.ts). */
+export interface SocialPeer {
+  id: string
+  name: string
+  x: number
+  y: number
+  character: TeamCharacter
+  /** Estilo de dibujo elegido en Apariencia (clasico, chibi, plano, pixel, kawaii). */
+  style?: string
+  /** Cómo está: se muestra junto al nombre. */
+  status?: PresenceStatus
+  /** Tarea en la que trabaja (solo si decidió compartirla). */
+  task?: string
+  /** Sentado en un asiento: lo decide quien se sienta, así todos lo ven igual. */
+  sit?: boolean
+}
+export type PresenceStatus = 'disponible' | 'ocupado' | 'reunion' | 'fuera'
+/** Reacción rápida sobre un personaje. */
+export interface SocialEmote {
+  id: string
+  emoji: string
+}
+/** Alguien cambió la oficina: llega el diseño completo. */
+export interface SocialLayout {
+  id: string
+  obj: string[]
+  floor: string[]
+}
+export interface SocialSay {
+  id: string
+  text: string
+  /** Mensaje para toda la oficina; si no, solo lo oye quien está cerca. */
+  all?: boolean
+  /** Mensaje privado: solo lo ven quien lo envía y este destinatario. */
+  to?: string
+}
+/** Posición de alguien que camina (llega por broadcast, unas 10 veces por segundo). */
+export interface SocialMove {
+  id: string
+  x: number
+  y: number
+  /** Velocidad en celdas/s: el receptor proyecta la posición entre mensajes. */
+  vx?: number
+  vy?: number
+  sit?: boolean
+}
+
 export interface IpcChannels {
   state: { args: []; ret: DB }
   'task:save': { args: [TaskInput]; ret: void }
@@ -1074,6 +1138,21 @@ export interface IpcChannels {
   'meetings:createTasks': { args: [string, MeetingTask[]]; ret: number } // crea las tareas elegidas y las vincula a la reunión; devuelve cuántas
   'badges:get': { args: []; ret: Record<string, number> } // sin leer actuales (para pintar al abrir o recargar la ventana)
   'whatsapp:open': { args: []; ret: void } // lleva a la vista de WhatsApp dentro de la app
+  'social:status': { args: []; ret: SocialStatus }
+  'social:signUp': { args: [string, string, string]; ret: SocialStatus } // correo, contraseña, nombre visible
+  'social:signIn': { args: [string, string]; ret: SocialStatus }
+  'social:signOut': { args: []; ret: SocialStatus }
+  'social:feed': { args: []; ret: SocialPost[] }
+  'social:post': { args: [string]; ret: SocialPost }
+  'social:delete': { args: [string]; ret: void }
+  'social:join': { args: [string?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
+  'social:leave': { args: []; ret: void }
+  'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
+  'social:say': { args: [string, boolean?, string?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
+  'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa
+  'social:emote': { args: [string]; ret: void }
+  'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[] } | null } // oficina compartida del equipo
+  'social:layoutSave': { args: [{ obj: string[]; floor: string[] }]; ret: void }
   'window:fullscreen': { args: [boolean?]; ret: boolean } // pantalla completa de la ventana actual (sin argumento alterna); devuelve el estado nuevo
   'win:restore': { args: []; ret: void }
   'mini:resize': { args: [number, number]; ret: void } // tamaño que necesita la ventana flotante (formato completo)
@@ -1406,4 +1485,9 @@ export interface Api {
   onTeamProgress(cb: (p: TeamProgress) => void): Unsubscribe
   /** Avance al generar el guion o grabar un video. */
   onVideoProgress(cb: (p: VideoProgress) => void): Unsubscribe
+  onSocialRoom(cb: (peers: SocialPeer[]) => void): Unsubscribe
+  onSocialSay(cb: (m: SocialSay) => void): Unsubscribe
+  onSocialPos(cb: (m: SocialMove) => void): Unsubscribe
+  onSocialEmote(cb: (m: SocialEmote) => void): Unsubscribe
+  onSocialLayout(cb: (m: SocialLayout) => void): Unsubscribe
 }

@@ -9,6 +9,7 @@ import type { CharStyle } from '../theme'
 import { GEAR_COLOR, OUTFIT_COLOR, StyledAvatar, StyledRobot, gearLayer, outfitLayer } from './CharStyles'
 import type { AgentTeam, Attachment, RobotLook, SkillInfo, TeamAgent, TeamCharacter, TeamChatMsg, TeamConv, TeamProp } from '../../../shared/types'
 import { AGENT_TEMPLATES, ORCHESTRATOR_ID } from '../../../shared/teamTemplates'
+import { CharFigure } from './PlazaWalker'
 import { useUi } from '../ui'
 import { useDB } from '../store'
 import { DEFAULT_ESTIMATE_TEMPLATES, ESTIMATE_LEVELS } from '../../../shared/estimateTemplates'
@@ -63,98 +64,9 @@ export function Robot({ a, state, size = 86, style }: { a: TeamAgent; state: 'id
   return s === 'clasico' ? <ClassicRobot a={a} state={state} size={size} /> : <StyledRobot a={a} state={state} size={size} style={s} />
 }
 
-/** Avatar clásico en capas (SVG). Las clases av-* las anima el CSS: respiración, parpadeo y tecleo. */
+/** Avatar clásico: el mismo muñeco de cuerpo entero que se mueve en la plaza social (PlazaWalker). */
 function ClassicAvatar({ c, size = 150, live }: { c: TeamCharacter; size?: number; live?: 'idle' | 'work' | 'type' }): ReactNode {
-  const o1 = c.outfitColor ?? OUTFIT_COLOR[c.outfit] ?? '#5b73f0'
-  const o2 = darken(o1)
-  const hc = c.hairColor ?? HAIR_COLOR
-  const eye = c.eyeColor ?? '#1a1c28'
-  const facial = c.facial ?? (c.gear === 'barba' ? 'barba' : 'ninguno')
-  const mouth = c.mouth ?? 'sonrisa'
-  const shade = 'rgba(0,0,0,.14)'
-  const cap = <path d="M34 62 q-2 -46 41 -46 q43 0 41 46 q-8 -22 -26 -24 q-14 8 -30 4 q-16 -2 -26 20z" fill={hc} />
-  return (
-    <svg className={`av ${live ? `av-${live}` : ''}`} width={size} height={size * 1.13} viewBox="0 0 150 170" role="img" aria-label={`Personaje ${c.name}`}>
-      <defs>
-        <linearGradient id="avO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={o1} /><stop offset="1" stopColor={o2} /></linearGradient>
-        <radialGradient id="avF" cx=".4" cy=".3" r=".85"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset="1" stopColor="#000" stopOpacity=".12" /></radialGradient>
-      </defs>
-      <ellipse cx="75" cy="166" rx="46" ry="5" fill="#000" opacity=".28" />
-      {/* pelo que cae por detrás del cuerpo */}
-      {c.hair === 'rizado' && <g fill={hc}>{[34, 48, 62, 76, 90, 104, 116].map((x, i) => <circle key={x} cx={x} cy={i % 2 ? 40 : 46} r="15" />)}<rect x="34" y="46" width="82" height="34" rx="14" /></g>}
-      {c.hair === 'largo' && <path d="M32 58 q-8 56 4 74 h78 q12 -18 4 -74z" fill={hc} />}
-      <g className="av-body">
-        {/* hombros y brazos */}
-        <path d="M18 168 q2 -50 34 -58 h46 q32 8 34 58z" fill="url(#avO)" />
-        <path d="M28 150 q6 -22 26 -34 M122 150 q-6 -22 -26 -34" stroke="#fff" strokeOpacity=".14" strokeWidth="3.5" strokeLinecap="round" fill="none" />
-        <path d="M44 166 q3 -22 12 -34 M106 166 q-3 -22 -12 -34" stroke="#000" strokeOpacity=".12" strokeWidth="2" strokeLinecap="round" fill="none" />
-        <path className="av-arm l" d="M24 168 q-2 -34 12 -50 l14 6 q-12 18 -8 44z" fill={o2} />
-        <path className="av-arm r" d="M126 168 q2 -34 -12 -50 l-14 6 q12 18 8 44z" fill={o2} />
-        {c.outfit === 'sudadera' && <><path d="M54 110 q21 22 42 0 l-4 -6 q-17 14 -34 0z" fill={shade} /><path d="M68 124 v18 M82 124 v18" stroke="#e8ebf4" strokeWidth="2.5" strokeLinecap="round" /></>}
-        {c.outfit === 'camisa' && <><path d="M75 112 v54" stroke="#8a92aa" strokeWidth="2" /><path d="M60 106 l15 18 l15 -18 l-6 -4 l-9 10 l-9 -10z" fill="#fff" /><path d="M75 124 l-5 8 l5 24 l5 -24z" fill="#ff7a9c" /></>}
-        {c.outfit === 'bata' && <><path d="M75 112 v54" stroke="#9aa1b4" strokeWidth="2" /><path d="M58 106 l17 24 l17 -24 l-8 -4 l-9 12 l-9 -12z" fill="#fff" stroke="#c9cfe0" /><rect x="94" y="136" width="16" height="14" rx="2" fill="none" stroke="#b6bdd0" /><path d="M98 136 v-6 M104 136 v-8" stroke="#5fe3b4" strokeWidth="2" strokeLinecap="round" /></>}
-        {c.outfit === 'polera' && <path d="M58 107 q17 12 34 0" stroke={o2} strokeWidth="5" fill="none" strokeLinecap="round" />}
-        {c.outfit === 'chaqueta' && <><path d="M62 106 l13 60 l13 -60z" fill="#e8ebf4" /><path d="M62 106 l13 60 M88 106 l-13 60" stroke={o2} strokeWidth="3" /><path d="M38 146 h16 M96 146 h16" stroke={o2} strokeWidth="2.5" strokeLinecap="round" /></>}
-        {c.outfit === 'traje' && <><path d="M62 106 l13 34 l13 -34z" fill="#fff" /><path d="M75 112 l-4 6 l4 24 l4 -24z" fill="#c0392b" /><path d="M62 106 l13 34 l-11 -8z M88 106 l-13 34 l11 -8z" fill={o2} /></>}
-        {c.outfit === 'capucha' && <><path d="M36 116 q39 -34 78 0 v12 q-39 -26 -78 0z" fill={o2} /><path d="M56 110 q19 16 38 0" stroke={shade} strokeWidth="6" fill="none" /><path d="M68 124 v20 M82 124 v20" stroke="#e8ebf4" strokeWidth="2.5" strokeLinecap="round" /></>}
-        {c.outfit === 'overol' && <><rect x="54" y="136" width="42" height="32" rx="6" fill="#4a6fa5" /><path d="M58 112 v26 M92 112 v26" stroke="#4a6fa5" strokeWidth="8" /><circle cx="58" cy="138" r="2.5" fill="#ffd166" /><circle cx="92" cy="138" r="2.5" fill="#ffd166" /><rect x="66" y="148" width="18" height="10" rx="2" fill="none" stroke="#2e4a73" /></>}
-        {c.outfit === 'delantal' && <><path d="M58 112 l-6 18 M92 112 l6 18" stroke="#e8ebf4" strokeWidth="4" strokeLinecap="round" /><rect x="50" y="128" width="50" height="40" rx="9" fill="#e8ebf4" /><rect x="62" y="146" width="26" height="12" rx="3" fill="none" stroke="#c9cfe0" /></>}
-        {c.outfit === 'bufanda' && <><path d="M50 104 q25 18 50 0 v13 q-25 18 -50 0z" fill="#ff7a9c" /><rect x="86" y="114" width="14" height="38" rx="5" fill="#e0557a" /><path d="M54 110 q21 14 42 0 M88 128 h10 M88 138 h10" stroke="#fff" strokeOpacity=".3" strokeWidth="2" fill="none" /></>}
-        {NEW_OUTFITS.includes(c.outfit) && <g transform="translate(0 8)">{outfitLayer(c, o1, o2)}</g>}
-        {/* cuello y cabeza */}
-        <rect x="64" y="90" width="22" height="24" rx="8" fill={c.skin} /><rect x="64" y="90" width="22" height="24" rx="8" fill={shade} />
-        <circle cx="36" cy="68" r="8" fill={c.skin} /><circle cx="114" cy="68" r="8" fill={c.skin} />
-        <circle cx="35" cy="69" r="4" fill="rgba(0,0,0,.14)" /><circle cx="115" cy="69" r="4" fill="rgba(0,0,0,.14)" />
-        <ellipse cx="75" cy="102" rx="22" ry="7" fill="rgba(0,0,0,.2)" />
-        {c.hair === 'mono' && <circle cx="75" cy="13" r="13" fill={hc} />}
-        <ellipse cx="75" cy="64" rx="38" ry="40" fill={c.skin} />
-        <ellipse cx="75" cy="64" rx="38" ry="40" fill="url(#avF)" />
-        <ellipse cx="75" cy="64" rx="37" ry="39" fill="none" stroke="rgba(0,0,0,.09)" strokeWidth="2.5" />
-        <path d="M75 70 q-3.5 8 -1 10.5 q3 1.6 6 -.5" stroke="rgba(0,0,0,.3)" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <path d="M76 69 q1.5 3 .5 6" stroke="#fff" strokeOpacity=".3" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        {c.face === 'pecas' && <g fill="#8a5a3c" opacity=".55">{[[47, 77], [53, 81], [44, 83], [103, 77], [97, 81], [106, 83]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />)}</g>}
-        {facial === 'barba' && <path d="M40 70 q35 56 70 0 q-6 26 -35 28 q-29 -2 -35 -28z" fill={hc} />}
-        {(c.hair === 'corto' || c.hair === 'largo' || c.hair === 'mono') && <>{cap}<path d="M52 24 q14 -6 28 -2" stroke="#fff" strokeOpacity=".22" strokeWidth="3" fill="none" strokeLinecap="round" /><path d="M46 44 q5 -14 18 -20 M88 24 q14 4 20 22 M70 22 q-4 8 -12 14" stroke="#000" strokeOpacity=".22" strokeWidth="1.6" fill="none" strokeLinecap="round" /></>}
-        {c.hair === 'rizado' && <g fill={hc}>{[44, 60, 76, 92, 106].map((x, i) => <circle key={x} cx={x} cy={i % 2 ? 26 : 30} r="14" />)}</g>}
-        {c.hair === 'rapado' && <path d="M37 58 q-1 -42 38 -42 q39 0 38 42 q-8 -20 -38 -20 q-30 0 -38 20z" fill={hc} opacity=".55" />}
-        {c.hair === 'cresta' && <path d="M64 36 l-5 -16 l9 4 l7 -22 l7 22 l9 -4 l-5 16 q-11 -5 -22 0z" fill={hc} />}
-        {c.hair === 'gorro' && <><path d="M33 58 q2 -46 42 -46 q40 0 42 46z" fill="#5fe3b4" /><rect x="31" y="52" width="88" height="12" rx="6" fill="#2fbf8a" /><circle cx="75" cy="8" r="7" fill="#e8ebf4" /></>}
-        {/* cara */}
-        <path d="M52 52 q8 -5 16 -1 M82 51 q8 -4 16 1" stroke={hc} strokeWidth="3" strokeLinecap="round" fill="none" />
-        <g className="av-eyes">
-          <ellipse cx="60" cy="66" rx="5" ry="6" fill="#fff" /><ellipse cx="90" cy="66" rx="5" ry="6" fill="#fff" />
-          <path d="M54.5 63 q5.5 -5 11 0 M84.5 63 q5.5 -5 11 0" stroke="#1a1c28" strokeOpacity=".55" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-          <circle cx="61" cy="67" r="3.4" fill={eye} /><circle cx="91" cy="67" r="3.4" fill={eye} />
-          <circle cx="61" cy="67" r="1.7" fill="#0b0c14" /><circle cx="91" cy="67" r="1.7" fill="#0b0c14" />
-          <circle cx="62.2" cy="65.6" r="1.1" fill="#fff" /><circle cx="92.2" cy="65.6" r="1.1" fill="#fff" />
-        </g>
-        <g fill="#ff7a9c" opacity={c.face === 'rubor' ? 0.5 : 0.22}><circle cx="50" cy="80" r="6" /><circle cx="100" cy="80" r="6" /></g>
-        {mouth === 'sonrisa' && <path className="av-mouth" d="M66 84 q9 8 18 0" fill="none" stroke="#1a1c28" strokeWidth="2.6" strokeLinecap="round" />}
-        {mouth === 'grande' && <path className="av-mouth" d="M64 82 q11 14 22 0z" fill="#1a1c28" stroke="#1a1c28" strokeWidth="2" strokeLinejoin="round" />}
-        {mouth === 'neutral' && <path className="av-mouth" d="M67 86 h16" stroke="#1a1c28" strokeWidth="2.6" strokeLinecap="round" />}
-        {mouth === 'sorpresa' && <ellipse className="av-mouth" cx="75" cy="87" rx="4" ry="5" fill="#1a1c28" />}
-        {mouth === 'lengua' && <g className="av-mouth"><ellipse cx="76" cy="91" rx="4.5" ry="6" fill="#ff7a9c" /><path d="M76 86 v8" stroke="#d9507a" strokeWidth="1.2" /><path d="M65 83 q10 9 20 0" fill="none" stroke="#1a1c28" strokeWidth="2.6" strokeLinecap="round" /></g>}
-        {mouth === 'enojada' && <path className="av-mouth" d="M66 88 q9 -7 18 0" fill="none" stroke="#1a1c28" strokeWidth="2.6" strokeLinecap="round" />}
-        {c.face === 'lunar' && <circle cx="100" cy="79" r="2" fill="#5c3a26" />}
-        {c.face === 'cicatriz' && <g stroke="#c9877a" strokeWidth="2" strokeLinecap="round"><path d="M97 50 l-9 22" /><path d="M93 58 l5 2 M91 64 l5 2" strokeWidth="1.5" /></g>}
-        {facial === 'bigote' && <path d="M62 81 q6 -6 13 -2 q7 -4 13 2 q-6 3 -13 0 q-7 3 -13 0z" fill={hc} />}
-        {facial === 'perilla' && <path d="M69 94 q6 4 12 0 q-1 8 -6 10 q-5 -2 -6 -10z" fill={hc} />}
-        {/* accesorios (hasta dos, cada uno con su color); mismo dibujo que los estilos nuevos, bajado para este cráneo */}
-        <g transform="translate(0 3)">{gearLayer(c, hc, o1, o2, {}, true)}</g>
-      </g>
-      {/* teclado: aparece al escribir (o con el timer en marcha); las teclas se encienden en desorden */}
-      {(live === 'type' || live === 'work') && (
-        <g className="av-kb">
-          <rect x="22" y="147" width="106" height="21" rx="6" fill="#222740" stroke="#8fa4ff" strokeOpacity=".5" />
-          {[0, 1, 2].flatMap((r) => Array.from({ length: 9 }, (_, k) => (
-            <rect key={`${r}-${k}`} className="av-key" x={30 + k * 10 + (r === 1 ? 2 : r === 2 ? 4 : 0)} y={150.5 + r * 5.4} width="8" height="4" rx="1.2" fill="#8fa4ff" style={{ animationDelay: `${((r * 9 + k) * 37 % 100) * 0.006}s` }} />
-          )))}
-          <circle className="av-hand l" cx="54" cy="146" r="6.5" fill={c.skin} stroke="rgba(0,0,0,.18)" />
-          <circle className="av-hand r" cx="96" cy="146" r="6.5" fill={c.skin} stroke="rgba(0,0,0,.18)" />
-        </g>
-      )}
-    </svg>
-  )
+  return <CharFigure c={c} size={size} live={live} />
 }
 
 const optsRow = <T extends string>(list: Array<[T, string]>, cur: T, on: (v: T) => void): ReactNode => (

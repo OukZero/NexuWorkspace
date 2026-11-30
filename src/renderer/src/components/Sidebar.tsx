@@ -227,7 +227,7 @@ function Profile({ wide }: { wide?: boolean }): ReactNode {
   )
 }
 
-const NAV_ICON: Record<string, GlyphName> = { today: 'panelhome', workspace: 'workspace', board: 'board', groups: 'folders', history: 'history', chat: 'chats', hours: 'hours', redmine: 'redmine', usage: 'usage', dashboard: 'usage', music: 'music', notes: 'files', meetings: 'volume', arch: 'workspace', diagrams: 'board', web: 'popout', whatsapp: 'chat' }
+const NAV_ICON: Record<string, GlyphName> = { today: 'panelhome', workspace: 'workspace', board: 'board', groups: 'folders', history: 'history', chat: 'chats', hours: 'hours', redmine: 'redmine', usage: 'usage', dashboard: 'usage', music: 'music', notes: 'files', meetings: 'volume', arch: 'workspace', diagrams: 'board', web: 'popout', whatsapp: 'chat', social: 'chats' }
 
 /** Mensajes sin leer de los servicios de mensajería (vista → número), enviados por el proceso principal. */
 function useBadges(): Record<string, number> {

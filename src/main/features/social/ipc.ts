@@ -1,0 +1,276 @@
+import { app, safeStorage } from 'electron'
+import fs from 'fs'
+import path from 'path'
+import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
+import type { PresenceStatus, SocialPeer, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
+import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
+import { api } from '../../api'
+import { getDb } from '../../db'
+import { emit } from '../../windows'
+import { activeEntry } from '../time/timer'
+
+// La clave «publishable» es pública por diseño: la seguridad real la dan las reglas RLS de supabase/schema.sql.
+const URL = 'https://gihxzjqsijdlkalndkbc.supabase.co'
+const KEY = 'sb_publishable_LI1DG0dDRThmx_jhGADOfQ_t37tK4MM'
+
+let client: SupabaseClient | null = null
+
+/** La sesión se guarda en disco, cifrada con el almacén del sistema cuando está disponible. */
+const storage = {
+  file: (): string => path.join(app.getPath('userData'), 'social-session.bin'),
+  read(): Record<string, string> {
+    try {
+      const raw = fs.readFileSync(this.file())
+      const txt = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8')
+      return JSON.parse(txt) as Record<string, string>
+    } catch {
+      return {}
+    }
+  },
+  write(data: Record<string, string>): void {
+    const txt = JSON.stringify(data)
+    fs.writeFileSync(this.file(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(txt) : Buffer.from(txt, 'utf8'))
+  },
+  getItem(k: string): string | null {
+    return this.read()[k] ?? null
+  },
+  setItem(k: string, v: string): void {
+    this.write({ ...this.read(), [k]: v })
+  },
+  removeItem(k: string): void {
+    const d = this.read()
+    delete d[k]
+    this.write(d)
+  }
+}
+
+function sb(): SupabaseClient {
+  client ??= createClient(URL, KEY, {
+    auth: { storage: { getItem: (k) => storage.getItem(k), setItem: (k, v) => storage.setItem(k, v), removeItem: (k) => storage.removeItem(k) }, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+  })
+  return client
+}
+
+/** Mensajes de Supabase en español para los fallos habituales. */
+function fail(message: string): Error {
+  const m = message.toLowerCase()
+  if (m.includes('invalid login')) return new Error('Correo o contraseña incorrectos.')
+  if (m.includes('email not confirmed')) return new Error('Confirma tu correo con el enlace que te enviamos y vuelve a entrar.')
+  if (m.includes('already registered')) return new Error('Ese correo ya tiene una cuenta. Inicia sesión.')
+  if (m.includes('password should be')) return new Error('La contraseña es demasiado corta (mínimo 6 caracteres).')
+  if (m.includes('rate limit')) return new Error('Demasiados intentos. Espera unos minutos.')
+  if (m.includes('fetch failed') || m.includes('network')) return new Error('Sin conexión con el servidor social.')
+  return new Error(message)
+}
+
+async function status(): Promise<SocialStatus> {
+  const { data } = await sb().auth.getSession()
+  const u = data.session?.user
+  if (!u) return { signedIn: false }
+  return { signedIn: true, id: u.id, email: u.email, name: String(u.user_metadata?.['name'] ?? u.email?.split('@')[0] ?? '') }
+}
+
+async function requireUser(): Promise<string> {
+  const s = await status()
+  if (!s.id) throw new Error('Inicia sesión en el apartado social.')
+  return s.id
+}
+
+interface Row {
+  id: string
+  user_id: string
+  body: string
+  created_at: string
+  profiles: { name: string } | { name: string }[] | null
+}
+
+function toPost(r: Row, me: string): SocialPost {
+  const p = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles
+  return { id: r.id, userId: r.user_id, author: p?.name || 'Anónimo', body: r.body, createdAt: r.created_at, mine: r.user_id === me }
+}
+
+const SELECT = 'id, user_id, body, created_at, profiles(name)'
+
+/** Plaza: presencia en tiempo real (canal privado de Supabase Realtime, solo para usuarios con sesión). */
+let room: RealtimeChannel | null = null
+let pos = { ...PLAZA_SPAWN }
+let meId = ''
+let meStyle = 'clasico'
+let trackTimer: NodeJS.Timeout | undefined
+let taskTimer: NodeJS.Timeout | undefined
+let meStatus: PresenceStatus = 'disponible'
+let shareTask = false
+let meSit = false
+let lastTask = ''
+const STATUSES: PresenceStatus[] = ['disponible', 'ocupado', 'reunion', 'fuera']
+const FALLBACK: TeamCharacter = { name: 'Tú', role: '', skin: '#f2c9a5', hair: 'corto', gear: 'ninguno', outfit: 'sudadera' }
+
+const clamp = (n: number, max: number): number => Math.max(0, Math.min(max, Number.isFinite(n) ? n : 0))
+
+/** Título de la tarea con el timer en marcha, solo si el usuario decidió compartirla. */
+function currentTask(): string {
+  if (!shareTask) return ''
+  const e = activeEntry()
+  return (e && getDb().tasks.find((t) => t.id === e.taskId)?.title.slice(0, 60)) || ''
+}
+
+async function mine(): Promise<Omit<SocialPeer, 'id'>> {
+  const s = await status()
+  const base = getDb().agentTeam?.character ?? FALLBACK
+  lastTask = currentTask()
+  return { name: s.name || 'Anónimo', x: pos.x, y: pos.y, style: meStyle, status: meStatus, task: lastTask || undefined, sit: meSit, character: { ...base, name: s.name || base.name } }
+}
+
+function emitPeers(): void {
+  if (!room) return
+  const state = room.presenceState<Omit<SocialPeer, 'id'>>()
+  emit('social:room', Object.entries(state).flatMap(([id, list]) => (list[0] ? [{ ...list[0], id }] : [])))
+}
+
+/** join/leave se encadenan: al abrir y cerrar la vista rápido (o con el doble montaje de desarrollo) no se pisan. */
+let queue: Promise<unknown> = Promise.resolve()
+const serial = <T>(fn: () => Promise<T>): Promise<T> => {
+  const run = queue.then(fn, fn)
+  queue = run.catch(() => undefined)
+  return run
+}
+
+async function leaveNow(): Promise<void> {
+  room = null
+  clearTimeout(trackTimer)
+  clearInterval(taskTimer)
+  // también los canales de «plaza» que hayan quedado a medias: supabase-js reutiliza el canal por nombre y ya no admite callbacks nuevos
+  for (const c of sb().getChannels()) if (c.topic === 'realtime:plaza') await sb().removeChannel(c)
+}
+const leave = (): Promise<void> => serial(leaveNow)
+
+export function registerSocialIpc(): void {
+  api('social:status', status)
+  api('social:signUp', async (email, password, name) => {
+    const n = name.trim().slice(0, 40)
+    if (!n) throw new Error('Escribe tu nombre visible.')
+    const { data, error } = await sb().auth.signUp({ email: email.trim(), password, options: { data: { name: n } } })
+    if (error) throw fail(error.message)
+    // con la confirmación de correo activa no hay sesión hasta que abra el enlace
+    if (!data.session) throw new Error('Cuenta creada. Confirma tu correo con el enlace que te enviamos y luego inicia sesión.')
+    return status()
+  })
+  api('social:signIn', async (email, password) => {
+    const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password })
+    if (error) throw fail(error.message)
+    return status()
+  })
+  api('social:signOut', async () => {
+    await leave()
+    await sb().auth.signOut()
+    return { signedIn: false }
+  })
+  api('social:feed', async () => {
+    const me = await requireUser()
+    const { data, error } = await sb().from('posts').select(SELECT).order('created_at', { ascending: false }).limit(50)
+    if (error) throw fail(error.message)
+    return ((data ?? []) as unknown as Row[]).map((r) => toPost(r, me))
+  })
+  api('social:post', async (body) => {
+    const me = await requireUser()
+    const text = body.trim().slice(0, 500)
+    if (!text) throw new Error('Escribe algo para publicar.')
+    // cuentas creadas antes del esquema no tienen perfil y la publicación fallaría por la clave foránea
+    const s = await status()
+    const prof = await sb().from('profiles').upsert({ id: me, name: s.name || 'Anónimo' }, { onConflict: 'id', ignoreDuplicates: true })
+    if (prof.error) throw new Error(`No se pudo crear tu perfil: ${prof.error.message}. Ejecuta supabase/schema.sql en Supabase; si sigue igual, cierra sesión y vuelve a entrar.`)
+    const { data, error } = await sb().from('posts').insert({ user_id: me, body: text }).select(SELECT).single()
+    if (error) throw fail(error.message)
+    return toPost(data as unknown as Row, me)
+  })
+  api('social:delete', async (id) => {
+    await requireUser()
+    const { error } = await sb().from('posts').delete().eq('id', id)
+    if (error) throw fail(error.message)
+  })
+
+  api('social:join', (style) =>
+    serial(async () => {
+    const id = await requireUser()
+    if (room) return emitPeers()
+    const { data } = await sb().auth.getSession()
+    await sb().realtime.setAuth(data.session?.access_token ?? null)
+    meId = id
+    meStyle = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii'].includes(style ?? '') ? (style as string) : 'clasico'
+    pos = { x: PLAZA_SPAWN.x + (Math.random() - 0.5) * 4, y: PLAZA_SPAWN.y }
+    const ch = sb().channel('plaza', { config: { private: true, presence: { key: id }, broadcast: { self: true } } })
+    ch.on('presence', { event: 'sync' }, emitPeers)
+    // los mensajes privados viajan por el mismo canal, pero solo los ve quien los envía o los recibe
+    ch.on('broadcast', { event: 'say' }, ({ payload }) => {
+      const to = (payload as { to?: string }).to
+      if (!to || to === meId || (payload as { id?: string }).id === meId) emit('social:say', payload)
+    })
+    ch.on('broadcast', { event: 'emote' }, ({ payload }) => emit('social:emote', payload))
+    ch.on('broadcast', { event: 'layout' }, ({ payload }) => {
+      if ((payload as { id?: string }).id !== meId) emit('social:layout', payload)
+    })
+    ch.on('broadcast', { event: 'pos' }, ({ payload }) => {
+      if ((payload as { id?: string }).id !== meId) emit('social:pos', payload)
+    })
+    await new Promise<void>((ok, no) => {
+      ch.subscribe((st, err) => {
+        if (st === 'SUBSCRIBED') ok()
+        else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') no(new Error(`No se pudo entrar a la plaza${err?.message ? `: ${err.message}` : ''}. ¿Ejecutaste el SQL de supabase/schema.sql?`))
+      })
+    }).catch(async (e) => {
+      await sb().removeChannel(ch)
+      throw e
+    })
+    room = ch
+    await ch.track(await mine())
+    // si cambia la tarea del timer, se actualiza la presencia (sin llamadas a la IA: solo lectura local)
+    clearInterval(taskTimer)
+    taskTimer = setInterval(() => {
+      if (room && shareTask && currentTask() !== lastTask) void mine().then((p) => room?.track(p))
+    }, 20000)
+    })
+  )
+  api('social:leave', leave)
+  api('social:move', async (x, y, vx, vy, sit) => {
+    if (!room) return
+    pos = { x: clamp(x, PLAZA_COLS), y: clamp(y, PLAZA_ROWS) }
+    meSit = sit === true
+    // el movimiento fino va por broadcast; la presencia solo se actualiza al parar, para quien entre después
+    void room.send({ type: 'broadcast', event: 'pos', payload: { id: meId, ...pos, vx: Number(vx) || 0, vy: Number(vy) || 0, sit: meSit } })
+    clearTimeout(trackTimer)
+    trackTimer = setTimeout(() => {
+      if (room) void mine().then((m) => room?.track(m))
+    }, 600)
+  })
+  api('social:say', async (text, all, to) => {
+    const id = await requireUser()
+    const t = text.trim().slice(0, 240)
+    if (room && t) await room.send({ type: 'broadcast', event: 'say', payload: { id, text: t, all: all === true, ...(to ? { to } : {}) } })
+  })
+  api('social:presence', async (st, share) => {
+    meStatus = STATUSES.includes(st) ? st : 'disponible'
+    shareTask = share === true
+    if (room) await room.track(await mine())
+  })
+  api('social:emote', async (emoji) => {
+    const id = await requireUser()
+    const e = [...emoji.trim()].slice(0, 4).join('')
+    if (room && e) await room.send({ type: 'broadcast', event: 'emote', payload: { id, emoji: e } })
+  })
+  // oficina compartida: una sola fila en Supabase; quien edita la guarda y avisa en directo a los demás
+  api('social:layoutLoad', async () => {
+    await requireUser()
+    const { data, error } = await sb().from('plaza_layout').select('obj, floor').eq('id', 1).maybeSingle()
+    if (error) throw fail(error.message)
+    return data ? { obj: data.obj as string[], floor: data.floor as string[] } : null
+  })
+  api('social:layoutSave', async (l) => {
+    const id = await requireUser()
+    // valida (tamaño y piezas conocidas) antes de guardar: nadie puede dejar la oficina rota
+    const ok = applyPlazaLayout(l)
+    if (!ok) throw new Error('Diseño de oficina no válido.')
+    const { error } = await sb().from('plaza_layout').upsert({ id: 1, obj: ok.obj, floor: ok.floor, updated_by: id, updated_at: new Date().toISOString() })
+    if (error) throw new Error(`${fail(error.message).message}. Ejecuta de nuevo supabase/schema.sql para crear la tabla de la oficina.`)
+    if (room) void room.send({ type: 'broadcast', event: 'layout', payload: { id, obj: ok.obj, floor: ok.floor } })
+  })
+}
