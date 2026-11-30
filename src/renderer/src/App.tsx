@@ -34,6 +34,7 @@ import { PANEL_LABEL } from './components/TabBar'
 import { Panel } from './components/Panel'
 import { ConvPane } from './components/ConvPane'
 import { VIEWS } from './views'
+import { SocialView } from './components/SocialView'
 import { toggleFullscreen, useFullscreen } from './fullscreen'
 import { openConvs } from './conversations'
 import { activeEntry, call, findTask, peek, useDB } from './store'
@@ -78,6 +79,7 @@ export function App(): ReactNode {
   const focus = useFocusMode()
   const saved = useRef(loadSaved()).current
   const [view, setView] = useState<View>(popTask ? 'chat' : 'today')
+  const socialSeen = useRef(false)
   const [panel, setPanel] = useState<View>('today') // última vista del panel (para volver desde una tarea)
   const [taskTabs, setTaskTabs] = useState<string[]>(saved.tasks)
   const [sel, setSel] = useState<Record<string, string>>(saved.sel)
@@ -544,9 +546,13 @@ export function App(): ReactNode {
         ? { title: `${hello}${myName ? ', ' + myName : ''}`, sub: `${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · ${openTasks} ${openTasks === 1 ? 'tarea activa' : 'tareas activas'}` }
         : { title: PANEL_LABEL[view] ?? 'Panel', sub: SUBS[view] ?? '' }
 
-const Registered = VIEWS[view]
+// la plaza no se desmonta al cambiar de vista: así sigues conectado, oyendo y visible para el equipo
+  const socialOn = view === 'social' || socialSeen.current
+  if (view === 'social') socialSeen.current = true
+  const Registered = view === 'social' ? undefined : VIEWS[view]
   let content: ReactNode
-  if (Registered) content = <Registered />
+  if (view === 'social') content = null
+  else if (Registered) content = <Registered />
   else if (view === 'chat') {
     content =
         active && mode === 'design' ? <DesignView key={active} taskId={active} /> : active && mode === 'files' ? <FilesView key={active} taskId={active} request={fileReq} /> : active && mode === 'git' ? <GitView key={active} taskId={active} /> : activeConv ? (
@@ -617,7 +623,16 @@ const Registered = VIEWS[view]
           {!popTask && active && view === 'chat' && <TaskHead taskId={active} mode={mode} onMode={(m) => setModes((s) => ({ ...s, [active]: m }))} />}
         </div>
         <div className="scroll">
-          <section id="view"><ErrorBoundary key={view}>{content}</ErrorBoundary></section>
+          <section id="view">
+            {socialOn && (
+              <div style={{ display: view === 'social' ? 'contents' : 'none' }}>
+                <ErrorBoundary>
+                  <SocialView />
+                </ErrorBoundary>
+              </div>
+            )}
+            {view !== 'social' && <ErrorBoundary key={view}>{content}</ErrorBoundary>}
+          </section>
           <WebHost />
         </div>
         {!popTask && active && dockOpen && db.settings.terminalMode !== 'external' && (

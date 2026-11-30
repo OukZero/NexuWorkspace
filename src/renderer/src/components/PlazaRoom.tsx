@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { applyPlazaLayout, chairFacing, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
-import type { PresenceStatus, SocialPeer } from '../../../shared/types'
+import type { PresenceStatus, ScreenSource, SocialMedia, SocialPeer } from '../../../shared/types'
+import { PlazaCall, RemoteAudio, VideoEl } from './PlazaCall'
+import type { CallMember } from './PlazaCall'
+import { PlazaRtc } from '../plazaRtc'
 import { PlazaScene } from './PlazaScene'
 import { PlazaWalker } from './PlazaWalker'
 import { useAppearance } from '../theme'
@@ -57,6 +60,94 @@ function beep(freqs: number[]): void {
     })
   } catch {
     /* sin audio disponible */
+  }
+}
+
+/** La sala de reuniones es el recinto de la izquierda (hasta el tabique): ahí se hacen las llamadas. */
+const inMeetingRoom = (x: number, y: number): boolean => x < 9 && y >= 1
+/** Para empezar a oírse hay que estar a PLAZA_HEARING; para dejar de oírse, un poco más (así no parpadea en el borde). */
+const HEAR_OUT = PLAZA_HEARING + 1.5
+
+/** Sonido propio de cada emote, sintetizado con WebAudio (sin archivos). */
+function emoteSound(emoji: string): void {
+  try {
+    audio ??= new AudioContext()
+    const a = audio
+    const t0 = a.currentTime + 0.01
+    const out = a.createGain()
+    out.gain.value = 0.9
+    out.connect(a.destination)
+    // nota con envolvente; `to` desliza la frecuencia
+    const note = (f: number, at: number, dur: number, type: OscillatorType, vol: number, to?: number): void => {
+      const o = a.createOscillator()
+      const g = a.createGain()
+      const t = t0 + at
+      o.type = type
+      o.frequency.setValueAtTime(f, t)
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.015)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      o.connect(g).connect(out)
+      o.start(t)
+      o.stop(t + dur + 0.02)
+    }
+    // ráfaga de ruido filtrado (palmas, confeti)
+    const burst = (at: number, dur: number, freq: number, vol: number): void => {
+      const n = Math.floor(a.sampleRate * dur)
+      const buf = a.createBuffer(1, n, a.sampleRate)
+      const d = buf.getChannelData(0)
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2
+      const s = a.createBufferSource()
+      const f = a.createBiquadFilter()
+      const g = a.createGain()
+      s.buffer = buf
+      f.type = 'bandpass'
+      f.frequency.value = freq
+      f.Q.value = 0.9
+      g.gain.value = vol
+      s.connect(f).connect(g).connect(out)
+      s.start(t0 + at)
+    }
+    switch (emoji) {
+      case '👋': // «hola»: dos notas que suben
+        note(520, 0, 0.16, 'sine', 0.2, 700)
+        note(700, 0.17, 0.26, 'sine', 0.22, 940)
+        break
+      case '👏': // aplauso: palmadas con ritmo
+        for (let i = 0; i < 6; i++) burst(i * 0.11 + (i % 2) * 0.02, 0.07, 1800 + (i % 3) * 400, 1.1)
+        break
+      case '😂': // risa: «ja ja ja» que baja
+        for (let i = 0; i < 5; i++) note(520 - i * 28, i * 0.12, 0.09, 'square', 0.07, 400 - i * 28)
+        break
+      case '❤️': // campanita suave
+        note(659, 0, 0.5, 'sine', 0.2)
+        note(988, 0.12, 0.7, 'sine', 0.14)
+        note(1319, 0.12, 0.7, 'sine', 0.06)
+        break
+      case '🎉': // fanfarria con confeti
+        ;[523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.07, 0.28, 'triangle', 0.18))
+        burst(0.28, 0.35, 5200, 0.7)
+        break
+      case '☕': // sorbo: burbujeo grave
+        for (let i = 0; i < 4; i++) note(180 + i * 40, i * 0.09, 0.12, 'sine', 0.2, 360 + i * 60)
+        break
+      default:
+        note(880, 0, 0.15, 'sine', 0.15)
+    }
+  } catch {
+    /* sin audio disponible */
+  }
+}
+
+const POS_KEY = 'plaza-pos'
+/** Última posición guardada, si sigue siendo un sitio libre en la oficina actual. */
+function lastPos(): { x: number; y: number; sit?: boolean } | undefined {
+  try {
+    const p = JSON.parse(localStorage.getItem(POS_KEY) ?? 'null') as { x: number; y: number; sit?: boolean } | null
+    return p && Number.isFinite(p.x) && Number.isFinite(p.y) && !plazaBlocked(p.x, p.y) ? p : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -267,6 +358,65 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const els = useRef(new Map<string, HTMLDivElement>())
   const roomEl = useRef<HTMLDivElement>(null)
 
+  // voz, cámara y llamada de la sala (WebRTC entre compañeros)
+  const [media, setMediaState] = useState<SocialMedia>({})
+  const mediaRef = useRef<SocialMedia>({})
+  const [callOpen, setCallOpen] = useState(false)
+  const [inRoom, setInRoom] = useState(false)
+  const [sources, setSources] = useState<ScreenSource[] | null>(null)
+  const [vol, setVol] = useState<Record<string, number>>({})
+  const [, bump] = useState(0)
+  const rtc = useRef<PlazaRtc | null>(null)
+  const peersRef = useRef<SocialPeer[]>([])
+  peersRef.current = peers
+  const leaveRef = useRef<() => void>(() => undefined)
+
+  useEffect(() => {
+    const r = new PlazaRtc(
+      myId,
+      (to, data) => void window.api.call('social:rtc', to, data).catch(() => undefined),
+      () => bump((n) => n + 1)
+    )
+    rtc.current = r
+    const off = window.api.onSocialRtc(({ id, data }) => void r.signal(id, data as Parameters<PlazaRtc['signal']>[1]))
+    const inRange = new Set<string>()
+    const tick = (): void => {
+      const me = spots.current.get(myId)
+      if (!me) return
+      const my = mediaRef.current
+      const list = peersRef.current
+      r.prune(new Set(list.map((p) => p.id)))
+      const room = inMeetingRoom(me.x, me.y)
+      setInRoom(room)
+      // salir de la sala cuelga la llamada
+      if (my.call && !room) leaveRef.current()
+      const wanted = new Map<string, { call: boolean }>()
+      const vols: Record<string, number> = {}
+      for (const p of list) {
+        if (p.id === myId) continue
+        const s = spots.current.get(p.id)
+        const d = s ? Math.hypot(me.x - s.x, me.y - s.y) : Infinity
+        const near = d <= (inRange.has(p.id) ? HEAR_OUT : PLAZA_HEARING)
+        if (near) inRange.add(p.id)
+        else inRange.delete(p.id)
+        const call = !!my.call && !!p.media?.call
+        const any = !!(my.mic || my.cam || my.share || p.media?.mic || p.media?.cam || p.media?.share)
+        if (call || (near && any)) wanted.set(p.id, { call })
+        vols[p.id] = call ? 1 : near ? Math.round(Math.max(0, 1 - d / (PLAZA_HEARING + 1)) * 20) / 20 : 0
+      }
+      r.sync(wanted)
+      setVol((prev) => (JSON.stringify(prev) === JSON.stringify(vols) ? prev : vols))
+    }
+    const timer = window.setInterval(tick, 500)
+    return () => {
+      off()
+      window.clearInterval(timer)
+      r.closeAll()
+      rtc.current = null
+      void window.api.call('social:media', {}).catch(() => undefined)
+    }
+  }, [myId])
+
   useEffect(() => {
     const spot = spots.current
     const offRoom = window.api.onSocialRoom((list) => {
@@ -328,12 +478,16 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       layoutNote.current = Date.now()
     })
     const offEmote = window.api.onSocialEmote(({ id, emoji }) => {
+      // suena para ti y para quien lo oiga cerca; solo si tienes los sonidos activados
+      const me = spot.get(myId)
+      const from = spot.get(id)
+      if (prefsRef.current.sound && (id === myId || (me && from && Math.hypot(me.x - from.x, me.y - from.y) <= PLAZA_HEARING))) emoteSound(emoji)
       setEmotes((m) => ({ ...m, [id]: emoji }))
       window.clearTimeout(timers.current[`e${id}`])
       timers.current[`e${id}`] = window.setTimeout(() => setEmotes((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id))), 2800)
     })
     window.api
-      .call('social:join', charStyle)
+      .call('social:join', charStyle, lastPos())
       .then(async () => {
         await window.api.call('social:presence', prefsRef.current.status, prefsRef.current.shareTask)
         try {
@@ -363,7 +517,9 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       }
       dirty = true
     }
+    const visible = (): boolean => !!roomEl.current && roomEl.current.getClientRects().length > 0
     const down = (e: KeyboardEvent): void => {
+      if (!visible()) return
       if (e.code === 'KeyE' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         toggleSit()
@@ -427,6 +583,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           dirty = false
           sentAt = now
           void window.api.call('social:move', me.x, me.y, me.vx, me.vy, me.sit).catch(() => undefined)
+          localStorage.setItem(POS_KEY, JSON.stringify({ x: me.x, y: me.y, sit: me.sit }))
         }
       }
       const w = roomEl.current?.clientWidth ?? 0
@@ -648,6 +805,86 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const emote = (emoji: string): void => {
     void window.api.call('social:emote', emoji).catch(() => undefined)
   }
+  const setMedia = (patch: SocialMedia): void => {
+    const next = { ...mediaRef.current, ...patch }
+    mediaRef.current = next
+    setMediaState(next)
+    void window.api.call('social:media', next).catch(() => undefined)
+  }
+  const device = async (kind: 'mic' | 'cam'): Promise<boolean> => {
+    const r = rtc.current
+    if (!r) return false
+    if (mediaRef.current[kind]) {
+      r.setTrack(kind, null)
+      setMedia({ [kind]: false })
+      return false
+    }
+    try {
+      const st = await navigator.mediaDevices.getUserMedia(kind === 'mic' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { width: 640, height: 360 } })
+      const t = (kind === 'mic' ? st.getAudioTracks() : st.getVideoTracks())[0]!
+      // si el dispositivo se desconecta o se corta, se refleja en el estado
+      t.onended = () => {
+        if (mediaRef.current[kind]) {
+          rtc.current?.setTrack(kind, null)
+          setMedia({ [kind]: false })
+        }
+      }
+      r.setTrack(kind, t)
+      setMedia({ [kind]: true })
+      return true
+    } catch (e) {
+      setError(`No se pudo usar ${kind === 'mic' ? 'el micrófono' : 'la cámara'}: ${(e as Error).message}`)
+      return false
+    }
+  }
+  const stopShare = (): void => {
+    rtc.current?.setScreen(null)
+    setSources(null)
+    if (mediaRef.current.share) setMedia({ share: false })
+  }
+  const toggleShare = async (): Promise<void> => {
+    if (mediaRef.current.share) return stopShare()
+    try {
+      setSources(await window.api.call('social:screenSources'))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  const pickScreen = async (id: string | null): Promise<void> => {
+    setSources(null)
+    if (!id) return
+    try {
+      await window.api.call('social:screenChoose', id)
+      const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false })
+      st.getVideoTracks()[0]!.onended = stopShare
+      rtc.current?.setScreen(st)
+      setMedia({ share: true })
+    } catch (e) {
+      setError(`No se pudo compartir la pantalla: ${(e as Error).message}`)
+    }
+  }
+  const joinCall = async (): Promise<void> => {
+    setMedia({ call: true })
+    setCallOpen(true)
+    if (!mediaRef.current.mic) await device('mic')
+  }
+  const leaveCall = (): void => {
+    if (mediaRef.current.share) stopShare()
+    if (mediaRef.current.cam) void device('cam')
+    setMedia({ call: false })
+    setCallOpen(false)
+  }
+  leaveRef.current = leaveCall
+  const members: CallMember[] = peers
+    .filter((p) => (p.id === myId ? media.call : media.call && p.media?.call))
+    .map((p) => {
+      const me = p.id === myId
+      const rm = me ? null : rtc.current?.remote(p.id)
+      return { peer: p, me, cam: me ? (media.cam ? (rtc.current?.camLocal ?? null) : null) : rm?.hasVideo ? rm.main : null, screen: me ? (media.share ? (rtc.current?.screenLocal ?? null) : null) : (rm?.screen ?? null) }
+    })
+  // cámaras de quien está cerca (fuera de la llamada): miniaturas en una esquina de la oficina
+  const nearCams = peers.filter((p) => p.id !== myId && (vol[p.id] ?? 0) > 0 && !(media.call && p.media?.call) && rtc.current?.remote(p.id)?.hasVideo)
+
   useEffect(() => {
     localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-60)))
   }, [log])
@@ -725,8 +962,47 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             {editing ? 'Listo' : '✎ Editar oficina'}
           </button>
         </div>
+        {inRoom && !media.call && (
+          <button className="plaza-callbtn" onClick={() => void joinCall()}>
+            📞 Unirse a la llamada de la sala{peers.some((p) => p.media?.call) ? ` (${peers.filter((p) => p.media?.call).length})` : ''}
+          </button>
+        )}
+        {media.call && !callOpen && (
+          <button className="plaza-callbtn live" onClick={() => setCallOpen(true)}>
+            📞 En llamada · abrir
+          </button>
+        )}
         <div className="plaza-hint">WASD / flechas: moverte · E: sentarte o levantarte junto a una silla o sofá</div>
         {!peers.length && !error &&<div className="plaza-empty">Entrando a la oficina…</div>}
+        {nearCams.length > 0 && (
+          <div className="plaza-prox">
+            {nearCams.map((p) => (
+              <div key={p.id} className="call-tile small">
+                <VideoEl stream={rtc.current!.remote(p.id)!.main!} />
+                <span className="call-name">{p.name}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {peers.map((p) => {
+          const m = p.id === myId ? null : rtc.current?.remote(p.id)?.main
+          return m && m.getAudioTracks().length ? <RemoteAudio key={p.id} stream={m} volume={vol[p.id] ?? 0} /> : null
+        })}
+        {media.call && callOpen && (
+          <PlazaCall
+            members={members}
+            mic={!!media.mic}
+            cam={!!media.cam}
+            share={!!media.share}
+            onMic={() => void device('mic')}
+            onCam={() => void device('cam')}
+            onShare={() => void toggleShare()}
+            onLeave={leaveCall}
+            onMinimize={() => setCallOpen(false)}
+            sources={sources}
+            onPick={(id) => void pickScreen(id)}
+          />
+        )}
       </div>
       </div>
       <aside className="plaza-chat">
@@ -749,6 +1025,12 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           </label>
           <button className={prefs.sound ? 'on' : ''} onClick={() => setPref({ sound: !prefs.sound })} title="Avisos sonoros al entrar alguien o recibir un privado">
             {prefs.sound ? '🔔' : '🔕'}
+          </button>
+          <button className={media.mic ? 'on' : ''} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca">
+            {media.mic ? '🎤' : '🔇'}
+          </button>
+          <button className={media.cam ? 'on' : ''} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca">
+            📷
           </button>
         </div>
         <div className="plaza-emotes">

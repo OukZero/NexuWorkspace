@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, AuthStatus, SocialEmote, SocialLayout, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, UpdateState, Unsubscribe } from '../shared/types'
+import type { Api, AuthStatus, SocialEmote, SocialLayout, SocialRtc, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, UpdateState, Unsubscribe } from '../shared/types'
 
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -31,7 +31,8 @@ const api: Api = {
   onSocialSay: (cb) => on<SocialSay>('social:say', cb),
   onSocialPos: (cb) => on<SocialMove>('social:pos', cb),
   onSocialEmote: (cb) => on<SocialEmote>('social:emote', cb),
-  onSocialLayout: (cb) => on<SocialLayout>('social:layout', cb)
+  onSocialLayout: (cb) => on<SocialLayout>('social:layout', cb),
+  onSocialRtc: (cb) => on<SocialRtc>('social:rtc', cb)
 }
 
 contextBridge.exposeInMainWorld('api', api)

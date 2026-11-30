@@ -561,6 +561,12 @@ export function moveMeetings(dest: string): number {
   return n
 }
 
+/** Fuente de pantalla elegida para la llamada de la plaza (un solo uso); sin ella, la grabación de reuniones captura la pantalla con audio. */
+let shareSource: string | null = null
+export function setShareSource(id: string | null): void {
+  shareSource = id
+}
+
 /** Permite capturar el audio del sistema (la voz del cliente en Teams, Meet, Zoom…) con getDisplayMedia, sin selector de pantalla. */
 export function initMeetings(): void {
   sweepAudio()
@@ -568,9 +574,15 @@ export function initMeetings(): void {
   session.defaultSession.setDisplayMediaRequestHandler(
     (_req, cb) => {
       if (!isSignedIn()) return cb({})
+      // compartir pantalla en la llamada: la fuente elegida y sin audio del sistema (devolvería las voces de la llamada)
+      const chosen = shareSource
+      shareSource = null
       desktopCapturer
-        .getSources({ types: ['screen'] })
-        .then((sources) => cb(sources[0] ? { video: sources[0], audio: 'loopback' } : {}))
+        .getSources({ types: chosen ? ['screen', 'window'] : ['screen'] })
+        .then((sources) => {
+          const pick = chosen ? sources.find((x) => x.id === chosen) : sources[0]
+          cb(pick ? (chosen ? { video: pick } : { video: pick, audio: 'loopback' }) : {})
+        })
         .catch(() => cb({}))
     },
     { useSystemPicker: false }

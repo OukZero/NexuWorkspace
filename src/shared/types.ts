@@ -1054,6 +1054,24 @@ export interface SocialPeer {
   task?: string
   /** Sentado en un asiento: lo decide quien se sienta, así todos lo ven igual. */
   sit?: boolean
+  /** Micro, cámara, pantalla y llamada de la sala: quien lo tiene activo avisa para que se conecte la gente cercana. */
+  media?: SocialMedia
+}
+export interface SocialMedia {
+  mic?: boolean
+  cam?: boolean
+  share?: boolean
+  call?: boolean
+}
+/** Mensaje de señalización WebRTC (oferta, respuesta, candidatos…) de un compañero. */
+export interface SocialRtc {
+  id: string
+  data: unknown
+}
+export interface ScreenSource {
+  id: string
+  name: string
+  thumb: string
 }
 export type PresenceStatus = 'disponible' | 'ocupado' | 'reunion' | 'fuera'
 /** Reacción rápida sobre un personaje. */
@@ -1145,12 +1163,16 @@ export interface IpcChannels {
   'social:feed': { args: []; ret: SocialPost[] }
   'social:post': { args: [string]; ret: SocialPost }
   'social:delete': { args: [string]; ret: void }
-  'social:join': { args: [string?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
+  'social:join': { args: [string?, { x: number; y: number; sit?: boolean }?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
   'social:leave': { args: []; ret: void }
   'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
   'social:say': { args: [string, boolean?, string?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
   'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa
   'social:emote': { args: [string]; ret: void }
+  'social:media': { args: [SocialMedia]; ret: void } // qué medios tienes activos (visible para los demás)
+  'social:rtc': { args: [string, unknown]; ret: void } // señalización WebRTC hacia un compañero
+  'social:screenSources': { args: []; ret: ScreenSource[] }
+  'social:screenChoose': { args: [string | null]; ret: void } // la próxima captura de pantalla usará esta fuente
   'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[] } | null } // oficina compartida del equipo
   'social:layoutSave': { args: [{ obj: string[]; floor: string[] }]; ret: void }
   'window:fullscreen': { args: [boolean?]; ret: boolean } // pantalla completa de la ventana actual (sin argumento alterna); devuelve el estado nuevo
@@ -1490,4 +1512,5 @@ export interface Api {
   onSocialPos(cb: (m: SocialMove) => void): Unsubscribe
   onSocialEmote(cb: (m: SocialEmote) => void): Unsubscribe
   onSocialLayout(cb: (m: SocialLayout) => void): Unsubscribe
+  onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
 }
