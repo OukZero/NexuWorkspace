@@ -1,13 +1,14 @@
-import { app, safeStorage } from 'electron'
+import { app, desktopCapturer, safeStorage } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import type { PresenceStatus, SocialPeer, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
+import type { PresenceStatus, SocialMedia, SocialPeer, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
 import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
 import { api } from '../../api'
 import { getDb } from '../../db'
 import { emit } from '../../windows'
 import { activeEntry } from '../time/timer'
+import { setShareSource } from '../meetings/service'
 
 // La clave «publishable» es pública por diseño: la seguridad real la dan las reglas RLS de supabase/schema.sql.
 const URL = 'https://gihxzjqsijdlkalndkbc.supabase.co'
@@ -101,6 +102,7 @@ let taskTimer: NodeJS.Timeout | undefined
 let meStatus: PresenceStatus = 'disponible'
 let shareTask = false
 let meSit = false
+let meMedia: SocialMedia = {}
 let lastTask = ''
 const STATUSES: PresenceStatus[] = ['disponible', 'ocupado', 'reunion', 'fuera']
 const FALLBACK: TeamCharacter = { name: 'Tú', role: '', skin: '#f2c9a5', hair: 'corto', gear: 'ninguno', outfit: 'sudadera' }
@@ -118,7 +120,7 @@ async function mine(): Promise<Omit<SocialPeer, 'id'>> {
   const s = await status()
   const base = getDb().agentTeam?.character ?? FALLBACK
   lastTask = currentTask()
-  return { name: s.name || 'Anónimo', x: pos.x, y: pos.y, style: meStyle, status: meStatus, task: lastTask || undefined, sit: meSit, character: { ...base, name: s.name || base.name } }
+  return { name: s.name || 'Anónimo', x: pos.x, y: pos.y, style: meStyle, status: meStatus, task: lastTask || undefined, sit: meSit, media: meMedia, character: { ...base, name: s.name || base.name } }
 }
 
 function emitPeers(): void {
@@ -189,7 +191,7 @@ export function registerSocialIpc(): void {
     if (error) throw fail(error.message)
   })
 
-  api('social:join', (style) =>
+  api('social:join', (style, start) =>
     serial(async () => {
     const id = await requireUser()
     if (room) return emitPeers()
@@ -197,13 +199,20 @@ export function registerSocialIpc(): void {
     await sb().realtime.setAuth(data.session?.access_token ?? null)
     meId = id
     meStyle = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii'].includes(style ?? '') ? (style as string) : 'clasico'
-    pos = { x: PLAZA_SPAWN.x + (Math.random() - 0.5) * 4, y: PLAZA_SPAWN.y }
+    // vuelve donde te quedaste; sin posición guardada, aparece en el pasillo central
+    pos = start && Number.isFinite(start.x) && Number.isFinite(start.y) ? { x: clamp(start.x, PLAZA_COLS), y: clamp(start.y, PLAZA_ROWS) } : { x: PLAZA_SPAWN.x + (Math.random() - 0.5) * 4, y: PLAZA_SPAWN.y }
+    meSit = !!start?.sit
     const ch = sb().channel('plaza', { config: { private: true, presence: { key: id }, broadcast: { self: true } } })
     ch.on('presence', { event: 'sync' }, emitPeers)
     // los mensajes privados viajan por el mismo canal, pero solo los ve quien los envía o los recibe
     ch.on('broadcast', { event: 'say' }, ({ payload }) => {
       const to = (payload as { to?: string }).to
       if (!to || to === meId || (payload as { id?: string }).id === meId) emit('social:say', payload)
+    })
+    // señalización WebRTC: solo la recibe su destinatario
+    ch.on('broadcast', { event: 'rtc' }, ({ payload }) => {
+      const p = payload as { id?: string; to?: string; data?: unknown }
+      if (p.to === meId && p.id) emit('social:rtc', { id: p.id, data: p.data })
     })
     ch.on('broadcast', { event: 'emote' }, ({ payload }) => emit('social:emote', payload))
     ch.on('broadcast', { event: 'layout' }, ({ payload }) => {
@@ -251,6 +260,23 @@ export function registerSocialIpc(): void {
     meStatus = STATUSES.includes(st) ? st : 'disponible'
     shareTask = share === true
     if (room) await room.track(await mine())
+  })
+  api('social:media', async (md) => {
+    meMedia = { mic: md.mic === true, cam: md.cam === true, share: md.share === true, call: md.call === true }
+    if (room) await room.track(await mine())
+  })
+  api('social:rtc', async (to, data) => {
+    const id = await requireUser()
+    if (room && to) await room.send({ type: 'broadcast', event: 'rtc', payload: { id, to, data } })
+  })
+  api('social:screenSources', async () => {
+    await requireUser()
+    const src = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } })
+    return src.map((s) => ({ id: s.id, name: s.name, thumb: s.thumbnail.toDataURL() }))
+  })
+  api('social:screenChoose', async (id) => {
+    await requireUser()
+    setShareSource(id)
   })
   api('social:emote', async (emoji) => {
     const id = await requireUser()
