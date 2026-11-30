@@ -1,19 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { applyPlazaLayout, chairFacing, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
+import { applyPlazaLayout, chairFacing, deskGet, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, plazaPrivateRoom, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
-import type { PresenceStatus, ScreenSource, SocialMedia, SocialPeer } from '../../../shared/types'
-import { PlazaCall, RemoteAudio, VideoEl } from './PlazaCall'
-import type { CallMember } from './PlazaCall'
+import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer } from '../../../shared/types'
+import { PlazaBoard } from './PlazaBoard'
+import { CloseX, DeviceDialog, EscapeKey, PlazaCall, RemoteAudio, useEscape, VideoEl } from './PlazaCall'
+import type { CallMember, Devices } from './PlazaCall'
 import { PlazaRtc } from '../plazaRtc'
 import { PlazaScene } from './PlazaScene'
 import { PlazaWalker } from './PlazaWalker'
 import { useAppearance } from '../theme'
+import { imageToDataUrl, recordVoice } from '../plazaMedia'
+import type { Recording } from '../plazaMedia'
 
 interface LogLine {
   key: number
   name: string
   text: string
+  /** imagen o nota de voz; no se guarda en el historial local (pesa demasiado) */
+  attach?: SocialAttach
   mine?: boolean
   all?: boolean
   /** mensaje privado */
@@ -64,7 +69,7 @@ function beep(freqs: number[]): void {
 }
 
 /** La sala de reuniones es el recinto de la izquierda (hasta el tabique): ahí se hacen las llamadas. */
-const inMeetingRoom = (x: number, y: number): boolean => x < 9 && y >= 1
+const inMeetingRoom = (x: number, y: number): boolean => x < 9 && y >= 1 && y < PLAZA_ROOMS_Y
 /** Para empezar a oírse hay que estar a PLAZA_HEARING; para dejar de oírse, un poco más (así no parpadea en el borde). */
 const HEAR_OUT = PLAZA_HEARING + 1.5
 
@@ -140,6 +145,15 @@ function emoteSound(emoji: string): void {
   }
 }
 
+const DEV_KEY = 'plaza-devices'
+function loadDevices(): Devices {
+  try {
+    return JSON.parse(localStorage.getItem(DEV_KEY) ?? '{}') as Devices
+  } catch {
+    return {}
+  }
+}
+
 const POS_KEY = 'plaza-pos'
 /** Última posición guardada, si sigue siendo un sitio libre en la oficina actual. */
 function lastPos(): { x: number; y: number; sit?: boolean } | undefined {
@@ -199,7 +213,7 @@ function nearSeat(x: number, y: number): { x: number; y: number } | null {
 }
 
 /** Hacia dónde mira quien está sentado: al escritorio o la mesa que tiene delante, o de frente en un sofá. */
-function seatFacing(x: number, y: number): 'u' | 'd' {
+function seatFacing(x: number, y: number): ChairFace {
   return chairFacing(PLAZA_MAP, x, y)
 }
 
@@ -218,16 +232,16 @@ function standUp(s: Spot): void {
 }
 
 // v3: nuevos materiales y muebles; los diseños guardados antes vuelven al de serie
-const LAYOUT_KEY = 'plaza-layout-v3'
+const LAYOUT_KEY = 'plaza-layout-v5'
 interface Tool {
   /** capa que modifica: objetos o suelo */
-  layer: 'obj' | 'floor' | 'move'
+  layer: 'obj' | 'floor' | 'move' | 'rot' | 'del' | 'scr' | 'acc' | 'mon'
   ch: string
   label: string
 }
 /** Paleta del editor por grupos. La fila de entrada no admite piezas que bloqueen el paso. */
 const PALETTE: Array<{ group: string; tools: Tool[] }> = [
-  { group: 'Edición', tools: [{ layer: 'move', ch: '', label: '✋ Mover pieza' }] },
+  { group: 'Edición', tools: [{ layer: 'del', ch: '', label: '🧽 Borrador' }, { layer: 'move', ch: '', label: '✋ Mover pieza' }, { layer: 'rot', ch: '', label: '↻ Girar / espejar' }, { layer: 'scr', ch: '', label: '🖥 Diseño de pantalla' }, { layer: 'acc', ch: '1', label: '⌨ Teclado en escritorio' }, { layer: 'acc', ch: '2', label: '🖱 Alfombrilla en escritorio' }, { layer: 'mon', ch: '1', label: '🖥 Monitor en escritorio vacío' }, { layer: 'mon', ch: '2', label: '🖥🖥 Monitor doble en escritorio vacío' }, { layer: 'mon', ch: '3', label: '💻 Portátil en escritorio vacío' }] },
   {
     group: 'Paredes y puertas',
     tools: [
@@ -237,6 +251,10 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
       { layer: 'obj', ch: 'N', label: 'Ventana' },
       { layer: 'obj', ch: 'Q', label: 'Pizarra' },
       { layer: 'obj', ch: 'R', label: 'Cuadro' },
+      { layer: 'obj', ch: 'r', label: 'Reloj' },
+      { layer: 'obj', ch: 'j', label: 'Póster' },
+      { layer: 'obj', ch: 'f', label: 'Guirnalda' },
+      { layer: 'obj', ch: 'k', label: 'Aplique de pared' },
       { layer: 'obj', ch: 'O', label: 'Puerta' },
       { layer: 'obj', ch: '.', label: 'Borrar' }
     ]
@@ -247,6 +265,8 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
       { layer: 'obj', ch: 'T', label: 'Doble pantalla' },
       { layer: 'obj', ch: 'U', label: 'Portátil' },
       { layer: 'obj', ch: 'W', label: 'Gaming' },
+      { layer: 'obj', ch: 'D', label: 'Escritorio vacío (horizontal)' },
+      { layer: 'obj', ch: 'I', label: 'Escritorio vacío (vertical)' },
       { layer: 'obj', ch: 'V', label: 'Pantalla de pie' }
     ]
   },
@@ -257,6 +277,8 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
       { layer: 'obj', ch: 'H', label: 'Silla gamer' },
       { layer: 'obj', ch: 'J', label: 'Taburete' },
       { layer: 'obj', ch: 'M', label: 'Mesa' },
+      { layer: 'obj', ch: 'm', label: 'Mesa redonda' },
+      { layer: 'obj', ch: 'n', label: 'Mesita' },
       { layer: 'obj', ch: 'S', label: 'Sofá' },
       { layer: 'obj', ch: 'B', label: 'Estantería' },
       { layer: 'obj', ch: 'K', label: 'Mostrador' }
@@ -269,13 +291,21 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
       { layer: 'obj', ch: 'F', label: 'Helecho' },
       { layer: 'obj', ch: 'Y', label: 'Cactus' },
       { layer: 'obj', ch: 'A', label: 'Ficus' },
-      { layer: 'obj', ch: 'Z', label: 'Flores' }
+      { layer: 'obj', ch: 'Z', label: 'Flores' },
+      { layer: 'obj', ch: 'p', label: 'Palmera' },
+      { layer: 'obj', ch: 'b', label: 'Bambú' },
+      { layer: 'obj', ch: 'u', label: 'Suculenta' }
     ]
   },
   {
     group: 'Decoración',
     tools: [
-      { layer: 'obj', ch: 'L', label: 'Lámpara' }
+      { layer: 'obj', ch: 'X', label: 'Lámpara de sala (alumbra toda la sala)' },
+      { layer: 'obj', ch: 'L', label: 'Lámpara de pie' },
+      { layer: 'obj', ch: 'l', label: 'Lámpara de mesa' },
+      { layer: 'obj', ch: 'i', label: 'Impresora' },
+      { layer: 'obj', ch: 'y', label: 'Teclado' },
+      { layer: 'obj', ch: 'o', label: 'Alfombrilla' }
     ]
   },
   {
@@ -307,9 +337,17 @@ interface Ghost {
   ok: boolean
 }
 const MAX_UNDO = 60
+/** Piezas que se dibujan como un solo mueble cuando hay varias celdas seguidas (igual que en la escena). */
+const MERGEABLE = 'TUWSBMKCHJmD'
+/** Puntero de goma de borrar (SVG en línea); el punto activo es la esquina inferior izquierda. */
+const ERASER_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g transform='rotate(-35 16 17)'><rect x='3' y='10' width='26' height='14' rx='3' fill='#ff8ab8' stroke='#12142a' stroke-width='2'/><rect x='3' y='10' width='10' height='14' rx='3' fill='#f4f6fc' stroke='#12142a' stroke-width='2'/></g></svg>"
+const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ERASER_SVG)}") 5 27, crosshair`
+/** Cuánto sigue encendida la luz de un despacho tras quedarse sin nadie dentro. */
+const LIGHT_GRACE = 45_000
 
-const current = (): PlazaLayout => ({ obj: [...PLAZA_MAP], floor: [...PLAZA_FLOOR] })
-const sameLayout = (a: PlazaLayout, b: PlazaLayout): boolean => a.obj.join() === b.obj.join() && a.floor.join() === b.floor.join()
+const current = (): PlazaLayout => ({ obj: [...PLAZA_MAP], floor: [...PLAZA_FLOOR], rot: [...PLAZA_ROT] })
+const sameLayout = (a: PlazaLayout, b: PlazaLayout): boolean => a.obj.join() === b.obj.join() && a.floor.join() === b.floor.join() && (a.rot ?? []).join() === (b.rot ?? []).join()
 
 function loadLayout(): PlazaLayout {
   try {
@@ -319,11 +357,40 @@ function loadLayout(): PlazaLayout {
   }
 }
 
+/** Mapa de colocación del modo edición: verde = se puede, ámbar = sustituye lo que hay, rojo = no se puede. Depende de la herramienta elegida. */
+const PlacementMap = memo(function PlacementMap({ layout, layer, ch }: { layout: PlazaLayout; layer: Tool['layer']; ch: string }): ReactNode {
+  const cells: ReactNode[] = []
+  for (let y = 0; y < PLAZA_ROWS; y++) {
+    for (let x = 0; x < PLAZA_COLS; x++) {
+      const o = layout.obj[y]?.[x] ?? '.'
+      const isWall = PLAZA_WALLS.includes(o) && o !== 'O'
+      let k: 'ok' | 'swap' | 'no' | null = null
+      if (layer === 'obj') {
+        const blocked = (y === PASSAGE_ROW && BLOCKING.includes(ch)) || (y === 0 && ch !== '.' && !PLAZA_WALLS.includes(ch))
+        k = blocked ? 'no' : o !== '.' && o !== ch && !(y === 0 && o === '#') ? 'swap' : o === ch ? null : 'ok'
+        // una pared o pieza que no sea de pared tampoco se coloca sobre el pasillo central
+      } else if (layer === 'floor') k = isWall ? 'no' : 'ok'
+      else if (layer === 'move') k = o !== '.' && !(y === 0 && o === '#') ? 'ok' : null
+      else if (layer === 'rot') k = o !== '.' && !PLAZA_WALLS.includes(o) ? 'ok' : null
+      else if (layer === 'scr' || layer === 'acc') k = isDeskChar(o) ? 'ok' : null
+      else if (layer === 'mon') k = 'DI'.includes(o) && o !== '.' ? 'ok' : null
+      else if (layer === 'del') k = (o !== '.' && !(y === 0 && o === '#')) || (layout.floor[y]?.[x] ?? '.') !== '.' ? 'swap' : null
+      if (k) cells.push(<rect key={`${x},${y}`} x={x} y={y} width="1" height="1" className={`pv-${k}`} />)
+    }
+  }
+  return (
+    <svg className="plaza-valid" viewBox={`0 0 ${PLAZA_COLS} ${PLAZA_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
+      {cells}
+    </svg>
+  )
+})
+
 /** Oficina compartida: caminas con WASD o las flechas y solo oyes a quien tienes cerca. */
 export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const { charStyle } = useAppearance()
   const [layout, setLayout] = useState<PlazaLayout>(loadLayout)
   const [editing, setEditing] = useState(false)
+  useEscape(() => setEditing(false), editing)
   const [tool, setTool] = useState<Tool>({ layer: 'obj', ch: 'T', label: 'Escritorio' })
   const painting = useRef(false)
   // historial para deshacer: cada trazo o movimiento guarda el diseño anterior
@@ -335,6 +402,8 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [peers, setPeers] = useState<SocialPeer[]>([])
   const [bubbles, setBubbles] = useState<Record<string, string>>({})
   const [text, setText] = useState('')
+  const fileEl = useRef<HTMLInputElement>(null)
+  const [zoom, setZoom] = useState<string | null>(null)
   const [error, setError] = useState('')
   // el historial se conserva entre sesiones (solo en este equipo)
   const [log, setLog] = useState<LogLine[]>(loadLog)
@@ -362,7 +431,36 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [media, setMediaState] = useState<SocialMedia>({})
   const mediaRef = useRef<SocialMedia>({})
   const [callOpen, setCallOpen] = useState(false)
+  const [devs, setDevs] = useState<Devices>(loadDevices)
+  const devsRef = useRef(devs)
+  devsRef.current = devs
+  const [devOpen, setDevOpen] = useState(false)
+  // pizarra de diagramas compartida: se abre sola si otra persona de la llamada empieza a dibujar
+  const [boardOpen, setBoardOpen] = useState(false)
+  const [boardRemote, setBoardRemote] = useState<{ type: string; code: string; rev: number } | null>(null)
+  useEffect(
+    () =>
+      window.api.onSocialBoard((b) => {
+        if (!mediaRef.current.call) return
+        setBoardRemote((p) => ({ type: b.type, code: b.code, rev: (p?.rev ?? 0) + 1 }))
+        setBoardOpen(true)
+      }),
+    []
+  )
   const [inRoom, setInRoom] = useState(false)
+  // luces de los despachos y ordenadores encendidos (hay alguien sentado a su lado)
+  const [zoneLit, setZoneLit] = useState<boolean[]>(() => Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => plazaLightDefault(i + 1)))
+  /** Zonas con la sala entera iluminada (plafón encendido); si no, solo alumbran las lámparas locales a su alrededor. */
+  const [roomLit, setRoomLit] = useState<boolean[]>(() => Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => plazaLightDefault(i + 1)))
+  const [litLamps, setLitLamps] = useState<ReadonlySet<string>>(() => new Set())
+  const litRef = useRef<ReadonlySet<string>>(new Set())
+  const [lightsOpen, setLightsOpen] = useState(false)
+  const [lampHover, setLampHover] = useState<string | null>(null)
+  const [seated, setSeated] = useState<ReadonlySet<string>>(() => new Set())
+  const [myRoom, setMyRoom] = useState(0)
+  // por zona: hasta cuándo se ignoran los interruptores antiguos (el despacho se apagó solo) y desde cuándo está vacía
+  const ignoreTs = useRef<number[]>(Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => 0))
+  const emptySince = useRef<number[]>(Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => 0))
   const [sources, setSources] = useState<ScreenSource[] | null>(null)
   const [vol, setVol] = useState<Record<string, number>>({})
   const [, bump] = useState(0)
@@ -396,7 +494,9 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         if (p.id === myId) continue
         const s = spots.current.get(p.id)
         const d = s ? Math.hypot(me.x - s.x, me.y - s.y) : Infinity
-        const near = d <= (inRange.has(p.id) ? HEAR_OUT : PLAZA_HEARING)
+        // las salas privadas son estancas: ni se oye hacia fuera ni hacia dentro
+        const sealed = !!s && plazaPrivateRoom(me.x, me.y) !== plazaPrivateRoom(s.x, s.y)
+        const near = !sealed && d <= (inRange.has(p.id) ? HEAR_OUT : PLAZA_HEARING)
         if (near) inRange.add(p.id)
         else inRange.delete(p.id)
         const call = !!my.call && !!p.media?.call
@@ -441,25 +541,27 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       Object.assign(s, { tx: x, ty: y, vx, vy, sit, at: performance.now() })
       spot.set(id, s)
     })
-    const offSay = window.api.onSocialSay(({ id, text: t, all: global, to }) => {
+    const offSay = window.api.onSocialSay(({ id, text: t, all: global, to, attach }) => {
       const me = spot.get(myId)
       const s = spot.get(id)
       // privado: sin límite de distancia y sin burbuja sobre el personaje
       if (to) {
         const who = id === myId ? `Tú → ${names.current.get(to) ?? 'Alguien'}` : (names.current.get(id) ?? 'Alguien')
-        pushRef.current({ name: who, text: t, mine: id === myId, priv: true })
+        pushRef.current({ name: who, text: t, attach, mine: id === myId, priv: true })
         if (id !== myId && prefsRef.current.sound) beep([880, 1175])
         return
       }
       // el mensaje solo llega a quien está dentro del radio de audición, salvo los dirigidos a todos
       if (!global && id !== myId && me && s && Math.hypot(me.x - s.x, me.y - s.y) > PLAZA_HEARING) return
-      pushRef.current({ name: id === myId ? 'Tú' : (names.current.get(id) ?? 'Alguien'), text: t, mine: id === myId, all: !!global })
-      setBubbles((b) => ({ ...b, [id]: t }))
+      // las salas privadas son estancas también para el chat (salvo los mensajes a todos)
+      if (!global && id !== myId && me && s && plazaPrivateRoom(me.x, me.y) !== plazaPrivateRoom(s.x, s.y)) return
+      pushRef.current({ name: id === myId ? 'Tú' : (names.current.get(id) ?? 'Alguien'), text: t, attach, mine: id === myId, all: !!global })
+      setBubbles((b) => ({ ...b, [id]: t || (attach?.kind === 'voice' ? '🎤 nota de voz' : '🖼 imagen') }))
       window.clearTimeout(timers.current[id])
       timers.current[id] = window.setTimeout(() => setBubbles((b) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== id))), 6000)
     })
     // la oficina es de todo el equipo: llega el diseño guardado y los cambios de los demás
-    const applyRemote = (l: { obj: string[]; floor: string[] }): boolean => {
+    const applyRemote = (l: { obj: string[]; floor: string[]; rot?: string[] | null }): boolean => {
       const saved = applyPlazaLayout(l)
       if (!saved) return false
       setLayout(saved)
@@ -517,12 +619,52 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       }
       dirty = true
     }
+    // enciende o apaga a mano el ordenador más cercano (hasta 2 celdas); queda marcado en tu presencia
+    const togglePc = (): void => {
+      const me = spot.get(myId)
+      if (!me) return
+      let best: string | null = null
+      let bd = 2.2
+      for (let y = Math.max(0, Math.floor(me.y) - 2); y <= Math.min(PLAZA_ROWS - 1, Math.floor(me.y) + 2); y++)
+        for (let x = Math.max(0, Math.floor(me.x) - 2); x <= Math.min(PLAZA_COLS - 1, Math.floor(me.x) + 2); x++) {
+          if (!isDeskChar(PLAZA_MAP[y]?.[x] ?? '.')) continue
+          const d = Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y)
+          if (d < bd) { bd = d; best = `${x},${y}` }
+        }
+      if (!best) return
+      const cur = mediaRef.current.pcs ?? []
+      setMedia({ pcs: cur.includes(best) ? cur.filter((k) => k !== best) : [...cur, best] })
+    }
+    // enciende o apaga la lámpara más cercana (hasta 2,8 celdas): la sala se ilumina si queda alguna encendida
+    const toggleLamp = (): void => {
+      const me = spot.get(myId)
+      if (!me) return
+      let best: string | null = null
+      let bd = 2.8
+      for (let y = Math.max(0, Math.floor(me.y) - 3); y <= Math.min(PLAZA_ROWS - 1, Math.floor(me.y) + 3); y++)
+        for (let x = Math.max(0, Math.floor(me.x) - 3); x <= Math.min(PLAZA_COLS - 1, Math.floor(me.x) + 3); x++) {
+          if (!PLAZA_LAMPS.includes(PLAZA_MAP[y]![x]!) || plazaLightZone(x, y) === 0) continue
+          const d = Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y)
+          if (d < bd) { bd = d; best = `${x},${y}` }
+        }
+      if (best) setLights([best], !litRef.current.has(best))
+    }
     const visible = (): boolean => !!roomEl.current && roomEl.current.getClientRects().length > 0
     const down = (e: KeyboardEvent): void => {
       if (!visible()) return
       if (e.code === 'KeyE' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         toggleSit()
+        return
+      }
+      if (e.code === 'KeyL' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        toggleLamp()
+        return
+      }
+      if (e.code === 'KeyP' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        togglePc()
         return
       }
       const d = DIRS[e.code]
@@ -616,12 +758,25 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         const still = Math.hypot(s.vx, s.vy) < 0.1 && (id === myId || Math.hypot(s.tx - s.x, s.ty - s.y) < 0.1)
         const seated = still && s.sit && seatAt(s.x, s.y)
         el.dataset['sit'] = seated ? '1' : '0'
+        // escribiendo: sentado con un escritorio justo delante (las manos teclean y sale un indicador)
+        let typing = false
+        if (seated) {
+          const f = seatFacing(Math.floor(s.x), Math.floor(s.y))
+          const dx = f === 'l' ? -1 : f === 'r' ? 1 : 0
+          const dy = f === 'u' ? -1 : f === 'd' ? 1 : 0
+          typing = (dx !== 0 || dy !== 0) && isDeskChar(PLAZA_MAP[Math.floor(s.y) + dy]?.[Math.floor(s.x) + dx] ?? '.')
+        }
+        el.dataset['typing'] = typing ? '1' : '0'
         let z = Math.round(s.y * 10)
         if (seated) {
           const cx = Math.floor(s.x)
           const cy = Math.floor(s.y)
           const face = seatFacing(cx, cy)
-          el.dataset['dir'] = face
+          // de lado: vista de perfil, volteada hacia la mesa
+          if (face === 'l' || face === 'r') {
+            el.dataset['dir'] = 's'
+            el.style.setProperty('--face', face === 'l' ? '-1' : '1')
+          } else el.dataset['dir'] = face
           if (plazaTile(cx, cy) === 'S') z = (cy + 1) * 10 + 1
           else if (face === 'u') z = cy * 10 + 3 // sobre el escritorio (cy*10) y tras el respaldo de la silla (cy*10+4)
         }
@@ -668,7 +823,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       void window.api.call('social:move', me.x, me.y, 0, 0).catch(() => undefined)
     }
   }
-  const cellAt = (e: ReactPointerEvent): { x: number; y: number } | null => {
+  const cellAt = (e: { clientX: number; clientY: number }): { x: number; y: number } | null => {
     const box = roomEl.current?.getBoundingClientRect()
     if (!box) return null
     const x = Math.floor(((e.clientX - box.left) / box.width) * PLAZA_COLS)
@@ -681,7 +836,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   /** Cambia la celda bajo el puntero; borrar en la fila del fondo la deja como pared lisa. */
   const paint = (e: ReactPointerEvent): void => {
     const c = cellAt(e)
-    if (!c || tool.layer === 'move') return
+    if (!c || (tool.layer !== 'obj' && tool.layer !== 'floor')) return
     const { x, y } = c
     const { layer, ch } = tool
     if (layer === 'obj' && !cellAllowed(y, ch)) return
@@ -710,10 +865,91 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     }
     return true
   }
+  /** Borrador: quita la pieza entera bajo el puntero (una pared, celda a celda); si no hay objeto, devuelve el suelo a moqueta. Un trazo = un paso del historial. */
+  const eraseAt = (x: number, y: number): void => {
+    const row = PLAZA_MAP[y]
+    const ch = row?.[x]
+    if (!row || !ch) return
+    const before = current()
+    let saved: PlazaLayout | null = null
+    const isBlankWall = y === 0 && ch === '#'
+    if (ch !== '.' && !isBlankWall) {
+      let x0 = x
+      let x1 = x
+      if (!PLAZA_WALLS.includes(ch)) {
+        while (row[x0 - 1] === ch) x0--
+        while (row[x1 + 1] === ch) x1++
+      }
+      const fill = (y === 0 ? '#' : '.').repeat(x1 - x0 + 1)
+      saved = applyPlazaLayout({ obj: PLAZA_MAP.map((r, j) => (j === y ? r.slice(0, x0) + fill + r.slice(x1 + 1) : r)), floor: PLAZA_FLOOR })
+    } else if (PLAZA_FLOOR[y]![x] !== '.') {
+      saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR.map((r, j) => (j === y ? r.slice(0, x) + '.' + r.slice(x + 1) : r)) })
+    }
+    if (!saved) return
+    if (!stroke.current) {
+      stroke.current = true
+      pushHistory(before)
+    }
+    commit(saved)
+  }
+  const deleteAt = (x: number, y: number): void => {
+    stroke.current = false
+    eraseAt(x, y)
+    stroke.current = false
+  }
   const onDown = (e: ReactPointerEvent): void => {
     const c = cellAt(e)
     if (!c) return
+    if (e.button === 2) return
     e.currentTarget.setPointerCapture(e.pointerId)
+    if (tool.layer === 'del') {
+      painting.current = true
+      stroke.current = false
+      return eraseAt(c.x, c.y)
+    }
+    if (tool.layer === 'scr') {
+      // el diseño se guarda en la primera celda del escritorio: de serie → programador → marketing → diseño → correo
+      const ch = PLAZA_MAP[c.y]?.[c.x] ?? '.'
+      if (!isDeskChar(ch)) return
+      const row = PLAZA_MAP[c.y]!
+      let x0 = c.x
+      if (ch !== 'V' && ch !== 'I') while (row[x0 - 1] === ch) x0--
+      const cur = deskGet(ch, PLAZA_ROT[c.y]?.[x0] ?? '.')
+      const next = deskSet(ch, { ...cur, d: (cur.d + 1) % 5 })
+      const before = current()
+      const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot: PLAZA_ROT.map((r, j) => (j === c.y ? r.slice(0, x0) + next + r.slice(x0 + 1) : r)) })
+      if (!saved) return
+      pushHistory(before)
+      commit(saved)
+      return
+    }
+    if (tool.layer === 'acc') {
+      // teclado (1) o alfombrilla (2) sobre la celda de escritorio pulsada; volver a pulsar lo quita
+      const dch = PLAZA_MAP[c.y]?.[c.x] ?? '.'
+      if (!isDeskChar(dch)) return
+      const cur = deskGet(dch, PLAZA_ROT[c.y]?.[c.x] ?? '.')
+      const next = deskSet(dch, { ...cur, a: cur.a ^ Number(tool.ch) })
+      const before = current()
+      const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot: PLAZA_ROT.map((r, j) => (j === c.y ? r.slice(0, c.x) + next + r.slice(c.x + 1) : r)) })
+      if (!saved) return
+      pushHistory(before)
+      commit(saved)
+      return
+    }
+    if (tool.layer === 'mon') {
+      // monitor / doble / portátil sobre un escritorio vacío (D o I); volver a pulsar el mismo lo quita
+      const dch = PLAZA_MAP[c.y]?.[c.x] ?? '.'
+      if (!'DI'.includes(dch) || dch === '.') return
+      const cur = deskGet(dch, PLAZA_ROT[c.y]?.[c.x] ?? '.')
+      const m = Number(tool.ch)
+      const next = deskSet(dch, { ...cur, mon: cur.mon === m ? 0 : m })
+      const before = current()
+      const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot: PLAZA_ROT.map((r, j) => (j === c.y ? r.slice(0, c.x) + next + r.slice(c.x + 1) : r)) })
+      if (!saved) return
+      pushHistory(before)
+      commit(saved)
+      return
+    }
     if (tool.layer === 'move') {
       const ch = PLAZA_MAP[c.y]?.[c.x]
       if (!ch || ch === '.') return
@@ -726,6 +962,32 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       setGhost({ x: x0, y: c.y, n: x1 - x0 + 1, ok: true })
       return
     }
+    if (tool.layer === 'rot') {
+      const ch = PLAZA_MAP[c.y]?.[c.x] ?? '.'
+      if (ch === '.' || PLAZA_WALLS.includes(ch)) return
+      const row = PLAZA_MAP[c.y]!
+      let x0 = c.x
+      let cell: string
+      if ('CH'.includes(ch)) {
+        // sillas: automática → de frente → izquierda → espalda → derecha → automática
+        const cycle = '.dlur'
+        cell = cycle[(cycle.indexOf(PLAZA_ROT[c.y]?.[c.x] ?? '.') + 1) % cycle.length]!
+      } else {
+        // el resto se espeja; la marca va en la primera celda de la pieza
+        if (MERGEABLE.includes(ch)) while (row[x0 - 1] === ch) x0--
+        const cur = PLAZA_ROT[c.y]?.[x0] ?? '.'
+        if (isDeskChar(ch)) {
+          const d = deskGet(ch, cur)
+          cell = deskSet(ch, { ...d, a: d.a ^ 4 })
+        } else cell = cur === 'x' ? '.' : 'x'
+      }
+      const before = current()
+      const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot: PLAZA_ROT.map((r, j) => (j === c.y ? r.slice(0, x0) + cell + r.slice(x0 + 1) : r)) })
+      if (!saved) return
+      pushHistory(before)
+      commit(saved)
+      return
+    }
     painting.current = true
     stroke.current = false
     paint(e)
@@ -735,7 +997,12 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     if (d) {
       const c = cellAt(e)
       if (c) setGhost({ x: c.x - d.off, y: c.y, n: d.n, ok: canDrop(d, c.x - d.off, c.y) })
-    } else if (painting.current) paint(e)
+    } else if (painting.current) {
+      if (tool.layer === 'del') {
+        const c = cellAt(e)
+        if (c) eraseAt(c.x, c.y)
+      } else paint(e)
+    }
   }
   const onUp = (): void => {
     painting.current = false
@@ -796,6 +1063,36 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     const priv = dest !== 'near' && dest !== 'all' && peers.some((p) => p.id === dest)
     void window.api.call('social:say', t, dest === 'all', priv ? dest : undefined).catch((err: Error) => setError(err.message))
   }
+  // imágenes y notas de voz: van al mismo destino que el texto
+  const sendAttach = (attach: SocialAttach): void => {
+    const priv = dest !== 'near' && dest !== 'all' && peers.some((p) => p.id === dest)
+    void window.api.call('social:say', '', dest === 'all', priv ? dest : undefined, attach).catch((err: Error) => setError(err.message))
+  }
+  const sendImage = (f: Blob | undefined | null): void => {
+    if (!f || !f.type.startsWith('image/')) return
+    void imageToDataUrl(f).then((data) => sendAttach({ kind: 'img', data }), (err: Error) => setError(err.message))
+  }
+  const [recSecs, setRecSecs] = useState<number | null>(null)
+  const recRef = useRef<Recording | null>(null)
+  const recTick = useRef(0)
+  const toggleVoice = async (cancel = false): Promise<void> => {
+    if (recRef.current) {
+      recRef.current.stop(!cancel)
+      return
+    }
+    try {
+      recRef.current = await recordVoice(devsRef.current.mic, (r) => {
+        recRef.current = null
+        window.clearInterval(recTick.current)
+        setRecSecs(null)
+        if (r) sendAttach({ kind: 'voice', data: r.data, secs: r.secs })
+      })
+      setRecSecs(0)
+      recTick.current = window.setInterval(() => setRecSecs((s) => (s ?? 0) + 1), 1000)
+    } catch (err) {
+      setError(`No se pudo grabar: ${(err as Error).message}`)
+    }
+  }
   const setPref = (patch: Partial<typeof prefs>): void => {
     const next = { ...prefs, ...patch }
     setPrefs(next)
@@ -805,22 +1102,126 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const emote = (emoji: string): void => {
     void window.api.call('social:emote', emoji).catch(() => undefined)
   }
+  /** Lámparas de una zona con un nombre legible para el selector. */
+  const lampList = (z: number): { key: string; name: string }[] => {
+    const names: Record<string, string> = { L: 'Lámpara de pie', l: 'Lámpara de mesa', k: 'Aplique de pared', X: 'Lámpara de sala' }
+    const count: Record<string, number> = {}
+    const out: { key: string; name: string }[] = []
+    PLAZA_MAP.forEach((row, y) =>
+      [...row].forEach((c, x) => {
+        if (!PLAZA_LAMPS.includes(c) || plazaLightZone(x, y) !== z) return
+        count[c] = (count[c] ?? 0) + 1
+        out.push({ key: `${x},${y}`, name: `${names[c]} ${count[c]}` })
+      })
+    )
+    return out
+  }
+  /** Claves de las lámparas de una zona (o el interruptor de la zona si no hay ninguna). */
+  const zoneKeys = (z: number): string[] => {
+    const keys = lampList(z).map((l) => l.key)
+    return keys.length ? keys : [`z${z}`]
+  }
+  /** Interruptor de varias lámparas: lo guarda en tu presencia y recalcula al instante, sin esperar al reloj. */
+  const setLights = (keys: string[], on: boolean): void => {
+    const ts = Date.now()
+    const rest = (mediaRef.current.lights ?? []).filter((e) => !keys.includes(e[0]))
+    setMedia({ lights: [...rest, ...keys.map((k) => [k, on ? 1 : 0, ts] as [string, number, number])].slice(-40) })
+    recalcLights()
+  }
+  const toggleLight = (): void => {
+    if (myRoom > 0) setLights(zoneKeys(myRoom), !zoneLit[myRoom - 1])
+  }
+  /** Quién enciende qué: gana el último interruptor de cada clave entre todos; los despachos vacíos vuelven a apagarse. */
+  const recalcLights = (): void => {
+    const now = Date.now()
+    const occupied = Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => false)
+    const seatedNow = new Set<string>()
+    const entries: [string, number, number][] = []
+    for (const p of peersRef.current) {
+      const sp = spots.current.get(p.id)
+      const md = p.id === myId ? mediaRef.current : p.media
+      if (sp) {
+        occupied[plazaLightZone(sp.x, sp.y)] = true
+        if (sp.sit) seatedNow.add(`${Math.floor(sp.x)},${Math.floor(sp.y)}`)
+      }
+      for (const k of md?.pcs ?? []) seatedNow.add(k)
+      for (const e of md?.lights ?? []) entries.push(e)
+    }
+    const zoneOf = (k: string): number => {
+      if (k[0] === 'z') return Number(k.slice(1))
+      const [x, y] = k.split(',').map(Number)
+      return plazaLightZone(x!, y!)
+    }
+    for (let z = 1; z <= PLAZA_DESK_ROOMS.length; z++) {
+      if (occupied[z]) emptySince.current[z] = 0
+      else if (!emptySince.current[z]) emptySince.current[z] = now
+      else if (now - emptySince.current[z]! > LIGHT_GRACE) {
+        for (const [k, , ts] of entries) if (zoneOf(k) === z && ts > ignoreTs.current[z]!) ignoreTs.current[z] = ts
+      }
+    }
+    const latest = new Map<string, [number, number]>()
+    for (const [k, v, ts] of entries) {
+      const z = zoneOf(k)
+      if (z < 1 || z > PLAZA_LIGHT_ZONES || ts <= ignoreTs.current[z]!) continue
+      const c = latest.get(k)
+      if (!c || ts > c[1]) latest.set(k, [v, ts])
+    }
+    const on = new Set<string>()
+    const hasLamp = Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => false)
+    const hasCeil = Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => false)
+    const ceilOn = Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => false)
+    const anyOn = Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => false)
+    PLAZA_MAP.forEach((row, y) =>
+      [...row].forEach((c, x) => {
+        if (!PLAZA_LAMPS.includes(c)) return
+        const z = plazaLightZone(x, y)
+        const key = `${x},${y}`
+        const lit = z === 0 || (latest.get(key)?.[0] ?? (plazaLightDefault(z) ? 1 : 0)) === 1
+        if (lit) on.add(key)
+        if (z > 0) {
+          hasLamp[z] = true
+          if (lit) anyOn[z] = true
+          if (c === 'X') {
+            hasCeil[z] = true
+            if (lit) ceilOn[z] = true
+          }
+        }
+      })
+    )
+    const next = Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => (hasLamp[i + 1] ? anyOn[i + 1]! : (latest.get(`z${i + 1}`)?.[0] ?? (plazaLightDefault(i + 1) ? 1 : 0)) === 1))
+    const nextRoom = Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => (hasCeil[i + 1] ? ceilOn[i + 1]! : hasLamp[i + 1] ? false : next[i]!))
+    setRoomLit((p) => (p.every((v, i) => v === nextRoom[i]) ? p : nextRoom))
+    const me = spots.current.get(myId)
+    setMyRoom(me ? plazaLightZone(me.x, me.y) : 0)
+    setZoneLit((p) => (p.every((v, i) => v === next[i]) ? p : next))
+    if (on.size !== litRef.current.size || [...on].some((k) => !litRef.current.has(k))) {
+      litRef.current = on
+      setLitLamps(on)
+    }
+    setSeated((p) => (p.size === seatedNow.size && [...seatedNow].every((k) => p.has(k)) ? p : seatedNow))
+  }
   const setMedia = (patch: SocialMedia): void => {
     const next = { ...mediaRef.current, ...patch }
     mediaRef.current = next
     setMediaState(next)
     void window.api.call('social:media', next).catch(() => undefined)
   }
-  const device = async (kind: 'mic' | 'cam'): Promise<boolean> => {
+  // `force`: reabrir el dispositivo aunque ya esté activo (al cambiar de micro o cámara)
+  const device = async (kind: 'mic' | 'cam', force = false): Promise<boolean> => {
     const r = rtc.current
     if (!r) return false
-    if (mediaRef.current[kind]) {
+    if (mediaRef.current[kind] && !force) {
       r.setTrack(kind, null)
       setMedia({ [kind]: false })
       return false
     }
     try {
-      const st = await navigator.mediaDevices.getUserMedia(kind === 'mic' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { width: 640, height: 360 } })
+      const id = devsRef.current[kind]
+      const pick = id ? { deviceId: { exact: id } } : {}
+      const ask = (use: boolean): Promise<MediaStream> =>
+        navigator.mediaDevices.getUserMedia(kind === 'mic' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(use ? pick : {}) } } : { video: { width: 640, height: 360, ...(use ? pick : {}) } })
+      // si el dispositivo guardado ya no está conectado, se usa el predeterminado
+      const st = await ask(true).catch((e: Error) => (id && e.name === 'OverconstrainedError' ? ask(false) : Promise.reject(e)))
       const t = (kind === 'mic' ? st.getAudioTracks() : st.getVideoTracks())[0]!
       // si el dispositivo se desconecta o se corta, se refleja en el estado
       t.onended = () => {
@@ -836,6 +1237,13 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       setError(`No se pudo usar ${kind === 'mic' ? 'el micrófono' : 'la cámara'}: ${(e as Error).message}`)
       return false
     }
+  }
+  const changeDevice = (k: keyof Devices, id: string): void => {
+    const next = { ...devsRef.current, [k]: id || undefined }
+    devsRef.current = next
+    setDevs(next)
+    localStorage.setItem(DEV_KEY, JSON.stringify(next))
+    if (k !== 'spk' && mediaRef.current[k]) void device(k, true)
   }
   const stopShare = (): void => {
     rtc.current?.setScreen(null)
@@ -886,8 +1294,15 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const nearCams = peers.filter((p) => p.id !== myId && (vol[p.id] ?? 0) > 0 && !(media.call && p.media?.call) && rtc.current?.remote(p.id)?.hasVideo)
 
   useEffect(() => {
-    localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-60)))
+    localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-60).map(({ attach, ...l }) => (attach ? { ...l, text: l.text || (attach.kind === 'voice' ? '🎤 nota de voz' : '🖼 imagen') } : l))))
   }, [log])
+
+  // luces y ordenadores en uso: cada medio segundo y al instante cuando tú los tocas o cambia la oficina
+  useEffect(() => {
+    recalcLights()
+    const id = window.setInterval(recalcLights, 500)
+    return () => window.clearInterval(id)
+  }, [myId, layout])
 
   useEffect(() => {
     const el = logEl.current
@@ -895,11 +1310,46 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   }, [log])
 
   return (
-    <div className="plaza">
+    <div className={`plaza ${editing ? 'editing' : ''}`}>
       <div className="plaza-stage">
       {error && <div className="soc-msg">⚠ {error}</div>}
       <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
-        <PlazaScene layout={layout} />
+        <PlazaScene layout={layout} seated={seated} lamps={litLamps} />
+        <svg className="plaza-darkmap" viewBox={`0 0 ${PLAZA_COLS} ${PLAZA_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <radialGradient id="plaza-hole">
+              <stop offset="0" stopColor="#000" stopOpacity="1" />
+              <stop offset=".55" stopColor="#000" stopOpacity=".85" />
+              <stop offset="1" stopColor="#000" stopOpacity="0" />
+            </radialGradient>
+            {Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => {
+              const z = plazaLightRect(i + 1)
+              return (
+                <clipPath key={i} id={`plaza-zc${i}`}>
+                  <rect x={z.x0} y={z.y0} width={z.x1 - z.x0} height={z.y1 - z.y0} />
+                </clipPath>
+              )
+            })}
+            <mask id="plaza-dm" maskUnits="userSpaceOnUse" x="0" y="0" width={PLAZA_COLS} height={PLAZA_ROWS}>
+              {Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => {
+                const z = plazaLightRect(i + 1)
+                return <rect key={i} x={z.x0} y={z.y0} width={z.x1 - z.x0} height={z.y1 - z.y0} fill="#fff" className="plaza-dm-zone" style={{ opacity: roomLit[i] ? 0 : 1 }} />
+              })}
+              {[...litLamps].map((k) => {
+                const [x, y] = k.split(',').map(Number)
+                const r = PLAZA_LAMP_RADIUS[PLAZA_MAP[y!]?.[x!] ?? '']
+                const zi = plazaLightZone(x!, y!) - 1
+                if (!r || zi < 0 || roomLit[zi]) return null
+                return (
+                  <g key={k} clipPath={`url(#plaza-zc${zi})`}>
+                    <circle cx={x! + 0.5} cy={y! + 0.5} r={r} fill="url(#plaza-hole)" />
+                  </g>
+                )
+              })}
+            </mask>
+          </defs>
+          <rect width={PLAZA_COLS} height={PLAZA_ROWS} fill="rgba(6,8,30,.58)" mask="url(#plaza-dm)" />
+        </svg>
         {sameLayout(layout, DEFAULT_PLAZA_LAYOUT) && PLAZA_ZONES.map((z) => (
           <span key={z.name} className="plaza-zone" style={{ left: `${(z.x / PLAZA_COLS) * 100}%`, top: `${(z.y / PLAZA_ROWS) * 100}%` }}>
             {z.name}
@@ -929,8 +1379,9 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           </div>
         ))}
         {editing && (
-          <div className="plaza-grid" style={tool.layer === 'move' ? { cursor: ghost ? 'grabbing' : 'grab' } : undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancelPointer} />
+          <div className="plaza-grid" style={tool.layer === 'move' ? { cursor: ghost ? 'grabbing' : 'grab' } : tool.layer === 'del' ? { cursor: ERASER_CURSOR } : undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancelPointer} onContextMenu={(e) => { e.preventDefault(); const c = cellAt(e); if (c) deleteAt(c.x, c.y) }} />
         )}
+        {editing && <PlacementMap layout={layout} layer={tool.layer} ch={tool.ch} />}
         {editing && ghost && (
           <div
             className={`plaza-ghost ${ghost.ok ? '' : 'bad'}`}
@@ -938,30 +1389,35 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           />
         )}
         <div className="plaza-edit">
-          {editing && (
-            <>
-              {PALETTE.map((g) => (
-                <div key={g.group} className="plaza-edit-group">
-                  <span>{g.group}</span>
-                  {g.tools.map((t) => (
-                    <button key={t.layer + t.ch} className={tool.layer === t.layer && tool.ch === t.ch ? 'on' : ''} onClick={() => setTool(t)}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              ))}
-              <button onClick={undo} disabled={!undoCount} title="Deshacer el último cambio (Ctrl+Z)">
-                ↶ Deshacer
-              </button>
-              <button onClick={restore} title="Volver a la oficina original (se puede deshacer)">
-                Restaurar
-              </button>
-            </>
-          )}
           <button className={editing ? 'on' : ''} onClick={() => setEditing((v) => !v)}>
             {editing ? 'Listo' : '✎ Editar oficina'}
           </button>
         </div>
+        {myRoom > 0 && !editing && (
+          <div className="plaza-lightbox">
+            <button className={`plaza-lightbtn ${zoneLit[myRoom - 1] ? 'on' : ''}`} onClick={toggleLight} title="La luz de techo alumbra toda la sala; las demás lámparas, solo a su alrededor. L enciende o apaga la más cercana. Los despachos se apagan solos al quedar vacíos.">
+              {zoneLit[myRoom - 1] ? '💡 Apagar luz' : '💡 Encender luz'}
+            </button>
+            {lampList(myRoom).length > 1 && (
+              <button className={`plaza-lightbtn ${lightsOpen ? 'on' : ''}`} onClick={() => setLightsOpen((v) => !v)} title="Elegir qué lámparas quedan encendidas">
+                Lámparas ▾
+              </button>
+            )}
+            {lightsOpen && lampList(myRoom).length > 1 && (
+              <div className="plaza-lightlist">
+                {lampList(myRoom).map((l) => (
+                  <label key={l.key} onMouseEnter={() => setLampHover(l.key)} onMouseLeave={() => setLampHover(null)}>
+                    <input type="checkbox" checked={litLamps.has(l.key)} onChange={() => setLights([l.key], !litLamps.has(l.key))} />
+                    {l.name}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {lampHover && (
+          <div className="plaza-lampring" style={{ left: `${(Number(lampHover.split(',')[0]) / PLAZA_COLS) * 100}%`, top: `${(Number(lampHover.split(',')[1]) / PLAZA_ROWS) * 100}%`, width: `${100 / PLAZA_COLS}%`, height: `${100 / PLAZA_ROWS}%` }} />
+        )}
         {inRoom && !media.call && (
           <button className="plaza-callbtn" onClick={() => void joinCall()}>
             📞 Unirse a la llamada de la sala{peers.some((p) => p.media?.call) ? ` (${peers.filter((p) => p.media?.call).length})` : ''}
@@ -972,7 +1428,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             📞 En llamada · abrir
           </button>
         )}
-        <div className="plaza-hint">WASD / flechas: moverte · E: sentarte o levantarte junto a una silla o sofá</div>
+        <div className="plaza-hint">WASD / flechas: moverte · E: sentarte o levantarte · P: ordenador de al lado · L: lámpara cercana</div>
         {!peers.length && !error &&<div className="plaza-empty">Entrando a la oficina…</div>}
         {nearCams.length > 0 && (
           <div className="plaza-prox">
@@ -986,7 +1442,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         )}
         {peers.map((p) => {
           const m = p.id === myId ? null : rtc.current?.remote(p.id)?.main
-          return m && m.getAudioTracks().length ? <RemoteAudio key={p.id} stream={m} volume={vol[p.id] ?? 0} /> : null
+          return m && m.getAudioTracks().length ? <RemoteAudio key={p.id} stream={m} volume={vol[p.id] ?? 0} sink={devs.spk} /> : null
         })}
         {media.call && callOpen && (
           <PlazaCall
@@ -999,12 +1455,53 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             onShare={() => void toggleShare()}
             onLeave={leaveCall}
             onMinimize={() => setCallOpen(false)}
+            onDevices={() => setDevOpen(true)}
+            onBoard={() => setBoardOpen(true)}
             sources={sources}
             onPick={(id) => void pickScreen(id)}
           />
         )}
+        {zoom && (
+          <div className="dev-dialog" onClick={() => setZoom(null)} role="dialog" aria-label="Imagen ampliada">
+            <EscapeKey onClose={() => setZoom(null)} />
+            <span onClick={(e) => e.stopPropagation()}>
+              <CloseX onClick={() => setZoom(null)} />
+            </span>
+            <img src={zoom} alt="Imagen ampliada" style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: 8 }} />
+          </div>
+        )}
+        {boardOpen && <PlazaBoard remote={boardRemote} onClose={() => setBoardOpen(false)} />}
+        {devOpen && <DeviceDialog value={devs} onChange={changeDevice} onClose={() => setDevOpen(false)} />}
       </div>
       </div>
+      {editing && (
+        <aside className="plaza-palette" aria-label="Objetos de la oficina">
+          <div className="plaza-palette-top">
+            <button onClick={undo} disabled={!undoCount} title="Deshacer el último cambio (Ctrl+Z)">
+              ↶ Deshacer
+            </button>
+            <button onClick={restore} title="Volver a la oficina original (se puede deshacer)">
+              Restaurar
+            </button>
+          </div>
+          {PALETTE.map((g) => (
+            <div key={g.group} className="plaza-edit-group">
+              <span>{g.group}</span>
+              {g.tools.map((t) => (
+                <button key={t.layer + t.ch} className={tool.layer === t.layer && tool.ch === t.ch ? 'on' : ''} onClick={() => setTool(t)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          ))}
+          <div className="plaza-legend">
+            <span><i className="pv-ok" /> se puede</span>
+            <span><i className="pv-swap" /> sustituye / se borra</span>
+            <span><i className="pv-no" /> no se puede</span>
+          </div>
+          <small>Clic derecho también borra. Con el borrador puedes arrastrar.</small>
+        </aside>
+      )}
       <aside className="plaza-chat">
         <header>
           <b>Chat de la oficina</b>
@@ -1032,6 +1529,9 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           <button className={media.cam ? 'on' : ''} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca">
             📷
           </button>
+          <button onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio">
+            ⚙
+          </button>
         </div>
         <div className="plaza-emotes">
           {EMOTES.map((e) => (
@@ -1052,13 +1552,38 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
                 <b>{l.name}</b>
                 {l.all && <em>a todos</em>}
                 {l.priv && <em>privado</em>}
-                <span>{l.text}</span>
+                {l.text && <span>{l.text}</span>}
+                {l.attach?.kind === 'img' && <img className="plaza-img" src={l.attach.data} alt="Imagen enviada" onClick={() => setZoom(l.attach!.data)} />}
+                {l.attach?.kind === 'voice' && (
+                  <div className="plaza-voice">
+                    <audio controls preload="metadata" src={l.attach.data} />
+                    <small>{l.attach.secs}s</small>
+                  </div>
+                )}
               </div>
             )
           )}
         </div>
         <form className="plaza-say" onSubmit={say}>
-          <input placeholder={dest === 'all' ? 'Mensaje para toda la oficina' : dest === 'near' ? 'Di algo: lo oirán quienes estén cerca' : 'Mensaje privado'} value={text} maxLength={240} onChange={(e) => setText(e.target.value)} />
+          <input placeholder={dest === 'all' ? 'Mensaje para toda la oficina' : dest === 'near' ? 'Di algo: lo oirán quienes estén cerca' : 'Mensaje privado'} value={text} maxLength={240} onChange={(e) => setText(e.target.value)} onPaste={(e) => {
+            const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
+            if (f) {
+              e.preventDefault()
+              sendImage(f)
+            }
+          }} />
+          <input ref={fileEl} type="file" accept="image/*" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = '' }} />
+          <button type="button" className="btn" title="Enviar una imagen (también puedes pegarla)" onClick={() => fileEl.current?.click()}>
+            🖼
+          </button>
+          <button type="button" className={`btn ${recSecs !== null ? 'rec' : ''}`} title={recSecs !== null ? 'Enviar la nota de voz' : 'Grabar una nota de voz (máx. 30 s)'} onClick={() => void toggleVoice()}>
+            {recSecs !== null ? `⏹ ${recSecs}s` : '🎙'}
+          </button>
+          {recSecs !== null && (
+            <button type="button" className="btn" title="Descartar la grabación" onClick={() => void toggleVoice(true)}>
+              ✕
+            </button>
+          )}
           <button className="btn primary" disabled={!text.trim()}>
             Enviar
           </button>
