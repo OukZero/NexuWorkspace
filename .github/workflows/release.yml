@@ -20,7 +20,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # npm ci ejecuta el postinstall de ffmpeg-static, que descarga desde GitHub Releases.
+      # Un fallo transitorio de esa descarga (HTTP 618) aborta todo el install: reintentamos.
+      - name: Instalar dependencias
+        shell: bash
+        run: |
+          for i in 1 2 3; do
+            npm ci && exit 0
+            echo "npm ci falló (intento $i de 3), reintentando en 30 s..."
+            sleep 30
+          done
+          exit 1
       # versión = la de package.json con el parche sustituido por el nº de ejecución (siempre creciente)
       - name: Versión automática
         shell: bash
