@@ -1308,7 +1308,8 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
   .plaza.editing { grid-template-rows: minmax(0, 1fr) 150px 200px; }
 }
 .plaza-room { position: relative; width: min(100cqw, calc(100cqh * var(--cols, 34) / var(--rows, 16))); container-type: inline-size; overflow: hidden; border: 1px solid var(--ln); border-radius: 16px; background: #1a1328; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }
-.plaza-room::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: radial-gradient(ellipse at var(--lx, 50%) var(--ly, 45%), rgba(255, 228, 175, .09), transparent 38%), linear-gradient(180deg, rgba(255, 240, 215, .05), transparent 30%, rgba(8, 5, 18, .2) 100%), radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(8, 5, 18, .55) 100%); }
+.plaza-glow { position: absolute; left: -22cqw; top: -22cqw; width: 44cqw; height: 44cqw; pointer-events: none; z-index: 9998; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 228, 175, .09), transparent); will-change: transform; }
+.plaza-room::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: linear-gradient(180deg, rgba(255, 240, 215, .05), transparent 30%, rgba(8, 5, 18, .2) 100%), radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(8, 5, 18, .55) 100%); }
 .plaza-floor { position: absolute; inset: 0; }
 /* oficina corporativa: muebles y alfombras en azul grisáceo apagado, sin el acento rosa del tema */
 .plaza-floor, .plaza-prop { --accent: #66738f; }

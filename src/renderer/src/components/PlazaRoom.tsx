@@ -452,6 +452,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const spots = useRef(new Map<string, Spot>())
   const els = useRef(new Map<string, HTMLDivElement>())
   const roomEl = useRef<HTMLDivElement>(null)
+  const glowEl = useRef<HTMLDivElement>(null)
 
   // voz, cámara y llamada de la sala (WebRTC entre compañeros)
   const [media, setMediaState] = useState<SocialMedia>({})
@@ -823,16 +824,8 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         // transform en vez de left/top: no fuerza layout en cada fotograma
         el.style.transform = `translate3d(${(s.x / PLAZA_COLS) * w}px, ${(s.y / PLAZA_ROWS) * h}px, 0) scale(${depth.toFixed(3)})`
         // la luz cálida acompaña a tu personaje (en pasos del 1 % para no repintar sin necesidad)
-        if (id === myId && roomEl.current) {
-          const lx = Math.round((s.x / PLAZA_COLS) * 50) * 2
-          const ly = Math.round((s.y / PLAZA_ROWS) * 50) * 2
-          const key = `${lx},${ly}`
-          if (roomEl.current.dataset['lk'] !== key) {
-            roomEl.current.dataset['lk'] = key
-            roomEl.current.style.setProperty('--lx', `${lx}%`)
-            roomEl.current.style.setProperty('--ly', `${ly}%`)
-          }
-        }
+        // la luz cálida acompaña a tu personaje: un elemento propio que solo se traslada (capa de compositor, sin repintar)
+        if (id === myId && glowEl.current) glowEl.current.style.transform = `translate3d(${(s.x / PLAZA_COLS) * w}px, ${(s.y / PLAZA_ROWS) * h}px, 0)`
         // sentado: quieto sobre un asiento; el escritorio o la mesa de delante tapa las piernas
         const still = Math.hypot(s.vx, s.vy) < 0.1 && (id === myId || Math.hypot(s.tx - s.x, s.ty - s.y) < 0.1)
         const seated = still && s.sit && seatAt(s.x, s.y)
@@ -1495,6 +1488,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       {error && <div className="soc-msg">⚠ {error}</div>}
       <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
         <PlazaScene layout={layout} seated={seated} lamps={litLamps} />
+        <div className="plaza-glow" ref={glowEl} aria-hidden="true" />
         <svg className="plaza-darkmap" viewBox={`0 0 ${PLAZA_COLS} ${PLAZA_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <radialGradient id="plaza-hole">

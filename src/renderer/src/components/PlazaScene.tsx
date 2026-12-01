@@ -1959,7 +1959,7 @@ const Floor = memo(function Floor({ l, lamps }: { l: PlazaLayout; lamps: Readonl
 const NONE: ReadonlySet<string> = new Set()
 /** `seated`: celdas "x,y" donde hay alguien sentado; los ordenadores de al lado se encienden. */
 /** `lamps`: celdas "x,y" de lámparas encendidas. */
-export function PlazaScene({ layout, seated = NONE, lamps = NONE }: { layout: PlazaLayout; seated?: ReadonlySet<string>; lamps?: ReadonlySet<string> }): ReactNode {
+export const PlazaScene = memo(function PlazaScene({ layout, seated = NONE, lamps = NONE }: { layout: PlazaLayout; seated?: ReadonlySet<string>; lamps?: ReadonlySet<string> }): ReactNode {
   const items = useMemo(() => props(layout, seated, lamps), [layout, seated, lamps])
   return (
     <>
@@ -1969,4 +1969,4 @@ export function PlazaScene({ layout, seated = NONE, lamps = NONE }: { layout: Pl
       ))}
     </>
   )
-}
+})
