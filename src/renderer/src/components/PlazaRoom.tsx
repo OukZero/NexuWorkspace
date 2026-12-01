@@ -1,15 +1,16 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { applyPlazaLayout, chairFacing, deskGet, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, plazaPrivateRoom, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
+import { applyPlazaLayout, chairFacing, deskGet, deskRot, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, plazaPrivateRoom, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
 import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
 import { CloseX, DeviceDialog, EscapeKey, PlazaCall, RemoteAudio, useEscape, VideoEl } from './PlazaCall'
 import type { CallMember, Devices } from './PlazaCall'
 import { PlazaRtc } from '../plazaRtc'
-import { PlazaScene } from './PlazaScene'
+import { PiecePreview, PlazaScene, plazaVariants, STRETCH } from './PlazaScene'
 import { PlazaWalker } from './PlazaWalker'
 import { useAppearance } from '../theme'
+import { CharStylePicker, MyCharacterEditor } from './Companion'
 import { imageToDataUrl, recordVoice } from '../plazaMedia'
 import type { Recording } from '../plazaMedia'
 
@@ -23,6 +24,8 @@ interface LogLine {
   all?: boolean
   /** mensaje privado */
   priv?: boolean
+  /** con quién es el privado (el otro, sea quien lo envía o quien lo recibe): sirve para responder con un clic */
+  peer?: string
   system?: boolean
 }
 
@@ -155,6 +158,16 @@ function loadDevices(): Devices {
 }
 
 const POS_KEY = 'plaza-pos'
+// solo se escribe en el DOM si el valor cambia: tocar atributos/variables CSS cada fotograma invalida estilos de todo el SVG del personaje
+const setData = (el: HTMLElement, k: string, v: string): void => {
+  if (el.dataset[k] !== v) el.dataset[k] = v
+}
+const setVar = (el: HTMLElement, k: string, v: string): void => {
+  if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v)
+}
+const setStyle = (el: HTMLElement, k: 'zIndex' | 'opacity', v: string): void => {
+  if (el.style[k] !== v) el.style[k] = v
+}
 /** Última posición guardada, si sigue siendo un sitio libre en la oficina actual. */
 function lastPos(): { x: number; y: number; sit?: boolean } | undefined {
   try {
@@ -241,7 +254,7 @@ interface Tool {
 }
 /** Paleta del editor por grupos. La fila de entrada no admite piezas que bloqueen el paso. */
 const PALETTE: Array<{ group: string; tools: Tool[] }> = [
-  { group: 'Edición', tools: [{ layer: 'del', ch: '', label: '🧽 Borrador' }, { layer: 'move', ch: '', label: '✋ Mover pieza' }, { layer: 'rot', ch: '', label: '↻ Girar / espejar' }, { layer: 'scr', ch: '', label: '🖥 Diseño de pantalla' }, { layer: 'acc', ch: '1', label: '⌨ Teclado en escritorio' }, { layer: 'acc', ch: '2', label: '🖱 Alfombrilla en escritorio' }, { layer: 'mon', ch: '1', label: '🖥 Monitor en escritorio vacío' }, { layer: 'mon', ch: '2', label: '🖥🖥 Monitor doble en escritorio vacío' }, { layer: 'mon', ch: '3', label: '💻 Portátil en escritorio vacío' }] },
+  { group: 'Edición', tools: [{ layer: 'del', ch: '', label: '🧽 Borrador' }, { layer: 'move', ch: '', label: '✋ Mover pieza' }, { layer: 'rot', ch: '', label: '↻ Girar (frente/espalda/90°) · ventana y puerta' },{ layer: 'scr', ch: '', label: '🖥 Diseño de pantalla' }, { layer: 'acc', ch: '1', label: '⌨ Teclado en escritorio' }, { layer: 'acc', ch: '2', label: '🖱 Alfombrilla en escritorio' }, { layer: 'acc', ch: '8', label: '🪴 Planta sobre el escritorio' },{ layer: 'mon', ch: '1', label: '🖥 Monitor en escritorio vacío' }, { layer: 'mon', ch: '2', label: '🖥🖥 Monitor doble en escritorio vacío' }, { layer: 'mon', ch: '3', label: '💻 Portátil en escritorio vacío' }] },
   {
     group: 'Paredes y puertas',
     tools: [
@@ -391,7 +404,17 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [layout, setLayout] = useState<PlazaLayout>(loadLayout)
   const [editing, setEditing] = useState(false)
   useEscape(() => setEditing(false), editing)
-  const [tool, setTool] = useState<Tool>({ layer: 'obj', ch: 'T', label: 'Escritorio' })
+  // el estilo de dibujo se elige en Apariencia (o desde el botón «Personaje»): se publica a los demás al cambiar
+  useEffect(() => {
+    void window.api.call('social:refresh', charStyle).catch(() => undefined)
+  }, [charStyle])
+  const [tool, setToolRaw] = useState<Tool>({ layer: 'obj', ch: 'T', label: 'Escritorio' })
+  /** Dirección elegida para la pieza activa (código de `rot`); null = la automática de siempre. */
+  const [variant, setVariant] = useState<string | null>(null)
+  const setTool = (t: Tool): void => {
+    setToolRaw(t)
+    setVariant(null)
+  }
   const painting = useRef(false)
   // historial para deshacer: cada trazo o movimiento guarda el diseño anterior
   const history = useRef<PlazaLayout[]>([])
@@ -409,6 +432,9 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [log, setLog] = useState<LogLine[]>(loadLog)
   // destino del chat: cerca, toda la oficina o el id de una persona (privado)
   const [dest, setDest] = useState('near')
+  const sayInput = useRef<HTMLInputElement>(null)
+  // menú «Responder privado» que sale al pulsar un mensaje privado
+  const [replyMenu, setReplyMenu] = useState<{ peer: string; name: string; x: number; y: number } | null>(null)
   const [prefs, setPrefs] = useState(loadPrefs)
   const [emotes, setEmotes] = useState<Record<string, string>>({})
   const prefsRef = useRef(prefs)
@@ -435,6 +461,8 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const devsRef = useRef(devs)
   devsRef.current = devs
   const [devOpen, setDevOpen] = useState(false)
+  const [lookOpen, setLookOpen] = useState(false)
+  useEscape(() => setLookOpen(false), lookOpen)
   // pizarra de diagramas compartida: se abre sola si otra persona de la llamada empieza a dibujar
   const [boardOpen, setBoardOpen] = useState(false)
   const [boardRemote, setBoardRemote] = useState<{ type: string; code: string; rev: number } | null>(null)
@@ -547,7 +575,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       // privado: sin límite de distancia y sin burbuja sobre el personaje
       if (to) {
         const who = id === myId ? `Tú → ${names.current.get(to) ?? 'Alguien'}` : (names.current.get(id) ?? 'Alguien')
-        pushRef.current({ name: who, text: t, attach, mine: id === myId, priv: true })
+        pushRef.current({ name: who, text: t, attach, mine: id === myId, priv: true, peer: id === myId ? to : id })
         if (id !== myId && prefsRef.current.sound) beep([880, 1175])
         return
       }
@@ -606,7 +634,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     // teclado: se ignora mientras se escribe en el campo de texto
     const held = new Set<'l' | 'r' | 'u' | 'd'>()
     const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
-    // E: sentarse en el asiento más cercano o, si ya lo estás, levantarse
+    // E: sentarse en el asiento más cercano o, si ya lo estás, levantarse; sin asiento cerca, abre/cierra puertas
     const toggleSit = (): void => {
       const me = spot.get(myId)
       if (!me) return
@@ -614,7 +642,8 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       if (snappedSeat(me.x, me.y)) standUp(me)
       else {
         const seat = nearSeat(me.x, me.y)
-        if (!seat) return
+        // sin asiento cerca, E abre o cierra la puerta más cercana
+        if (!seat) { toggleDoor(); return }
         Object.assign(me, { x: seat.x, y: seat.y, vx: 0, vy: 0 })
       }
       dirty = true
@@ -649,9 +678,41 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         }
       if (best) setLights([best], !litRef.current.has(best))
     }
+    // abre o cierra la puerta más cercana (hasta 2 celdas, las dos hojas del paso a la vez); se comparte como el resto del diseño
+    const toggleDoor = (): void => {
+      const me = spot.get(myId)
+      if (!me) return
+      let best: { x: number; y: number } | null = null
+      let bd = 2.2
+      for (let y = Math.max(1, Math.floor(me.y) - 2); y <= Math.min(PLAZA_ROWS - 1, Math.floor(me.y) + 2); y++)
+        for (let x = Math.max(0, Math.floor(me.x) - 2); x <= Math.min(PLAZA_COLS - 1, Math.floor(me.x) + 2); x++) {
+          if (PLAZA_MAP[y]?.[x] !== 'O') continue
+          const d = Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y)
+          if (d < bd) { bd = d; best = { x, y } }
+        }
+      if (!best) return
+      const close = PLAZA_ROT[best.y]?.[best.x] !== 'c'
+      // las celdas contiguas de la misma puerta (vertical) cambian juntas
+      const cells = [best]
+      for (const dy of [-1, 1]) for (let k = 1; PLAZA_MAP[best.y + dy * k]?.[best.x] === 'O'; k++) cells.push({ x: best.x, y: best.y + dy * k })
+      // no se cierra con alguien dentro del hueco
+      if (close && [...spot.values()].some((s) => cells.some((c) => Math.floor(s.x) === c.x && Math.floor(s.y) === c.y))) return
+      const set = new Set(cells.map((c) => `${c.x},${c.y}`))
+      const rot = PLAZA_ROT.map((r, j) => [...r].map((ch, i) => (set.has(`${i},${j}`) ? (close ? 'c' : '.') : ch)).join(''))
+      const before = current()
+      const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot })
+      if (!saved) return
+      pushHistory(before)
+      commit(saved)
+    }
     const visible = (): boolean => !!roomEl.current && roomEl.current.getClientRects().length > 0
     const down = (e: KeyboardEvent): void => {
       if (!visible()) return
+      if (e.code === 'KeyO' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        toggleDoor()
+        return
+      }
       if (e.code === 'KeyE' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         toggleSit()
@@ -681,6 +742,13 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     window.addEventListener('keyup', up)
     window.addEventListener('blur', clear)
 
+    // medidas en caché: leer clientWidth/Height en cada fotograma, tras escribir estilos, fuerza un layout síncrono
+    const size = { w: roomEl.current?.clientWidth ?? 0, h: roomEl.current?.clientHeight ?? 0 }
+    const ro = new ResizeObserver(() => {
+      size.w = roomEl.current?.clientWidth ?? 0
+      size.h = roomEl.current?.clientHeight ?? 0
+    })
+    if (roomEl.current) ro.observe(roomEl.current)
     let raf = 0
     let last = performance.now()
     let sentAt = 0
@@ -725,11 +793,11 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           dirty = false
           sentAt = now
           void window.api.call('social:move', me.x, me.y, me.vx, me.vy, me.sit).catch(() => undefined)
-          localStorage.setItem(POS_KEY, JSON.stringify({ x: me.x, y: me.y, sit: me.sit }))
+          if (!meMoving) localStorage.setItem(POS_KEY, JSON.stringify({ x: me.x, y: me.y, sit: me.sit }))
         }
       }
-      const w = roomEl.current?.clientWidth ?? 0
-      const h = roomEl.current?.clientHeight ?? 0
+      const w = size.w
+      const h = size.h
       for (const [id, s] of spot) {
         let walking = id === myId && meMoving
         const vx = s.vx
@@ -744,20 +812,31 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         }
         const el = els.current.get(id)
         if (!el) continue
-        el.dataset['walk'] = walking ? '1' : '0'
-        if (Math.abs(vx) > 0.1) el.style.setProperty('--face', vx < 0 ? '-1' : '1')
+        setData(el, 'walk', walking ? '1' : '0')
+        if (Math.abs(vx) > 0.1) setVar(el, '--face', vx < 0 ? '-1' : '1')
         // perfil al ir de lado, espalda al subir, frente al bajar; al parar conserva la última orientación
-        if (Math.hypot(vx, vy) > 0.3) el.dataset['dir'] = Math.abs(vx) > Math.abs(vy) ? 's' : vy < 0 ? 'u' : 'd'
+        if (Math.hypot(vx, vy) > 0.3) setData(el, 'dir', Math.abs(vx) > Math.abs(vy) ? 's' : vy < 0 ? 'u' : 'd')
         // se inclina hacia donde avanza, en proporción a la velocidad
-        el.style.setProperty('--lean', `${((vx / SPEED) * 6).toFixed(2)}deg`)
+        setVar(el, '--lean', `${Math.round((vx / SPEED) * 6)}deg`)
         // profundidad: lo que está más abajo (más cerca de la cámara) se ve algo mayor
         const depth = 0.92 + 0.16 * (s.y / PLAZA_ROWS)
         // transform en vez de left/top: no fuerza layout en cada fotograma
         el.style.transform = `translate3d(${(s.x / PLAZA_COLS) * w}px, ${(s.y / PLAZA_ROWS) * h}px, 0) scale(${depth.toFixed(3)})`
+        // la luz cálida acompaña a tu personaje (en pasos del 1 % para no repintar sin necesidad)
+        if (id === myId && roomEl.current) {
+          const lx = Math.round((s.x / PLAZA_COLS) * 50) * 2
+          const ly = Math.round((s.y / PLAZA_ROWS) * 50) * 2
+          const key = `${lx},${ly}`
+          if (roomEl.current.dataset['lk'] !== key) {
+            roomEl.current.dataset['lk'] = key
+            roomEl.current.style.setProperty('--lx', `${lx}%`)
+            roomEl.current.style.setProperty('--ly', `${ly}%`)
+          }
+        }
         // sentado: quieto sobre un asiento; el escritorio o la mesa de delante tapa las piernas
         const still = Math.hypot(s.vx, s.vy) < 0.1 && (id === myId || Math.hypot(s.tx - s.x, s.ty - s.y) < 0.1)
         const seated = still && s.sit && seatAt(s.x, s.y)
-        el.dataset['sit'] = seated ? '1' : '0'
+        setData(el, 'sit', seated ? '1' : '0')
         // escribiendo: sentado con un escritorio justo delante (las manos teclean y sale un indicador)
         let typing = false
         if (seated) {
@@ -766,7 +845,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           const dy = f === 'u' ? -1 : f === 'd' ? 1 : 0
           typing = (dx !== 0 || dy !== 0) && isDeskChar(PLAZA_MAP[Math.floor(s.y) + dy]?.[Math.floor(s.x) + dx] ?? '.')
         }
-        el.dataset['typing'] = typing ? '1' : '0'
+        setData(el, 'typing', typing ? '1' : '0')
         let z = Math.round(s.y * 10)
         if (seated) {
           const cx = Math.floor(s.x)
@@ -774,15 +853,34 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           const face = seatFacing(cx, cy)
           // de lado: vista de perfil, volteada hacia la mesa
           if (face === 'l' || face === 'r') {
-            el.dataset['dir'] = 's'
-            el.style.setProperty('--face', face === 'l' ? '-1' : '1')
-          } else el.dataset['dir'] = face
-          if (plazaTile(cx, cy) === 'S') z = (cy + 1) * 10 + 1
-          else if (face === 'u') z = cy * 10 + 3 // sobre el escritorio (cy*10) y tras el respaldo de la silla (cy*10+4)
+            setData(el, 'dir', 's')
+            setVar(el, '--face', face === 'l' ? '-1' : '1')
+          } else setData(el, 'dir', face)
+          // sofá de espaldas: el respaldo tapa a quien se sienta (solo asoma la cabeza)
+          let ox = 0
+          let oy = 0
+          let sofa = false
+          if (plazaTile(cx, cy) === 'S') {
+            z = face === 'u' ? (cy + 1) * 10 - 1 : (cy + 1) * 10 + 1
+            if (face === 'l' || face === 'r') {
+              // sofá de lado: se sienta en el cojín (más hacia el frente que el respaldo) y por delante de todo el sofá
+              // --oy va en alturas de avatar (~2,8 celdas), no en celdas: -0,08 baja la cadera al cojín (cy+0,2)
+              ox = face === 'l' ? -0.15 : 0.15
+              oy = -0.08
+              sofa = true
+              const m = PLAZA_ROT[cy]?.[cx]
+              let e = cy
+              while (plazaTile(cx, e + 1) === 'S' && PLAZA_ROT[e + 1]?.[cx] === m) e++
+              z = (e + 1) * 10 + 1
+            }
+          } else if (face === 'u') z = cy * 10 + 3 // sobre el escritorio (cy*10) y tras el respaldo de la silla (cy*10+4)
+          setVar(el, '--ox', String(ox))
+          setVar(el, '--oy', String(oy))
+          setData(el, 'sofa', sofa ? '1' : '0')
         }
-        el.style.zIndex = String(z)
+        setStyle(el, 'zIndex', String(z))
         // quien queda fuera de tu radio se atenúa: no lo oyes
-        el.style.opacity = id === myId || !me || Math.hypot(me.x - s.x, me.y - s.y) <= PLAZA_HEARING ? '1' : '.5'
+        setStyle(el, 'opacity', id === myId || !me || Math.hypot(me.x - s.x, me.y - s.y) <= PLAZA_HEARING ? '1' : '.5')
       }
       raf = requestAnimationFrame(loop)
     }
@@ -790,6 +888,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
 
     return () => {
       cancelAnimationFrame(raf)
+      ro.disconnect()
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)
@@ -842,10 +941,12 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     if (layer === 'obj' && !cellAllowed(y, ch)) return
     const put = ch === '.' && layer === 'obj' && y === 0 ? '#' : ch
     const src = layer === 'obj' ? PLAZA_MAP : PLAZA_FLOOR
-    if (src[y]?.[x] === put) return
-    const edit = (rows: string[]): string[] => rows.map((row, j) => (j === y ? row.slice(0, x) + put + row.slice(x + 1) : row))
+    // con una dirección elegida se guarda su giro junto a la pieza (si es la misma pieza, solo cambia el giro)
+    const dir = layer === 'obj' && variant && plazaVariants(ch).some((v) => v.code === variant) ? variant : null
+    if (src[y]?.[x] === put && (!dir || PLAZA_ROT[y]?.[x] === dir)) return
+    const edit = (rows: string[], c: string = put): string[] => rows.map((row, j) => (j === y ? row.slice(0, x) + c + row.slice(x + 1) : row))
     const before = current()
-    const saved = applyPlazaLayout(layer === 'obj' ? { obj: edit(PLAZA_MAP), floor: PLAZA_FLOOR } : { obj: PLAZA_MAP, floor: edit(PLAZA_FLOOR) })
+    const saved = applyPlazaLayout(layer === 'obj' ? { obj: edit(PLAZA_MAP), floor: PLAZA_FLOOR, rot: edit(PLAZA_ROT, dir ?? '.') } : { obj: PLAZA_MAP, floor: edit(PLAZA_FLOOR) })
     if (!saved) return
     // un trazo entero cuenta como un solo paso del historial
     if (!stroke.current) {
@@ -964,22 +1065,101 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     }
     if (tool.layer === 'rot') {
       const ch = PLAZA_MAP[c.y]?.[c.x] ?? '.'
+      if (ch === 'N' || ch === 'O') {
+        // ventana: cambia el paisaje de todo el tramo (noche → día → amanecer → atardecer → persiana); puerta: abierta ↔ cerrada
+        const row = PLAZA_MAP[c.y]!
+        let a = c.x
+        let b = c.x
+        if (ch === 'N') {
+          while (row[a - 1] === 'N') a--
+          while (row[b + 1] === 'N') b++
+        }
+        const cyc = ch === 'N' ? '.dabg' : '.c'
+        const next = cyc[(cyc.indexOf(PLAZA_ROT[c.y]?.[c.x] ?? '.') + 1) % cyc.length]!
+        if (ch === 'O' && c.y === 0) return
+        const before = current()
+        const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot: PLAZA_ROT.map((r, j) => (j === c.y ? r.slice(0, a) + next.repeat(b - a + 1) + r.slice(b + 1) : r)) })
+        if (!saved) return
+        pushHistory(before)
+        commit(saved)
+        return
+      }
       if (ch === '.' || PLAZA_WALLS.includes(ch)) return
       const row = PLAZA_MAP[c.y]!
       let x0 = c.x
       let cell: string
+      const isDesk4 = 'TUWV'.includes(ch)
+      if (STRETCH.includes(ch) || isDesk4) {
+        // mesas, sofás, estanterías, mostradores y escritorios giran de verdad: 0° horizontal → 90° vertical → 180° (de espaldas) → 270°; la pieza entera cambia de celdas
+        let r = 0
+        let ax = c.x
+        let ay = c.y
+        const m0 = PLAZA_ROT[c.y]?.[c.x] ?? '.'
+        // misma pieza y mismo giro: en escritorios el giro va dentro del código de cada celda
+        const same = (yy: number, xx: number): boolean => PLAZA_MAP[yy]?.[xx] === ch && (isDesk4 ? deskRot(ch, PLAZA_ROT[yy]?.[xx] ?? '.') === deskRot(ch, m0) : PLAZA_ROT[yy]?.[xx] === m0)
+        const vertical = isDesk4 ? deskRot(ch, m0) % 2 === 1 : m0 === '1' || m0 === '3'
+        if (vertical) {
+          while (same(ay - 1, ax)) ay--
+          r = isDesk4 ? deskRot(ch, m0) : Number(m0)
+        } else {
+          while (row[ax - 1] === ch) ax--
+          const m1 = PLAZA_ROT[ay]?.[ax] ?? '.'
+          r = isDesk4 ? (deskGet(ch, m1).a & 4 ? 2 : 0) : m1 === '2' || m1 === 'x' ? 2 : 0
+        }
+        let n = 1
+        if (vertical) while (same(ay + n, ax)) n++
+        else while (row[ax + n] === ch) n++
+        const nr = (r + 1) % 4
+        const nv = nr % 2 === 1
+        const own = new Set(Array.from({ length: n }, (_, i) => (vertical ? `${ax},${ay + i}` : `${ax + i},${ay}`)))
+        const target = Array.from({ length: n }, (_, i) => ({ x: nv ? ax : ax + i, y: nv ? ay + i : ay }))
+        const fits = target.every((t) => t.x < PLAZA_COLS && t.y < PLAZA_ROWS && (own.has(`${t.x},${t.y}`) || ((PLAZA_MAP[t.y]?.[t.x] ?? '#') === '.' && cellAllowed(t.y, ch))))
+        if (!fits) {
+          setError('No hay sitio libre para girar esa pieza')
+          return
+        }
+        const grid = PLAZA_MAP.map((r2) => [...r2])
+        const rg = PLAZA_ROT.map((r2) => [...r2])
+        // códigos de escritorio de cada celda, para conservar pantalla y accesorios al moverla
+        const old = [...own].map((k) => {
+          const [kx, ky] = k.split(',').map(Number) as [number, number]
+          return PLAZA_ROT[ky]?.[kx] ?? '.'
+        })
+        for (const k of own) {
+          const [kx, ky] = k.split(',').map(Number) as [number, number]
+          grid[ky]![kx] = '.'
+          rg[ky]![kx] = '.'
+        }
+        target.forEach((t, i) => {
+          grid[t.y]![t.x] = ch
+          if (isDesk4) {
+            const d = deskGet(ch, old[i] ?? '.')
+            rg[t.y]![t.x] = deskSet(ch, { ...d, a: nr === 2 ? d.a | 4 : d.a & ~4, r: nr % 2 === 1 ? nr : 0 })
+          } else rg[t.y]![t.x] = nr === 0 ? '.' : String(nr)
+        })
+        const before = current()
+        const saved = applyPlazaLayout({ obj: grid.map((r2) => r2.join('')), floor: PLAZA_FLOOR, rot: rg.map((r2) => r2.join('')) })
+        if (!saved) return
+        pushHistory(before)
+        commit(saved)
+        return
+      }
       if ('CH'.includes(ch)) {
         // sillas: automática → de frente → izquierda → espalda → derecha → automática
         const cycle = '.dlur'
         cell = cycle[(cycle.indexOf(PLAZA_ROT[c.y]?.[c.x] ?? '.') + 1) % cycle.length]!
       } else {
-        // el resto se espeja; la marca va en la primera celda de la pieza
+        // escritorios y pantallas: de frente ↔ de espaldas (se ve el reverso de los monitores); la marca va en la primera celda de la pieza
         if (MERGEABLE.includes(ch)) while (row[x0 - 1] === ch) x0--
         const cur = PLAZA_ROT[c.y]?.[x0] ?? '.'
         if (isDeskChar(ch)) {
           const d = deskGet(ch, cur)
           cell = deskSet(ch, { ...d, a: d.a ^ 4 })
-        } else cell = cur === 'x' ? '.' : 'x'
+        } else {
+          // plantas y lámparas solo se espejan; el resto da cuartos de vuelta (. → 90° → 180° → 270°)
+          const cyc = 'PFYAZpbuLXl'.includes(ch) ? '.2' : '.123'
+          cell = cyc[(Math.max(0, cyc.indexOf(cur === 'x' ? '2' : cur)) + 1) % cyc.length]!
+        }
       }
       const before = current()
       const saved = applyPlazaLayout({ obj: PLAZA_MAP, floor: PLAZA_FLOOR, rot: PLAZA_ROT.map((r, j) => (j === c.y ? r.slice(0, x0) + cell + r.slice(x0 + 1) : r)) })
@@ -1388,7 +1568,11 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             style={{ left: `${(ghost.x / PLAZA_COLS) * 100}%`, top: `${(ghost.y / PLAZA_ROWS) * 100}%`, width: `${(ghost.n / PLAZA_COLS) * 100}%`, height: `${100 / PLAZA_ROWS}%` }}
           />
         )}
+        {lampHover && (
+          <div className="plaza-lampring" style={{ left: `${(Number(lampHover.split(',')[0]) / PLAZA_COLS) * 100}%`, top: `${(Number(lampHover.split(',')[1]) / PLAZA_ROWS) * 100}%`, width: `${100 / PLAZA_COLS}%`, height: `${100 / PLAZA_ROWS}%` }} />
+        )}
         <div className="plaza-edit">
+          {!editing && <button onClick={() => setLookOpen(true)} title="Cambia tu ropa, peinado y estilo de dibujo (los mismos ajustes de Apariencia)">🎨 Personaje</button>}
           <button className={editing ? 'on' : ''} onClick={() => setEditing((v) => !v)}>
             {editing ? 'Listo' : '✎ Editar oficina'}
           </button>
@@ -1415,9 +1599,6 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             )}
           </div>
         )}
-        {lampHover && (
-          <div className="plaza-lampring" style={{ left: `${(Number(lampHover.split(',')[0]) / PLAZA_COLS) * 100}%`, top: `${(Number(lampHover.split(',')[1]) / PLAZA_ROWS) * 100}%`, width: `${100 / PLAZA_COLS}%`, height: `${100 / PLAZA_ROWS}%` }} />
-        )}
         {inRoom && !media.call && (
           <button className="plaza-callbtn" onClick={() => void joinCall()}>
             📞 Unirse a la llamada de la sala{peers.some((p) => p.media?.call) ? ` (${peers.filter((p) => p.media?.call).length})` : ''}
@@ -1428,7 +1609,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             📞 En llamada · abrir
           </button>
         )}
-        <div className="plaza-hint">WASD / flechas: moverte · E: sentarte o levantarte · P: ordenador de al lado · L: lámpara cercana</div>
+        <div className="plaza-hint">WASD / flechas: moverte · E: sentarte, levantarte o abrir puertas · P: ordenador de al lado · L: lámpara cercana</div>
         {!peers.length && !error &&<div className="plaza-empty">Entrando a la oficina…</div>}
         {nearCams.length > 0 && (
           <div className="plaza-prox">
@@ -1471,6 +1652,16 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           </div>
         )}
         {boardOpen && <PlazaBoard remote={boardRemote} onClose={() => setBoardOpen(false)} />}
+        {lookOpen && (
+          <div className="dev-dialog" role="dialog" aria-label="Mi personaje">
+            <div className="look-box">
+              <CloseX onClick={() => setLookOpen(false)} />
+              <b>Mi personaje</b>
+              <CharStylePicker />
+              <MyCharacterEditor />
+            </div>
+          </div>
+        )}
         {devOpen && <DeviceDialog value={devs} onChange={changeDevice} onClose={() => setDevOpen(false)} />}
       </div>
       </div>
@@ -1487,11 +1678,27 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           {PALETTE.map((g) => (
             <div key={g.group} className="plaza-edit-group">
               <span>{g.group}</span>
-              {g.tools.map((t) => (
-                <button key={t.layer + t.ch} className={tool.layer === t.layer && tool.ch === t.ch ? 'on' : ''} onClick={() => setTool(t)}>
-                  {t.label}
-                </button>
-              ))}
+              {g.tools.map((t) => {
+                const on = tool.layer === t.layer && tool.ch === t.ch
+                const vs = on && t.layer === 'obj' ? plazaVariants(t.ch) : []
+                return (
+                  <Fragment key={t.layer + t.ch}>
+                    <button className={on ? 'on' : ''} onClick={() => setTool(t)}>
+                      {t.label}
+                    </button>
+                    {vs.length > 0 && (
+                      <div className="plaza-variants" role="group" aria-label="Dirección de la pieza">
+                        {vs.map((v) => (
+                          <button key={v.code} className={variant === v.code ? 'on' : ''} title={`${v.label} (clic otra vez para volver a automático)`} onClick={() => setVariant(variant === v.code ? null : v.code)}>
+                            <PiecePreview ch={t.ch} code={v.code} />
+                            <small>{v.label}</small>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </Fragment>
+                )
+              })}
             </div>
           ))}
           <div className="plaza-legend">
@@ -1548,7 +1755,13 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
                 {l.text}
               </div>
             ) : (
-              <div key={l.key} className={`plaza-line ${l.mine ? 'mine' : ''} ${l.priv ? 'priv' : ''}`}>
+              <div
+                key={l.key}
+                className={`plaza-line ${l.mine ? 'mine' : ''} ${l.priv ? 'priv' : ''}`}
+                style={l.priv && l.peer ? { cursor: 'pointer' } : undefined}
+                title={l.priv && l.peer ? 'Pulsa para responder en privado' : undefined}
+                onClick={l.priv && l.peer ? (e) => { const peer = l.peer!; setReplyMenu({ peer, name: names.current.get(peer) ?? 'Alguien', x: e.clientX, y: e.clientY }) } : undefined}
+              >
                 <b>{l.name}</b>
                 {l.all && <em>a todos</em>}
                 {l.priv && <em>privado</em>}
@@ -1565,7 +1778,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           )}
         </div>
         <form className="plaza-say" onSubmit={say}>
-          <input placeholder={dest === 'all' ? 'Mensaje para toda la oficina' : dest === 'near' ? 'Di algo: lo oirán quienes estén cerca' : 'Mensaje privado'} value={text} maxLength={240} onChange={(e) => setText(e.target.value)} onPaste={(e) => {
+          <input ref={sayInput} placeholder={dest === 'all' ? 'Mensaje para toda la oficina' : dest === 'near' ? 'Di algo: lo oirán quienes estén cerca' : 'Mensaje privado'} value={text} maxLength={240} onChange={(e) => setText(e.target.value)} onPaste={(e) => {
             const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
             if (f) {
               e.preventDefault()
@@ -1588,6 +1801,17 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             Enviar
           </button>
         </form>
+        {replyMenu && (
+          <>
+            <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setReplyMenu(null)} onContextMenu={(e) => { e.preventDefault(); setReplyMenu(null) }} />
+            <div className="plaza-replymenu" style={{ position: 'fixed', left: Math.min(replyMenu.x, window.innerWidth - 190), top: Math.min(replyMenu.y, window.innerHeight - 90), zIndex: 1000, background: 'var(--panel, #1c1a33)', border: '1px solid var(--ln, #3a3660)', borderRadius: 10, padding: 6, boxShadow: '0 8px 24px #0008', display: 'grid', gap: 4 }}>
+              <small style={{ color: 'var(--muted)', padding: '2px 8px' }}>Privado de {replyMenu.name}</small>
+              <button className="btn primary" disabled={!peers.some((p) => p.id === replyMenu.peer)} title={peers.some((p) => p.id === replyMenu.peer) ? undefined : 'Ya no está en la oficina'} onClick={() => { setDest(replyMenu.peer); setReplyMenu(null); window.setTimeout(() => sayInput.current?.focus(), 0) }}>
+                Responder privado
+              </button>
+            </div>
+          </>
+        )}
         <label className="plaza-all">
           Para
           <select value={dest} onChange={(e) => setDest(e.target.value)}>

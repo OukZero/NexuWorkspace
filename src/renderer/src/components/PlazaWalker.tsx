@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { TeamCharacter } from '../../../shared/types'
 import { OUTFIT_COLOR, darken } from './CharStyles'
-import { PixelBody } from './PlazaPixel'
+import { GatherBody, PixelBody } from './PlazaPixel'
 
 /**
  * Personaje de la plaza: muñeco chibi de cuerpo entero dibujado por piezas (cabeza, torso, brazos, piernas)
@@ -11,8 +11,8 @@ import { PixelBody } from './PlazaPixel'
  */
 const OL = '#12142a'
 /** Estilos de dibujo de Apariencia: cada uno tiene su propio muñeco (el pixel art está en PlazaPixel.tsx). */
-export type PlazaStyle = 'clasico' | 'chibi' | 'plano' | 'pixel' | 'kawaii'
-const STYLES: string[] = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii']
+export type PlazaStyle = 'clasico' | 'chibi' | 'plano' | 'pixel' | 'kawaii' | 'gather'
+const STYLES: string[] = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii', 'gather']
 const LINE = { stroke: OL, strokeWidth: 1.4, strokeLinejoin: 'round' as const }
 const LINE_CHIBI = { stroke: OL, strokeWidth: 2, strokeLinejoin: 'round' as const }
 
@@ -26,15 +26,33 @@ export interface Look {
   o2: string
   pants: string
   pants2: string
+  short: boolean
+  shoe: string
+  shoeKind: 'zapatillas' | 'botas' | 'formales'
+  belt: string | null
+  beltKind: 'fino' | 'ancho' | 'hebilla'
   c: TeamCharacter
 }
 
 export type View = 'd' | 'u' | 's'
 
-function look(c: TeamCharacter, s: PlazaStyle): Look {
-  const o1 = c.outfitColor ?? OUTFIT_COLOR[c.outfit] ?? '#5b73f0'
-  const pants = c.outfit === 'traje' ? '#262a40' : c.outfit === 'overol' ? '#4a6fa5' : '#3b4b7a'
-  return { s, st: s === 'chibi' ? LINE_CHIBI : s === 'clasico' ? LINE : {}, skin: c.skin, hc: c.hairColor ?? '#2b2f4a', eye: c.eyeColor ?? '#1a1c28', o1, o2: darken(o1), pants, pants2: darken(pants, 0.8), c }
+/** Apaga un color saturado hacia un gris (look de oficina): los colores neón de un avatar guardado quedan sobrios. */
+function muted(hex: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return hex
+  const n = parseInt(m[1]!, 16)
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  const g = ch[0]! * 0.3 + ch[1]! * 0.59 + ch[2]! * 0.11
+  return '#' + ch.map((v) => Math.round(v * 0.55 + g * 0.45).toString(16).padStart(2, '0')).join('')
+}
+
+export function look(c: TeamCharacter, s: PlazaStyle): Look {
+  const o1 = muted(c.outfitColor ?? OUTFIT_COLOR[c.outfit] ?? '#4f5d7a')
+  const pants = c.pantsColor ?? (c.outfit === 'traje' ? '#262a35' : c.outfit === 'overol' ? '#4a5a74' : '#33384a')
+  const shoeKind = c.shoes ?? 'zapatillas'
+  const shoe = c.shoesColor ?? (shoeKind === 'zapatillas' ? '#d9d4c9' : '#3a332e')
+  const belt = c.belt && c.belt !== 'ninguno' ? (c.beltColor ?? '#2b2f3a') : null
+  return { s, st: s === 'chibi' ? LINE_CHIBI : s === 'clasico' ? LINE : {}, skin: c.skin, hc: c.hairColor ?? '#2b2f4a', eye: c.eyeColor ?? '#1a1c28', o1, o2: darken(o1), pants, pants2: darken(pants, 0.8), short: c.pants === 'corto', shoe, shoeKind, belt, beltKind: c.belt && c.belt !== 'ninguno' ? c.belt : 'fino', c }
 }
 
 /* ───────── piezas ───────── */
@@ -42,8 +60,18 @@ function look(c: TeamCharacter, s: PlazaStyle): Look {
 function Shoe({ x, w = 14, toe = 0, L }: { x: number; w?: number; toe?: number; L: Look }): ReactNode {
   return (
     <>
-      <rect x={x} y="86" width={w + toe} height="10" rx="4.6" fill="#eceff8" {...L.st} />
-      <path d={`M${x + 1.5} 93 h${w + toe - 3}`} stroke="#8a92aa" strokeWidth="1.2" strokeLinecap="round" opacity=".7" />
+      <rect x={x} y="86" width={w + toe} height="10" rx="4.6" fill={L.shoe} {...L.st} />
+      <path d={`M${x + 1.5} 93 h${w + toe - 3}`} stroke={L.shoeKind === 'zapatillas' ? '#fff' : '#c9bfb2'} strokeWidth="1.2" strokeLinecap="round" opacity=".5" />
+    </>
+  )
+}
+
+/** Pierna del muñeco clásico: con pantalón corto se ve la piel desde la rodilla. */
+function LegRect({ x, fill, L }: { x: number; fill: string; L: Look }): ReactNode {
+  return (
+    <>
+      {L.short && <rect x={x} y="66" width="9" height="22" rx="4" fill={L.skin} {...L.st} />}
+      <rect x={x} y="66" width="9" height={L.short ? 11 : 22} rx="4" fill={fill} {...L.st} />
     </>
   )
 }
@@ -53,11 +81,11 @@ function Legs({ view, L }: { view: View; L: Look }): ReactNode {
     return (
       <>
         <g className="leg l">
-          <rect x="27.5" y="66" width="9" height="22" rx="4" fill={L.pants2} {...L.st} />
+          <LegRect x={27.5} fill={L.pants2} L={L} />
           <Shoe x={26} w={12} toe={5} L={L} />
         </g>
         <g className="leg r">
-          <rect x="27.5" y="66" width="9" height="22" rx="4" fill={L.pants} {...L.st} />
+          <LegRect x={27.5} fill={L.pants} L={L} />
           <Shoe x={26} w={12} toe={5} L={L} />
         </g>
       </>
@@ -65,11 +93,11 @@ function Legs({ view, L }: { view: View; L: Look }): ReactNode {
   return (
     <>
       <g className="leg l">
-        <rect x="22" y="66" width="9" height="22" rx="4" fill={L.pants} {...L.st} />
+        <LegRect x={22} fill={L.pants} L={L} />
         <Shoe x={19} L={L} />
       </g>
       <g className="leg r">
-        <rect x="33" y="66" width="9" height="22" rx="4" fill={L.pants} {...L.st} />
+        <LegRect x={33} fill={L.pants} L={L} />
         <Shoe x={31} L={L} />
       </g>
     </>
@@ -107,7 +135,7 @@ function OutfitFront({ L }: { L: Look }): ReactNode {
           <path d="M32 51 v17" stroke="#8a92aa" strokeWidth="1" />
           <path d="M26 43 l6 8 l6 -8 l-3 -1 l-3 4 l-3 -4z" fill="#fff" stroke={OL} strokeWidth=".9" strokeLinejoin="round" />
           {L.c.outfit === 'bata' && <path d="M36 58 h6 v6 h-6z" fill="none" stroke="#b6bdd0" strokeWidth="1" />}
-          {L.c.outfit === 'camisa' && <path d="M32 52 l-2.2 3 l2.2 9 l2.2 -9z" fill="#ff7a9c" />}
+          {L.c.outfit === 'camisa' && <path d="M32 52 l-2.2 3 l2.2 9 l2.2 -9z" fill="#4a5a7a" />}
         </>
       )
     case 'chaqueta':
@@ -151,8 +179,8 @@ function OutfitFront({ L }: { L: Look }): ReactNode {
     case 'bufanda':
       return (
         <>
-          <rect x="20" y="42" width="24" height="6" rx="3" fill="#ff7a9c" {...L.st} />
-          <rect x="37" y="46" width="6" height="14" rx="2" fill="#e0557a" {...L.st} />
+          <rect x="20" y="42" width="24" height="6" rx="3" fill="#7a4a4a" {...L.st} />
+          <rect x="37" y="46" width="6" height="14" rx="2" fill="#5e3838" {...L.st} />
         </>
       )
     case 'rayas':
@@ -176,6 +204,12 @@ function Torso({ view, L }: { view: View; L: Look }): ReactNode {
       <rect x={x + 1} y="58" width={w - 2} height="9" rx="4" fill="#000" opacity=".1" />
       {L.s === 'plano' && view !== 's' && <path d="M32 43 h5 q8 0 8 8 v10 q0 7 -8 7 h-5z" fill="#000" opacity=".14" />}
       {view === 'd' && <OutfitFront L={L} />}
+      {L.belt && (
+        <>
+          <rect x={x + 0.5} y={L.beltKind === 'ancho' ? 61.5 : 63} width={w - 1} height={L.beltKind === 'ancho' ? 5 : 2.6} fill={L.belt} />
+          {view === 'd' && L.beltKind !== 'fino' && <rect x="29.5" y={L.beltKind === 'ancho' ? 61.8 : 62.6} width="5" height={L.beltKind === 'ancho' ? 4.4 : 3.4} rx="1" fill="#d9c27a" stroke={OL} strokeWidth=".7" />}
+        </>
+      )}
       {view === 'u' && hooded && <path d="M22 44 q10 9 20 0 v6 q-10 8 -20 0z" fill={L.o2} stroke={OL} strokeWidth=".9" strokeLinejoin="round" />}
       {view === 's' && hooded && <path d="M26 44 q4 9 9 4 v4 q-5 7 -9 0z" fill={L.o2} />}
     </g>
@@ -197,7 +231,24 @@ function Hair({ view, L }: { view: 'd' | 'u'; L: Look }): ReactNode {
   const fringe = <path d="M13.5 27 q-1.5 -19 18.5 -19 q20 0 18.5 19 q-3 -9 -11 -11 q-8 3.5 -15 1.5 q-8 1 -11 9.5z" fill={hc} {...L.st} />
   const full = <ellipse cx="32" cy="27" rx="19" ry="18" fill={hc} {...L.st} />
   const cover = view === 'u' ? full : fringe
+  const shine = view === 'u' ? null : <path d="M22 14 q8 -5 17 -2" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" opacity=".22" />
   switch (c.hair) {
+    case 'afro':
+      return <>{[[14, 22], [18, 12], [27, 7], [37, 7], [46, 12], [50, 22], [32, 5]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="8" fill={hc} {...L.st} />)}{cover}{shine}</>
+    case 'melena':
+      return <>{cover}{shine}<path d="M13 24 q-3 18 2 30 h5 q-4 -14 -2 -30z M51 24 q3 18 -2 30 h-5 q4 -14 2 -30z" fill={hc} {...L.st} /></>
+    case 'coleta':
+      return <>{cover}{shine}<path d="M46 20 q12 4 8 22 q-5 -8 -10 -10z" fill={hc} {...L.st} /></>
+    case 'trenzas':
+      return <>{cover}{shine}<path d="M14 26 q-4 14 0 28 q4 -12 4 -28z M50 26 q4 14 0 28 q-4 -12 -4 -28z" fill={hc} {...L.st} /></>
+    case 'undercut':
+      return view === 'u' ? <ellipse cx="32" cy="26" rx="19" ry="17" fill={hc} {...L.st} /> : <><path d="M14 24 q-1 -16 18 -16 q19 0 18 16 q-4 -6 -9 -6 h-18 q-5 0 -9 6z" fill={hc} opacity=".5" /><path d="M18 14 q14 -10 30 -2 q-2 6 -10 6 h-14z" fill={hc} {...L.st} />{shine}</>
+    case 'despeinado':
+      return <>{cover}{shine}<path d="M18 13 l-3 -8 l8 5 l3 -8 l5 8 l6 -7 l2 8 l8 -3 l-4 8z" fill={hc} {...L.st} /></>
+    case 'raya':
+    case 'ondulado':
+    case 'flequillo':
+      return <>{cover}{shine}</>
     case 'calvo':
       return null
     case 'rapado':
@@ -242,6 +293,15 @@ function HairSide({ L }: { L: Look }): ReactNode {
   const { hc, c } = L
   const cap = <path d="M15 28 q-2 -20 18 -20 q16 0 17 16 q-7 -7 -14 -6 q-8 2 -9 12 q-1 6 -4 8 q-6 -2 -8 -10z" fill={hc} {...L.st} />
   switch (c.hair) {
+    case 'afro':
+      return <>{[[18, 18], [24, 9], [34, 7], [44, 12], [14, 26]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="8" fill={hc} {...L.st} />)}{cap}</>
+    case 'melena':
+    case 'trenzas':
+      return <>{cap}<path d="M16 26 q-4 18 2 30 h8 q-4 -14 -2 -30z" fill={hc} {...L.st} /></>
+    case 'coleta':
+      return <>{cap}<path d="M16 24 q-10 6 -6 20 q6 -8 8 -14z" fill={hc} {...L.st} /></>
+    case 'despeinado':
+      return <>{cap}<path d="M20 12 l-2 -8 l7 5 l4 -7 l3 8 l7 -5 l-2 9z" fill={hc} {...L.st} /></>
     case 'calvo':
       return null
     case 'rapado':
@@ -478,6 +538,7 @@ const HEAD_SCALE: Record<PlazaStyle, string | undefined> = {
   clasico: undefined,
   plano: undefined,
   pixel: undefined,
+  gather: undefined,
   chibi: 'translate(32 44) scale(1.1) translate(-32 -44)',
   kawaii: 'translate(32 44) scale(1.18) translate(-32 -44)'
 }
@@ -506,11 +567,11 @@ function ViewBody({ view, L }: { view: View; L: Look }): ReactNode {
 export function PlazaWalker({ c, style }: { c: TeamCharacter; style?: string }): ReactNode {
   const st = (STYLES.includes(style ?? '') ? style : 'clasico') as PlazaStyle
   const L = look(c, st)
-  const Body = st === 'pixel' ? PixelBody : ViewBody
+  const Body = st === 'gather' ? GatherBody : st === 'pixel' ? PixelBody : ViewBody
   return (
     <div className="walker">
       <div className="walker-top">
-        <svg viewBox="0 0 64 100" shapeRendering={st === 'pixel' ? 'crispEdges' : undefined} role="img" aria-label={`Personaje ${c.name}`}>
+        <svg viewBox="0 0 64 100" shapeRendering={st === 'pixel' || st === 'gather' ? 'crispEdges' : undefined} role="img" aria-label={`Personaje ${c.name}`}>
           <Body view="d" L={L} />
           <Body view="u" L={L} />
           <Body view="s" L={L} />
@@ -521,6 +582,18 @@ export function PlazaWalker({ c, style }: { c: TeamCharacter; style?: string }):
 }
 
 /** Muñeco de frente para el equipo y el acompañante: respira, parpadea y teclea con las clases av-* de equipo.css. */
+/** El sprite gather de la plaza, de frente y quieto: es lo que se ve en las vistas previas de Apariencia y Equipo. */
+export function GatherFigure({ c, size = 150, live }: { c: TeamCharacter; size?: number; live?: 'idle' | 'work' | 'type' }): ReactNode {
+  const h = size * 1.13
+  return (
+    <svg className={`av cf ${live ? `av-${live}` : ''}`} width={h * 0.64} height={h} viewBox="0 0 64 100" overflow="visible" shapeRendering="crispEdges" role="img" aria-label={`Personaje ${c.name}`}>
+      <g className="av-body">
+        <GatherBody view="d" L={look(c, 'gather')} />
+      </g>
+    </svg>
+  )
+}
+
 export function CharFigure({ c, size = 150, live }: { c: TeamCharacter; size?: number; live?: 'idle' | 'work' | 'type' }): ReactNode {
   const h = size * 1.13
   return (

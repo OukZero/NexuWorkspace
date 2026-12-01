@@ -40,7 +40,7 @@ export function CompanionAgentSelect({ value, onChange }: { value: string; onCha
   )
 }
 
-const STYLE_LABEL: Record<CharStyle, string> = { clasico: 'Clásico', chibi: 'Chibi', plano: 'Plano', pixel: 'Píxel', kawaii: 'Kawaii' }
+const STYLE_LABEL: Record<CharStyle, string> = { clasico: 'Clásico', chibi: 'Chibi', plano: 'Plano', pixel: 'Píxel', kawaii: 'Kawaii', gather: 'Gather' }
 
 /** Elige el estilo de dibujo de personajes y robots, con una vista previa de cada uno usando tu propio personaje. */
 export function CharStylePicker(): ReactNode {
@@ -77,7 +77,7 @@ export function MyCharacterEditor(): ReactNode {
   const change = (p: Partial<TeamCharacter>): void => {
     const next = { ...team, character: { ...team.character, ...p } }
     setTeam(next)
-    void window.api.call('team:save', next).catch(() => undefined)
+    void window.api.call('team:save', next).then(() => window.api.call('social:refresh')).catch(() => undefined) // si estás en la plaza, los demás ven el cambio al instante
   }
   return <div className="tm-char tm-char-inline"><CharacterEditor char={team.character} onChange={change} /></div>
 }

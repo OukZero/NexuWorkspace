@@ -9,7 +9,7 @@ import type { CharStyle } from '../theme'
 import { GEAR_COLOR, OUTFIT_COLOR, StyledAvatar, StyledRobot, gearLayer, outfitLayer } from './CharStyles'
 import type { AgentTeam, Attachment, RobotLook, SkillInfo, TeamAgent, TeamCharacter, TeamChatMsg, TeamConv, TeamProp } from '../../../shared/types'
 import { AGENT_TEMPLATES, ORCHESTRATOR_ID } from '../../../shared/teamTemplates'
-import { CharFigure } from './PlazaWalker'
+import { CharFigure, GatherFigure } from './PlazaWalker'
 import { useUi } from '../ui'
 import { useDB } from '../store'
 import { DEFAULT_ESTIMATE_TEMPLATES, ESTIMATE_LEVELS } from '../../../shared/estimateTemplates'
@@ -18,10 +18,16 @@ import { ASSETS, ASSET_BY_KEY, EMOJI_TO_ASSET } from './teamAssets'
 type Opt<T> = Array<[T, string]>
 const SKINS = ['#ffe0c7', '#f2c9a5', '#d9a47e', '#c68e6a', '#8a5a3c', '#5c3a26', '#5fe3b4', '#8fa4ff']
 const COLORS = ['#8fa4ff', '#5fe3b4', '#ffb868', '#ff7a9c', '#c39bff', '#5ad1ff', '#ffd166', '#e8ebf4']
-const HAIR_COLORS = ['#2b2f4a', '#141414', '#6b4226', '#b5652b', '#e8c46a', '#e8ebf4', '#ff7a9c', '#5fe3b4', '#8fa4ff']
+const HAIR_COLORS = ['#2b2f4a', '#141414', '#6b4226', '#b5652b', '#e8c46a', '#9a9ca3']
 const EYE_COLORS = ['#1a1c28', '#5a3a22', '#2f7bd8', '#2fbf8a', '#8a5ad8', '#c0392b']
-const OUTFIT_COLORS = ['#5b73f0', '#ff7a9c', '#2fbf8a', '#ffb868', '#8a5ad8', '#2b3150', '#e8ebf4', '#c0392b']
-const HAIR: Opt<TeamCharacter['hair']> = [['corto', 'Corto'], ['largo', 'Largo'], ['rizado', 'Rizado'], ['mono', 'Moño'], ['cresta', 'Cresta'], ['rapado', 'Rapado'], ['calvo', 'Calvo'], ['gorro', 'Gorro']]
+const OUTFIT_COLORS = ['#2b3040', '#4f5d7a', '#555b66', '#8a7f72', '#d9d4c9', '#5f7a66', '#7a5a45', '#1e2230']
+const HAIR: Opt<TeamCharacter['hair']> = [['corto', 'Corto'], ['largo', 'Largo'], ['rizado', 'Rizado'], ['mono', 'Moño'], ['cresta', 'Cresta'], ['rapado', 'Rapado'], ['calvo', 'Calvo'], ['gorro', 'Gorro'], ['raya', 'Con raya'], ['ondulado', 'Ondulado'], ['afro', 'Afro'], ['melena', 'Melena'], ['coleta', 'Coleta'], ['trenzas', 'Trenzas'], ['flequillo', 'Flequillo'], ['undercut', 'Undercut'], ['despeinado', 'Despeinado']]
+const PANTS: Opt<NonNullable<TeamCharacter['pants']>> = [['largo', 'Largo'], ['corto', 'Corto']]
+const SHOES: Opt<NonNullable<TeamCharacter['shoes']>> = [['zapatillas', 'Zapatillas'], ['botas', 'Botas'], ['formales', 'Formales']]
+const BELT: Opt<NonNullable<TeamCharacter['belt']>> = [['ninguno', 'Sin cinturón'], ['fino', 'Fino'], ['ancho', 'Ancho'], ['hebilla', 'Con hebilla']]
+const PANTS_COLORS = ['#33384a', '#262a35', '#4a5a74', '#555b66', '#8a7f72', '#c9bfa8', '#5f7a66', '#7a5a45']
+const SHOE_COLORS = ['#d9d4c9', '#3a332e', '#16182a', '#7a5a45', '#4f5d7a', '#c0392b', '#5f7a66', '#e8c46a']
+const BELT_COLORS = ['#2b2f3a', '#16182a', '#6b4226', '#8a7f72', '#c0392b', '#4f5d7a', '#d9c27a', '#e8ebf4']
 const GEAR: Opt<TeamCharacter['gear']> = [['ninguno', 'Ninguno'], ['lentes', 'Lentes'], ['sol', 'Gafas de sol'], ['audifonos', 'Audífonos'], ['gorra', 'Gorra'], ['aretes', 'Aretes'], ['orejas', 'Orejas de gato'], ['lazo', 'Lazo'], ['halo', 'Aureola'], ['corona', 'Corona'], ['bandana', 'Bandana'], ['sombrero', 'Sombrero'], ['cinta', 'Cinta'], ['mascarilla', 'Mascarilla'], ['parche', 'Parche'], ['collar', 'Collar'], ['flor', 'Flor'], ['cuernos', 'Cuernitos'], ['monoculo', 'Monóculo']]
 const OUTFIT: Opt<TeamCharacter['outfit']> = [['sudadera', 'Sudadera'], ['polera', 'Polera'], ['camisa', 'Camisa'], ['chaqueta', 'Chaqueta'], ['traje', 'Traje'], ['bata', 'Bata'], ['capucha', 'Capucha'], ['overol', 'Overol'], ['delantal', 'Delantal'], ['bufanda', 'Bufanda'], ['camiseta', 'Camiseta'], ['rayas', 'Rayas'], ['hawaiana', 'Hawaiana'], ['vestido', 'Vestido'], ['kimono', 'Kimono'], ['armadura', 'Armadura']]
 const GEAR_COLORS = ['#16182a', '#e8ebf4', '#ffd166', '#ff7a9c', '#e0443e', '#8fa4ff', '#2fbf8a', '#8a5ad8']
@@ -54,6 +60,7 @@ const darken = (hex: string, f = 0.72): string => {
 export function Avatar({ c, size = 150, live, style }: { c: TeamCharacter; size?: number; live?: 'idle' | 'work' | 'type'; style?: CharStyle }): ReactNode {
   const ap = useAppearance()
   const s = style ?? ap.charStyle
+  if (s === 'gather') return <GatherFigure c={c} size={size} live={live} />
   return s === 'clasico' ? <ClassicAvatar c={c} size={size} live={live} /> : <StyledAvatar c={c} size={size} live={live} style={s} />
 }
 
@@ -98,6 +105,7 @@ export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; o
     onChange({
       skin: pick(SKINS.slice(0, 6)), hair: pick(HAIR)[0], gear: pick(GEAR)[0], gearColor: Math.random() < 0.5 ? undefined : pick(GEAR_COLORS), gear2: Math.random() < 0.6 ? 'ninguno' : pick(GEAR)[0], gear2Color: undefined, outfit: pick(OUTFIT)[0],
       hairColor: pick(HAIR_COLORS), eyeColor: pick(EYE_COLORS), outfitColor: pick(OUTFIT_COLORS),
+      pants: pick(PANTS)[0], pantsColor: pick(PANTS_COLORS), shoes: pick(SHOES)[0], shoesColor: undefined, belt: pick(BELT)[0], beltColor: pick(BELT_COLORS),
       mouth: pick(MOUTH)[0], face: pick(FACE)[0], facial: Math.random() < 0.7 ? 'ninguno' : pick(FACIAL)[0]
     })
   }
@@ -134,6 +142,12 @@ export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; o
       {tab === 'ropa' && <>
         {field('Ropa', optsRow(OUTFIT, ch.outfit, (outfit) => onChange({ outfit })))}
         {field('Color de ropa', swatchRow(OUTFIT_COLORS, ch.outfitColor ?? OUTFIT_COLOR[ch.outfit], (outfitColor) => onChange({ outfitColor }), 'Ropa'))}
+        {field('Pantalón', optsRow(PANTS, ch.pants ?? 'largo', (pants) => onChange({ pants })))}
+        {field('Color del pantalón', swatchRow(PANTS_COLORS, ch.pantsColor ?? PANTS_COLORS[0]!, (pantsColor) => onChange({ pantsColor }), 'Pantalón'))}
+        {field('Calzado', optsRow(SHOES, ch.shoes ?? 'zapatillas', (shoes) => onChange({ shoes, shoesColor: undefined })))}
+        {field('Color del calzado', swatchRow(SHOE_COLORS, ch.shoesColor ?? ((ch.shoes ?? 'zapatillas') === 'zapatillas' ? SHOE_COLORS[0]! : SHOE_COLORS[1]!), (shoesColor) => onChange({ shoesColor }), 'Calzado'))}
+        {field('Cinturón', optsRow(BELT, ch.belt ?? 'ninguno', (belt) => onChange({ belt })))}
+        {(ch.belt ?? 'ninguno') !== 'ninguno' && field('Color del cinturón', swatchRow(BELT_COLORS, ch.beltColor ?? BELT_COLORS[0]!, (beltColor) => onChange({ beltColor }), 'Cinturón'))}
         {field('Accesorio', optsRow(GEAR, ch.gear === 'barba' ? 'ninguno' : ch.gear, (gear) => onChange({ gear, gearColor: undefined })))}
         {ch.gear !== 'ninguno' && ch.gear !== 'barba' && GEAR_COLOR[ch.gear] && field('Color del accesorio', swatchRow(GEAR_COLORS, ch.gearColor ?? GEAR_COLOR[ch.gear]!, (gearColor) => onChange({ gearColor }), 'Accesorio'))}
         {field('Segundo accesorio', optsRow(GEAR, ch.gear2 ?? 'ninguno', (gear2) => onChange({ gear2, gear2Color: undefined })))}

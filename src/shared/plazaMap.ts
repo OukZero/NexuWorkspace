@@ -15,37 +15,53 @@ export const PLAZA_ROOMS_Y = 16
 /** Despachos individuales (uno por integrante): x de la primera celda y ancho; entre ellos hay un tabique de una celda. */
 export const PLAZA_DESK_ROOMS = [{ x: 0, w: 4 }, { x: 5, w: 4 }, { x: 10, w: 4 }, { x: 15, w: 3 }, { x: 19, w: 4 }, { x: 24, w: 4 }]
 /** Código de un escritorio en la capa `rot`: diseño de pantalla (0 de serie, 1 p, 2 m, 3 g, 4 e) + accesorios (bit 1 teclado, bit 2 alfombrilla, bit 4 espejado). */
-const DESK_CODES = ['.pmge', 'abcfh', 'ijknq', 'stvwx', 'ABCDE', 'FGHIJ', 'KLMNO', 'PQRST']
-export const PLAZA_DESK_CHARS = DESK_CODES.join('')
-export function deskDecode(c: string): { d: number; a: number } {
-  for (let a = 0; a < 8; a++) {
-    const d = DESK_CODES[a]!.indexOf(c)
-    if (d >= 0) return { d, a }
+const DESK_CODES = ['.pmge', 'abcfh', 'ijknq', 'stvwx', 'ABCDE', 'FGHIJ', 'KLMNO', 'PQRST', ...Array.from({ length: 8 }, (_, r) => Array.from({ length: 5 }, (_, d) => String.fromCharCode(0x200 + r * 5 + d)).join(''))]
+export const PLAZA_DESK_CHARS = DESK_CODES.join('') + Array.from({ length: 160 }, (_, i) => String.fromCharCode(0x230 + i)).join('')
+/** Escritorios tumbados 90° (r=1) o 270° (r=3): un bloque de 80 códigos cada uno (accesorios × diseño). */
+const ROT1 = 0x230
+const ROT3 = 0x280
+export function deskDecode(c: string): { d: number; a: number; r: number } {
+  const code = c.length === 1 ? c.charCodeAt(0) : 0
+  if (code >= ROT1 && code < ROT3 + 80) {
+    const r = code >= ROT3 ? 3 : 1
+    const i = code - (r === 3 ? ROT3 : ROT1)
+    return { d: i % 5, a: Math.floor(i / 5), r }
   }
-  return { d: 0, a: 0 }
+  for (let a = 0; a < 16; a++) {
+    const d = DESK_CODES[a]!.indexOf(c)
+    if (d >= 0) return { d, a, r: 0 }
+  }
+  return { d: 0, a: 0, r: 0 }
 }
-export const deskEncode = (d: number, a: number): string => DESK_CODES[a & 7]![d % 5]!
+export const deskEncode = (d: number, a: number, r = 0): string => (r === 1 || r === 3 ? String.fromCharCode((r === 3 ? ROT3 : ROT1) + (a & 15) * 5 + (d % 5)) : DESK_CODES[a & 15]![d % 5]!)
 
 /** Escritorios sin nada (D horizontal, I vertical): su código añade el monitor (0 ninguno · 1 monitor · 2 doble · 3 portátil) a diseño y accesorios, con caracteres a partir de U+00C0. */
 const EXT0 = 0xc0
-export const PLAZA_EXT_RE = '\u00c0-\u015e'
+export const PLAZA_EXT_RE = '\u00c0-\u02cf'
+const EXT_MAX = 0x1ff
 export const PLAZA_BARE_DESKS = 'DI'
-export interface DeskInfo { d: number; a: number; mon: number }
+export interface DeskInfo { d: number; a: number; mon: number; r?: number }
 export const isDeskChar = (ch: string): boolean => ch.length === 1 && 'TUWVDI'.includes(ch)
 export function deskGet(ch: string, c: string): DeskInfo {
   if (PLAZA_BARE_DESKS.includes(ch) && ch.length === 1) {
     const code = c.length === 1 ? c.charCodeAt(0) : 0
-    const i = code >= EXT0 && code <= 0x15e ? code - EXT0 + 1 : 0
-    return { d: i % 5, a: Math.floor(i / 5) % 8, mon: Math.floor(i / 40) }
+    const i = code >= EXT0 && code <= EXT_MAX ? code - EXT0 + 1 : 0
+    // desde 160 el escritorio lleva planta (bit 8); por debajo es la codificación de siempre
+    const j = i % 160
+    return { d: j % 5, a: (Math.floor(j / 5) % 8) | (i >= 160 ? 8 : 0), mon: Math.floor(j / 40) }
   }
   return { ...deskDecode(c), mon: 0 }
 }
+/** Giro (0–3) de un escritorio con pantalla o portátil: 1 y 3 son verticales. */
+export function deskRot(ch: string, c: string): number {
+  return 'TUWV'.includes(ch) && ch.length === 1 ? deskDecode(c).r : 0
+}
 export function deskSet(ch: string, v: DeskInfo): string {
   if (PLAZA_BARE_DESKS.includes(ch) && ch.length === 1) {
-    const i = ((v.mon % 4) * 8 + (v.a & 7)) * 5 + (v.d % 5)
+    const i = ((v.mon % 4) * 8 + (v.a & 7)) * 5 + (v.d % 5) + (v.a & 8 ? 160 : 0)
     return i === 0 ? '.' : String.fromCharCode(EXT0 + i - 1)
   }
-  return deskEncode(v.d, v.a)
+  return deskEncode(v.d, v.a, v.r ?? 0)
 }
 
 /** Zonas con luz propia: los 6 despachos (1–6), la sala de reuniones (7) y la oficina con cocina (8). 0 = sin interruptor. */
@@ -143,23 +159,30 @@ function build(): PlazaLayout {
   put(18, 11, 'H', 2)
   put(14, 5, 'P')
   put(15, 5, 'Y')
+  // tabiques de cubículo entre los escritorios de la pared norte (como en una oficina corporativa)
+  for (const x of [14, 19, 24]) for (let y = 1; y <= 3; y++) put(x, y, '#')
+  // frente acristalado de cada cubículo, con puerta (abierta por defecto) frente a su silla
+  for (const x of [10, 13, 15, 18, 20, 23, 27]) put(x, 3, 'G')
+  for (const x of [11, 16, 21, 25]) put(x, 3, 'O', 2)
 
   // zona de descanso con alfombra, sofá y mesa baja
   floor(20, 4, 6, 3, 'r')
   put(22, 4, 'S', 2)
   put(22, 5, 'M', 2)
   put(24, 4, 'L')
-  put(20, 3, 'A')
+  put(20, 4, 'A')
   put(25, 6, 'Z')
   put(10, 13, 'S', 2)
 
   // cocina con baldosa, mostrador y taburetes
   floor(21, 11, 7, 5, 't')
   put(22, 14, 'K', 5)
-  put(23, 13, 'J', 3)
+  put(23, 13, 'C', 3)
   put(27, 11, 'A')
   put(22, 11, 'M', 2)
-  put(22, 12, 'J', 2)
+  put(22, 12, 'C', 2)
+  // la cocina queda como sala acristalada, con puerta hacia la zona de espera
+  for (let y = 11; y <= 15; y++) put(20, y, y === 13 || y === 14 ? 'O' : 'G')
 
   // zona de espera con alfombra, sofá y mesa baja
   floor(14, 12, 6, 4, 'r')
@@ -174,11 +197,11 @@ function build(): PlazaLayout {
   floor(tx, 1, PLAZA_COLS - tx, PLAZA_ROWS - 1, 'g')
   floor(tx, 2, PLAZA_COLS - tx, 14, 'w')
   put(tx + 2, 4, 'M', 2)
-  put(tx + 2, 3, 'J', 2)
-  put(tx + 2, 5, 'J', 2)
+  put(tx + 2, 3, 'C', 2)
+  put(tx + 2, 5, 'C', 2)
   put(tx + 2, 11, 'M', 2)
-  put(tx + 2, 10, 'J', 2)
-  put(tx + 2, 12, 'J', 2)
+  put(tx + 2, 10, 'C', 2)
+  put(tx + 2, 12, 'C', 2)
   put(tx, 1, 'p')
   put(PLAZA_COLS - 1, 1, 'b')
   put(PLAZA_COLS - 1, 14, 'A')
@@ -257,7 +280,7 @@ export function applyPlazaLayout(l: unknown): PlazaLayout | null {
   if (!okRows(obj, /^[#NQEGROrjfkTUWPFYAZSBMKLCHJVXDIpbumnliyo.]+$/) || !okRows(floor, /^[.wtgr]+$/)) return null
   if (!/^[#NQEGROrjfk]+$/.test(obj[0]!)) return null
   // sin `rot` válido se conservan las orientaciones actuales; las que ya no tienen silla debajo se limpian
-  const keep = okRows(rot, new RegExp(`^[.udlrpmgeabcfhijknqstvwxA-T${PLAZA_EXT_RE}]+$`)) ? rot : PLAZA_ROT
+  const keep = okRows(rot, new RegExp(`^[.udlrpmgeabcfhijknqstvwxA-T123${PLAZA_EXT_RE}]+$`)) ? rot : PLAZA_ROT
   // sillas (C, H): u d l r · pantallas de los escritorios (T, U, W, V): p programador, m marketing, g diseño, e correo
   const clean = keep.map((r, y) =>
     [...r]
@@ -265,9 +288,12 @@ export function applyPlazaLayout(l: unknown): PlazaLayout | null {
         const o = obj[y]![x]!
         if ('CH'.includes(o)) return 'udlr'.includes(c) ? c : '.'
         if ('TUWV'.includes(o)) return PLAZA_DESK_CHARS.includes(c) ? c : '.'
-        if ('DI'.includes(o)) return c.length === 1 && c.charCodeAt(0) >= EXT0 && c.charCodeAt(0) <= 0x15e ? c : '.'
-        // el resto de muebles solo guarda si están espejados
-        return c === 'x' && !PLAZA_WALLS.includes(o) && o !== '.' ? 'x' : '.'
+        if ('DI'.includes(o)) return c.length === 1 && c.charCodeAt(0) >= EXT0 && c.charCodeAt(0) <= EXT_MAX ? c : '.'
+        // puerta: c = cerrada · ventana: a amanecer, b atardecer, d día, g persiana
+        if (o === 'O') return c === 'c' ? c : '.'
+        if (o === 'N') return 'abdg'.includes(c) && c.length === 1 ? c : '.'
+        // el resto de muebles guarda su giro: 1 = 90°, 2 = 180° (x, espejado, es lo mismo), 3 = 270°
+        return '123x'.includes(c) && c.length === 1 && !PLAZA_WALLS.includes(o) && o !== '.' ? (c === 'x' ? '2' : c) : '.'
       })
       .join('')
   )
@@ -283,7 +309,8 @@ export function plazaTile(x: number, y: number): string {
 
 export const plazaBlocked = (x: number, y: number): boolean => {
   const t = plazaTile(x, y)
-  return PLAZA_BLOCKERS.includes(t) || (t === 'O' && Math.floor(y) === 0)
+  // la puerta cierra el paso en la pared del fondo o cuando está cerrada (marca c en `rot`)
+  return PLAZA_BLOCKERS.includes(t) || (t === 'O' && (Math.floor(y) === 0 || PLAZA_ROT[Math.floor(y)]?.[Math.floor(x)] === 'c'))
 }
 
 /** Hacia dónde mira quien se sienta en (x, y): al escritorio o la mesa que tenga delante ('u' = de espaldas a la cámara); por defecto, de frente. */
@@ -292,6 +319,14 @@ export function chairFacing(rows: readonly string[], x: number, y: number, rot: 
   // la orientación elegida a mano manda sobre la automática (solo sillas)
   const manual = rot[y]?.[x]
   if (manual && 'udlr'.includes(manual) && 'CH'.includes(rows[y]?.[x] ?? '')) return manual as ChairFace
+  // sofás y taburetes girados a mano: 90° mira a la izquierda, 180° de espaldas, 270° a la derecha
+  const here = rows[y]?.[x] ?? ''
+  if (here === 'S' || here === 'J') {
+    if (manual === '1') return 'l'
+    if (manual === '2' || manual === 'x') return 'u'
+    if (manual === '3') return 'r'
+    if (here === 'S') return 'd'
+  }
   const at = (yy: number): string => rows[yy]?.[x] ?? '#'
   const side = (xx: number): string => rows[y]?.[xx] ?? '#'
   if ('TUWMKD'.includes(at(y + 1))) return 'd'

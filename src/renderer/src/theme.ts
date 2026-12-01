@@ -8,8 +8,8 @@ export type Density = 'comfortable' | 'compact'
 export type Radius = 'sharp' | 'soft' | 'round'
 export type Bubbles = 'solid' | 'soft' | 'outline'
 /** Estilos de dibujo de personajes y robots ('clasico' = el diseño original). */
-export type CharStyle = 'clasico' | 'chibi' | 'plano' | 'pixel' | 'kawaii'
-export const CHAR_STYLES: CharStyle[] = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii']
+export type CharStyle = 'clasico' | 'chibi' | 'plano' | 'pixel' | 'kawaii' | 'gather'
+export const CHAR_STYLES: CharStyle[] = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii', 'gather']
 
 /** Color de acento por perfil: [tema oscuro, tema claro]. */
 export const ACCENTS: Record<string, [string, string]> = {

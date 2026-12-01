@@ -827,7 +827,7 @@ export interface TeamCharacter {
   name: string
   role: string
   skin: string
-  hair: 'corto' | 'rizado' | 'gorro' | 'largo' | 'mono' | 'rapado' | 'cresta' | 'calvo'
+  hair: 'corto' | 'rizado' | 'gorro' | 'largo' | 'mono' | 'rapado' | 'cresta' | 'calvo' | 'raya' | 'ondulado' | 'afro' | 'melena' | 'coleta' | 'trenzas' | 'flequillo' | 'undercut' | 'despeinado'
   /** 'barba' es heredado: ahora va en `facial`. */
   gear: 'ninguno' | 'lentes' | 'sol' | 'audifonos' | 'gorra' | 'aretes' | 'barba' | 'orejas' | 'lazo' | 'halo' | 'corona' | 'bandana' | 'sombrero' | 'cinta' | 'mascarilla' | 'parche' | 'collar' | 'flor' | 'cuernos' | 'monoculo'
   outfit: 'sudadera' | 'camisa' | 'bata' | 'polera' | 'chaqueta' | 'traje' | 'capucha' | 'overol' | 'delantal' | 'bufanda' | 'rayas' | 'hawaiana' | 'vestido' | 'kimono' | 'armadura' | 'camiseta'
@@ -842,6 +842,15 @@ export interface TeamCharacter {
   mouth?: 'sonrisa' | 'grande' | 'neutral' | 'sorpresa' | 'lengua' | 'enojada'
   face?: 'normal' | 'pecas' | 'rubor' | 'lunar' | 'cicatriz'
   facial?: 'ninguno' | 'barba' | 'bigote' | 'perilla'
+  /** Pantalón (largo o corto) y su color. */
+  pants?: 'largo' | 'corto'
+  pantsColor?: string
+  /** Calzado y su color. */
+  shoes?: 'zapatillas' | 'botas' | 'formales'
+  shoesColor?: string
+  /** Cinturón y su color. */
+  belt?: 'ninguno' | 'fino' | 'ancho' | 'hebilla'
+  beltColor?: string
 }
 
 /** Equipo de agentes + personaje + adornos de la sala (ids de adorno, en orden de colocación). */
@@ -1184,6 +1193,7 @@ export interface IpcChannels {
   'social:delete': { args: [string]; ret: void }
   'social:join': { args: [string?, { x: number; y: number; sit?: boolean }?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
   'social:leave': { args: []; ret: void }
+  'social:refresh': { args: [string?]; ret: void } // tu personaje o estilo cambió (Apariencia o la plaza): vuelve a publicarlo a los demás
   'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
   'social:say': { args: [string, boolean?, string?, SocialAttach?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
   'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa
