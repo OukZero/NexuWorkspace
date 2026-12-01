@@ -427,6 +427,15 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [text, setText] = useState('')
   const fileEl = useRef<HTMLInputElement>(null)
   const [zoom, setZoom] = useState<string | null>(null)
+  // chat plegable (se recuerda) y ayuda fuera del mapa
+  const [chatOpen, setChatOpen] = useState(() => localStorage.getItem('plaza-chat-open') !== '0')
+  const [helpOpen, setHelpOpen] = useState(false)
+  // zoom del mapa: escala y desplazamiento (px sin escalar), origen arriba a la izquierda
+  const [vw, setVw] = useState({ z: 1, x: 0, y: 0 })
+  const vwRef = useRef(vw)
+  vwRef.current = vw
+  const stageEl = useRef<HTMLDivElement>(null)
+  const panning = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
   const [error, setError] = useState('')
   // el historial se conserva entre sesiones (solo en este equipo)
   const [log, setLog] = useState<LogLine[]>(loadLog)
@@ -915,6 +924,34 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       void window.api.call('social:move', me.x, me.y, 0, 0).catch(() => undefined)
     }
   }
+  const clampView = (z: number, x: number, y: number) => {
+    const w = roomEl.current?.offsetWidth ?? 0
+    const h = roomEl.current?.offsetHeight ?? 0
+    if (z <= 1.001) return { z: 1, x: 0, y: 0 }
+    return { z, x: Math.min(0, Math.max(w * (1 - z), x)), y: Math.min(0, Math.max(h * (1 - z), y)) }
+  }
+  /** Cambia el zoom manteniendo fijo el punto (clientX, clientY); sin punto, el centro. */
+  const zoomTo = (z2: number, cx?: number, cy?: number) => {
+    const box = roomEl.current?.getBoundingClientRect()
+    if (!box) return
+    const { z, x, y } = vwRef.current
+    const nz = Math.min(3, Math.max(1, z2))
+    const mx = (cx ?? box.left + box.width / 2) - box.left
+    const my = (cy ?? box.top + box.height / 2) - box.top
+    setVw(clampView(nz, x + (mx / z) * (z - nz), y + (my / z) * (z - nz)))
+  }
+  useEffect(() => {
+    const el = stageEl.current
+    if (!el) return
+    // listener no pasivo para poder impedir el scroll de la página
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      zoomTo(vwRef.current.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const cellAt = (e: { clientX: number; clientY: number }): { x: number; y: number } | null => {
     const box = roomEl.current?.getBoundingClientRect()
     if (!box) return null
@@ -1484,9 +1521,24 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
 
   return (
     <div className={`plaza ${editing ? 'editing' : ''}`}>
-      <div className="plaza-stage">
+      <div
+        className="plaza-stage"
+        ref={stageEl}
+        onPointerDown={(e) => {
+          // arrastrar para moverse por el mapa ampliado (no en edición: ahí el arrastre es de la rejilla)
+          if (editing || vwRef.current.z <= 1 || e.button !== 0 || (e.target as HTMLElement).closest('button,select,input,label,a,.plaza-call,.plaza-board')) return
+          panning.current = { px: e.clientX, py: e.clientY, x: vwRef.current.x, y: vwRef.current.y }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const p = panning.current
+          if (p) setVw(clampView(vwRef.current.z, p.x + e.clientX - p.px, p.y + e.clientY - p.py))
+        }}
+        onPointerUp={() => { panning.current = null }}
+        onPointerCancel={() => { panning.current = null }}
+      >
       {error && <div className="soc-msg">⚠ {error}</div>}
-      <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
+      <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS, transform: vw.z > 1 ? `translate(${vw.x}px, ${vw.y}px) scale(${vw.z})` : undefined, transformOrigin: '0 0' } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
         <PlazaScene layout={layout} seated={seated} lamps={litLamps} />
         <div className="plaza-glow" ref={glowEl} aria-hidden="true" />
         <svg className="plaza-darkmap" viewBox={`0 0 ${PLAZA_COLS} ${PLAZA_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
@@ -1603,7 +1655,6 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             📞 En llamada · abrir
           </button>
         )}
-        <div className="plaza-hint">WASD / flechas: moverte · E: sentarte, levantarte o abrir puertas · P: ordenador de al lado · L: lámpara cercana</div>
         {!peers.length && !error &&<div className="plaza-empty">Entrando a la oficina…</div>}
         {nearCams.length > 0 && (
           <div className="plaza-prox">
@@ -1643,6 +1694,24 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
               <CloseX onClick={() => setZoom(null)} />
             </span>
             <img src={zoom} alt="Imagen ampliada" style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: 8 }} />
+          </div>
+        )}
+        {helpOpen && (
+          <div className="dev-dialog" onClick={() => setHelpOpen(false)} role="dialog" aria-label="Ayuda de la oficina">
+            <EscapeKey onClose={() => setHelpOpen(false)} />
+            <div className="look-box" onClick={(e) => e.stopPropagation()}>
+              <CloseX onClick={() => setHelpOpen(false)} />
+              <b>Ayuda de la oficina</b>
+              <ul className="plaza-help">
+                <li><kbd>WASD</kbd> / flechas: moverte</li>
+                <li><kbd>E</kbd>: sentarte, levantarte o abrir puertas</li>
+                <li><kbd>P</kbd>: ordenador de al lado</li>
+                <li><kbd>L</kbd>: encender o apagar la lámpara cercana</li>
+                <li>Rueda del ratón: zoom en el mapa; arrastra para moverte por él</li>
+                <li>Solo oyes y lees a quien tienes cerca; lo atenuado está fuera de tu alcance</li>
+                <li>«Para» en el chat elige: quien esté cerca, toda la oficina o un privado</li>
+              </ul>
+            </div>
           </div>
         )}
         {boardOpen && <PlazaBoard remote={boardRemote} onClose={() => setBoardOpen(false)} />}
@@ -1703,12 +1772,21 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
           <small>Clic derecho también borra. Con el borrador puedes arrastrar.</small>
         </aside>
       )}
-      <aside className="plaza-chat">
+      <aside className={`plaza-chat ${chatOpen ? '' : 'collapsed'}`}>
         <header>
+          <button className="plaza-tool" onClick={() => { const v = !chatOpen; setChatOpen(v); localStorage.setItem('plaza-chat-open', v ? '1' : '0') }} title={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'} aria-label={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'}>
+            {chatOpen ? '⟩' : '💬'}
+          </button>
           <b>Chat de la oficina</b>
           <small>
             {peers.length} {peers.length === 1 ? 'persona' : 'personas'}
           </small>
+          <span className="plaza-tools">
+            <button className="plaza-tool" onClick={() => zoomTo(vw.z * 1.25)} disabled={vw.z >= 3} title="Acercar (o rueda del ratón sobre el mapa)" aria-label="Acercar">＋</button>
+            <button className="plaza-tool" onClick={() => zoomTo(vw.z / 1.25)} disabled={vw.z <= 1} title="Alejar" aria-label="Alejar">－</button>
+            <button className="plaza-tool" onClick={() => setVw({ z: 1, x: 0, y: 0 })} disabled={vw.z <= 1} title="Restablecer el zoom" aria-label="Restablecer el zoom">⤢</button>
+            <button className="plaza-tool" onClick={() => setHelpOpen(true)} title="Controles y ayuda" aria-label="Ayuda">❔</button>
+          </span>
         </header>
         <div className="plaza-me">
           <select value={prefs.status} onChange={(e) => setPref({ status: e.target.value as PresenceStatus })} aria-label="Tu estado">
@@ -1820,7 +1898,6 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
               ))}
           </select>
         </label>
-        <small className="soc-hint">WASD o flechas para moverte · lo que se ve atenuado está fuera de tu alcance</small>
       </aside>
     </div>
   )
