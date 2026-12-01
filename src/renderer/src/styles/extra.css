@@ -1308,8 +1308,10 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
   .plaza.editing { grid-template-rows: minmax(0, 1fr) 150px 200px; }
 }
 .plaza-room { position: relative; width: min(100cqw, calc(100cqh * var(--cols, 34) / var(--rows, 16))); container-type: inline-size; overflow: hidden; border: 1px solid var(--ln); border-radius: 16px; background: #1a1328; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }
-.plaza-room::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(8, 5, 18, .55) 100%); }
+.plaza-room::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: radial-gradient(ellipse at var(--lx, 50%) var(--ly, 45%), rgba(255, 228, 175, .09), transparent 38%), linear-gradient(180deg, rgba(255, 240, 215, .05), transparent 30%, rgba(8, 5, 18, .2) 100%), radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(8, 5, 18, .55) 100%); }
 .plaza-floor { position: absolute; inset: 0; }
+/* oficina corporativa: muebles y alfombras en azul grisáceo apagado, sin el acento rosa del tema */
+.plaza-floor, .plaza-prop { --accent: #66738f; }
 .plaza-grid { position: absolute; inset: 0; z-index: 9998; cursor: crosshair; touch-action: none; background-image: linear-gradient(rgba(255, 255, 255, .13) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .13) 1px, transparent 1px); background-size: calc(100% / var(--cols, 34)) calc(100% / var(--rows, 16)); }
 .plaza-callbtn { position: absolute; z-index: 40; left: 50%; top: 10px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px #0006; }
 .plaza-callbtn.live { background: #1f9d55; border-color: #1f9d55; }
@@ -1369,8 +1371,11 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-av { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); }
 .walker .leg { transition: transform .22s ease; }
 /* sentado: el cuerpo baja hasta el asiento y las piernas se acortan (muslos en perspectiva) pero los pies se siguen viendo */
-.plaza-peer[data-sit="1"] .plaza-av { transform: translate(-50%, -68%); }
+.plaza-peer[data-sit="1"] .plaza-av { transform: translate(calc(-50% + var(--ox, 0) * 100%), calc(-68% + var(--oy, 0) * 100%)); }
 .plaza-peer[data-sit="1"] .leg { transform: scaleY(.5); animation: none; }
+/* sentado de lado (sillón, silla junto a una mesa): los muslos salen hacia delante sobre el cojín en vez de colgar; la pierna lejana, algo más baja */
+.plaza-peer[data-sit="1"][data-dir="s"] .leg.r { transform: rotate(-90deg) scaleY(.62); }
+.plaza-peer[data-sit="1"][data-dir="s"] .leg.l { transform: rotate(-80deg) scaleY(.58); }
 .plaza-peer[data-sit="1"] :is(.walker-top, .hd, .arm) { animation: none; }
 /* escribiendo en el ordenador: los brazos teclean alternos, la cabeza asiente y aparece un "···" que se va llenando */
 .plaza-peer[data-typing="1"] .arm.l { animation: plaza-type .22s ease-in-out infinite; }
@@ -1386,16 +1391,18 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-edit button { padding: 4px 10px; font-size: clamp(10px, .9cqw, 13px); border-radius: 99px; border: 1px solid var(--ln); color: #e8ebf4; background: rgba(10, 6, 22, .7); backdrop-filter: blur(4px); cursor: pointer; }
 .plaza-edit button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .plaza-prop { position: absolute; pointer-events: none; }
+/* sombra proyectada hacia abajo-derecha (luz desde arriba-izquierda): despega cada mueble del suelo */
 .plaza-prop svg { display: block; overflow: visible; }
+/* contornos más finos: el volumen lo dan las caras sombreadas, no la línea */
+.plaza-prop svg [stroke-width="2"], .plaza-prop svg [stroke-width="2.5"] { stroke-width: 1.5px; }
 .plaza-zone { position: absolute; margin: .5cqw 0 0 .6cqw; padding: .15cqw .8cqw; border-radius: 99px; font-size: clamp(10px, .85cqw, 13px); color: rgba(255, 255, 255, .75); background: rgba(10, 6, 22, .55); backdrop-filter: blur(3px); pointer-events: none; z-index: 5; }
 .plaza-peer { position: absolute; width: 0; height: 0; pointer-events: none; transition: opacity .2s; will-change: left, top; }
 .plaza-peer::before { content: ""; position: absolute; left: 0; top: 0; width: 3.2cqw; height: 1cqw; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(0, 0, 0, .4); }
-.plaza-peer.me::before { box-shadow: 0 0 0 .15cqw var(--accent), 0 0 1.2cqw var(--accent); }
 .plaza-aura { position: absolute; left: 0; top: 0; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
 .plaza-av { position: absolute; left: 0; top: 0; width: 3.8cqw; transform: translate(-50%, -96%); }
 .walker { position: relative; transform: scaleX(var(--face, 1)); transition: transform .14s ease-out; }
 .walker-top { position: relative; z-index: 1; transform: rotate(var(--lean, 0deg)); transform-origin: 50% 96%; transition: transform .12s ease-out; }
-.walker-top svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 .2cqw .3cqw rgba(0, 0, 0, .3)); }
+.walker-top svg { display: block; width: 100%; height: auto; overflow: visible; }
 /* tres vistas dibujadas: solo se ve la que marca data-dir (d frente, u espalda, s perfil) */
 .walker .v { display: none; }
 .plaza-peer:not([data-dir]) .v-d, .plaza-peer[data-dir="d"] .v-d, .plaza-peer[data-dir="u"] .v-u, .plaza-peer[data-dir="s"] .v-s { display: inline; }
@@ -1420,7 +1427,7 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 @keyframes plaza-swing { 0%, 100% { transform: rotate(-32deg); } 50% { transform: rotate(32deg); } }
 @keyframes plaza-swing-arm { 0%, 100% { transform: rotate(30deg); } 50% { transform: rotate(-30deg); } }
 @keyframes plaza-shade { 0%, 100% { scale: 1.05 1; } 50% { scale: .88 .9; } }
-.plaza-name { position: absolute; left: 0; top: .7cqw; transform: translateX(-50%); padding: .1cqw .8cqw; border-radius: 99px; background: rgba(10, 6, 22, .72); backdrop-filter: blur(3px); color: #fff; font-size: clamp(10px, .85cqw, 13px); white-space: nowrap; max-width: 14cqw; overflow: hidden; text-overflow: ellipsis; }
+.plaza-name { position: absolute; left: 0; top: .7cqw; transform: translateX(-50%); padding: .1cqw .8cqw; border-radius: 99px; background: rgba(10, 6, 22, .72); color: #fff; font-size: clamp(10px, .85cqw, 13px); white-space: nowrap; max-width: 14cqw; overflow: hidden; text-overflow: ellipsis; }
 .plaza-peer.me .plaza-name { background: var(--accent); }
 .plaza-bubble { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: .4cqw; width: max-content; max-width: 14cqw; padding: .5cqw .9cqw; border-radius: 1cqw; background: #fff; color: #1b1e2e; font-size: clamp(11px, .95cqw, 15px); text-align: center; overflow-wrap: anywhere; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .plaza-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
@@ -1461,3 +1468,14 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 
 .plaza-darkmap { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 9000; pointer-events: none; }
 .plaza-dm-zone { transition: opacity .35s ease; }
+
+/* paleta: la misma pieza en sus distintas direcciones (dibujo fijo de cada una) */
+.plaza-variants { flex-basis: 100%; display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, .06); }
+.plaza-variants button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; border-radius: 8px; }
+.plaza-variants button small { font-size: 9px; color: var(--muted); line-height: 1; }
+.plaza-variants button.on { outline: 2px solid var(--accent); }
+.piece-prev { display: block; height: 38px; max-width: 100%; }
+.piece-prev svg { display: block; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45)); }
+.plaza-peer[data-sit="1"] .plaza-name { display: none; }
+.look-box { position: relative; width: min(760px, 94%); max-height: 90%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 12px; background: #1b1f2e; }
+.look-box .win-x { align-self: auto; padding: 0; position: absolute; top: 8px; right: 8px; }

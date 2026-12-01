@@ -4,7 +4,7 @@ import type { TeamAgent, TeamCharacter } from '../../../shared/types'
 /** Estilos alternativos de dibujo (chibi, plano, pixel, kawaii). Usan las mismas clases av-* / bot-* que el clásico para heredar sus animaciones. */
 
 // color base de cada prenda si el usuario no eligió uno propio
-export const OUTFIT_COLOR: Record<TeamCharacter['outfit'], string> = { sudadera: '#5b73f0', polera: '#ff7a9c', camisa: '#d6dbea', chaqueta: '#2fbf8a', traje: '#2b3150', bata: '#f4f6fc', capucha: '#8a6cf0', overol: '#d6dbea', delantal: '#ffb347', bufanda: '#5b73f0', rayas: '#f4f6fc', hawaiana: '#2fbf8a', vestido: '#ff7a9c', kimono: '#8a5ad8', armadura: '#8a92aa', camiseta: '#2b3150' }
+export const OUTFIT_COLOR: Record<TeamCharacter['outfit'], string> = { sudadera: '#4f5d7a', polera: '#8a7f72', camisa: '#d9d4c9', chaqueta: '#5f7a66', traje: '#2b3040', bata: '#e8e6e0', capucha: '#555b66', overol: '#6a7a8f', delantal: '#a89878', bufanda: '#4f5d7a', rayas: '#d9d4c9', hawaiana: '#5f7a66', vestido: '#4a4f5c', kimono: '#6a5f70', armadura: '#8a92aa', camiseta: '#2b3040' }
 type Gear = TeamCharacter['gear']
 /** Color base de cada accesorio (los que usan el pelo o la ropa no tienen uno fijo). */
 export const GEAR_COLOR: Partial<Record<Gear, string>> = { lentes: '#16182a', sol: '#16182a', audifonos: '#8fa4ff', aretes: '#ffd166', lazo: '#ff7a9c', halo: '#ffd166', corona: '#ffd166', bandana: '#e0443e', sombrero: '#2b2f4a', cinta: '#ff7a9c', mascarilla: '#e8ebf4', parche: '#16182a', collar: '#ffd166', flor: '#ff7a9c', cuernos: '#ff5d5d', monoculo: '#ffd166' }
@@ -372,8 +372,8 @@ function PixelAvatar({ c, size, live }: { c: TeamCharacter; size: number; live?:
   )
 }
 
-export function StyledAvatar({ c, size, live, style }: { c: TeamCharacter; size: number; live?: Live; style: 'chibi' | 'plano' | 'pixel' | 'kawaii' }): ReactNode {
-  return style === 'pixel' ? <PixelAvatar c={c} size={size} live={live} /> : <BodyAvatar c={c} size={size} live={live} mode={style} />
+export function StyledAvatar({ c, size, live, style }: { c: TeamCharacter; size: number; live?: Live; style: 'chibi' | 'plano' | 'pixel' | 'kawaii' | 'gather' }): ReactNode {
+  return style === 'pixel' || style === 'gather' ? <PixelAvatar c={c} size={size} live={live} /> : <BodyAvatar c={c} size={size} live={live} mode={style as Mode} />
 }
 
 /* ------------------------------------------------------------------ */
@@ -567,6 +567,6 @@ function VectorRobot({ a, state, size, mode }: { a: TeamAgent; state: 'idle' | '
   )
 }
 
-export function StyledRobot({ a, state, size, style }: { a: TeamAgent; state: 'idle' | 'work' | 'done'; size: number; style: 'chibi' | 'plano' | 'pixel' | 'kawaii' }): ReactNode {
-  return style === 'pixel' ? <PixelRobot a={a} state={state} size={size} /> : <VectorRobot a={a} state={state} size={size} mode={style} />
+export function StyledRobot({ a, state, size, style }: { a: TeamAgent; state: 'idle' | 'work' | 'done'; size: number; style: 'chibi' | 'plano' | 'pixel' | 'kawaii' | 'gather' }): ReactNode {
+  return style === 'pixel' || style === 'gather' ? <PixelRobot a={a} state={state} size={size} /> : <VectorRobot a={a} state={state} size={size} mode={style} />
 }

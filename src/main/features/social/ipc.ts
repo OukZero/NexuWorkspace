@@ -100,11 +100,13 @@ let meId = ''
 let meStyle = 'clasico'
 let trackTimer: NodeJS.Timeout | undefined
 let taskTimer: NodeJS.Timeout | undefined
+let watchTimer: NodeJS.Timeout | undefined
 let meStatus: PresenceStatus = 'disponible'
 let shareTask = false
 let meSit = false
 let meMedia: SocialMedia = {}
 let lastTask = ''
+const STYLES = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii', 'gather']
 const STATUSES: PresenceStatus[] = ['disponible', 'ocupado', 'reunion', 'fuera']
 const FALLBACK: TeamCharacter = { name: 'Tú', role: '', skin: '#f2c9a5', hair: 'corto', gear: 'ninguno', outfit: 'sudadera' }
 
@@ -124,10 +126,33 @@ async function mine(): Promise<Omit<SocialPeer, 'id'>> {
   return { name: s.name || 'Anónimo', x: pos.x, y: pos.y, style: meStyle, status: meStatus, task: lastTask || undefined, sit: meSit, media: meMedia, character: { ...base, name: s.name || base.name } }
 }
 
+/** Quien desaparece de la presencia se mantiene unos segundos: una reconexión breve suya no debe parecer que «se fue» ni cortar la llamada. */
+const GRACE_MS = 8000
+let lastPeers = new Map<string, SocialPeer>()
+const absent = new Map<string, number>()
+let graceTimer: NodeJS.Timeout | undefined
+
 function emitPeers(): void {
   if (!room) return
   const state = room.presenceState<Omit<SocialPeer, 'id'>>()
-  emit('social:room', Object.entries(state).flatMap(([id, list]) => (list[0] ? [{ ...list[0], id }] : [])))
+  const now = Date.now()
+  const cur = new Map<string, SocialPeer>()
+  for (const [id, list] of Object.entries(state)) if (list[0]) cur.set(id, { ...list[0], id })
+  for (const [id, p] of lastPeers) {
+    if (cur.has(id)) {
+      absent.delete(id)
+      continue
+    }
+    if (!absent.has(id)) absent.set(id, now)
+    if (now - (absent.get(id) ?? now) < GRACE_MS) cur.set(id, p)
+    else absent.delete(id)
+  }
+  lastPeers = cur
+  if (absent.size) {
+    clearTimeout(graceTimer)
+    graceTimer = setTimeout(emitPeers, GRACE_MS / 2)
+  }
+  emit('social:room', [...cur.values()])
 }
 
 /** join/leave se encadenan: al abrir y cerrar la vista rápido (o con el doble montaje de desarrollo) no se pisan. */
@@ -142,6 +167,10 @@ async function leaveNow(): Promise<void> {
   room = null
   clearTimeout(trackTimer)
   clearInterval(taskTimer)
+  clearInterval(watchTimer)
+  clearTimeout(graceTimer)
+  lastPeers = new Map()
+  absent.clear()
   // también los canales de «plaza» que hayan quedado a medias: supabase-js reutiliza el canal por nombre y ya no admite callbacks nuevos
   for (const c of sb().getChannels()) if (c.topic === 'realtime:plaza') await sb().removeChannel(c)
 }
@@ -192,14 +221,13 @@ export function registerSocialIpc(): void {
     if (error) throw fail(error.message)
   })
 
-  api('social:join', (style, start) =>
-    serial(async () => {
+  const joinNow = async (style?: string, start?: { x: number; y: number; sit?: boolean }): Promise<void> => {
     const id = await requireUser()
     if (room) return emitPeers()
     const { data } = await sb().auth.getSession()
     await sb().realtime.setAuth(data.session?.access_token ?? null)
     meId = id
-    meStyle = ['clasico', 'chibi', 'plano', 'pixel', 'kawaii'].includes(style ?? '') ? (style as string) : 'clasico'
+    meStyle = STYLES.includes(style ?? '') ? (style as string) : 'clasico'
     // vuelve donde te quedaste; sin posición guardada, aparece en el pasillo central
     pos = start && Number.isFinite(start.x) && Number.isFinite(start.y) ? { x: clamp(start.x, PLAZA_COLS), y: clamp(start.y, PLAZA_ROWS) } : { x: PLAZA_SPAWN.x + (Math.random() - 0.5) * 4, y: PLAZA_SPAWN.y }
     meSit = !!start?.sit
@@ -225,10 +253,18 @@ export function registerSocialIpc(): void {
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => {
       if ((payload as { id?: string }).id !== meId) emit('social:pos', payload)
     })
+    let ready = false
     await new Promise<void>((ok, no) => {
       ch.subscribe((st, err) => {
-        if (st === 'SUBSCRIBED') ok()
-        else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') no(new Error(`No se pudo entrar a la plaza${err?.message ? `: ${err.message}` : ''}. ¿Ejecutaste el SQL de supabase/schema.sql?`))
+        if (st === 'SUBSCRIBED') {
+          if (!ready) {
+            ready = true
+            ok()
+          } else if (room === ch) {
+            // reconexión automática: el servidor olvida la presencia del canal anterior y los demás nos darían por ausentes
+            void mine().then((m) => ch.track(m)).catch(() => undefined)
+          }
+        } else if (!ready && (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT')) no(new Error(`No se pudo entrar a la plaza${err?.message ? `: ${err.message}` : ''}. ¿Ejecutaste el SQL de supabase/schema.sql?`))
       })
     }).catch(async (e) => {
       await sb().removeChannel(ch)
@@ -241,9 +277,31 @@ export function registerSocialIpc(): void {
     taskTimer = setInterval(() => {
       if (room && shareTask && currentTask() !== lastTask) void mine().then((p) => room?.track(p))
     }, 20000)
-    })
-  )
+    // vigilante: si la conexión cae o el servidor pierde nuestra presencia, se recupera sola (si no, cada uno ve una «sala» distinta)
+    clearInterval(watchTimer)
+    let down = 0
+    watchTimer = setInterval(() => {
+      const ch2 = room
+      if (!ch2) return
+      if ((ch2.state as string) === 'joined') {
+        down = 0
+        if (!ch2.presenceState()[meId]) void mine().then((m) => ch2.track(m)).catch(() => undefined)
+      } else if (++down >= 2) {
+        down = 0
+        void serial(async () => {
+          if (room !== ch2) return
+          await leaveNow()
+          await joinNow(meStyle, { x: pos.x, y: pos.y, sit: meSit })
+        }).catch(() => undefined)
+      }
+    }, 8000)
+  }
+  api('social:join', (style, start) => serial(() => joinNow(style, start)))
   api('social:leave', leave)
+  api('social:refresh', async (style) => {
+    if (style && STYLES.includes(style)) meStyle = style
+    if (room) await room.track(await mine())
+  })
   api('social:move', async (x, y, vx, vy, sit) => {
     if (!room) return
     pos = { x: clamp(x, PLAZA_COLS), y: clamp(y, PLAZA_ROWS) }
