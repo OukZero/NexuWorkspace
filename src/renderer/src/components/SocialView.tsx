@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { SocialPost, SocialStatus } from '../../../shared/types'
 import { PlazaRoom } from './PlazaRoom'
+import type { PlazaStats } from './PlazaRoom'
 
 /** «hace 5 min», «hace 2 h»… para las publicaciones. */
 function ago(iso: string): string {
@@ -59,6 +60,7 @@ export function SocialView(): ReactNode {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<'plaza' | 'feed'>('plaza')
+  const [stats, setStats] = useState<PlazaStats>({ online: 0, focus: 0, msgs: 0, tasks: 0, mention: null })
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true)
@@ -105,18 +107,33 @@ export function SocialView(): ReactNode {
   if (!st.signedIn) return <SocialLogin onDone={setSt} />
 
   return (
-    <div className="soc">
-      <div className="soc-bar">
-        <span>
+    <div className="soc soc-new-ui">
+      <div className="sx-top">
+        <span className="grow" />
+        <span className="soc-hint">
           Conectado como <b>{st.name}</b>
         </span>
-        <span className="grow" />
         <button className="btn" disabled={loading} onClick={() => void load()}>
-          {loading ? 'Actualizando…' : 'Actualizar'}
+          {loading ? 'Actualizando…' : '↻ Actualizar'}
         </button>
         <button className="btn" onClick={() => void window.api.call('social:signOut').then(setSt)}>
           Salir
         </button>
+      </div>
+      <div className="sx-kpis">
+        <div className="sx-kpi" style={{ '--c': '#4fd8a6' } as React.CSSProperties}><small>En línea</small><b>{stats.online}</b></div>
+        <div className="sx-kpi" style={{ '--c': '#8c9bff' } as React.CSSProperties}><small>En foco</small><b>{stats.focus}</b></div>
+        <div className="sx-kpi" style={{ '--c': '#ff6b6b' } as React.CSSProperties}><small>Mensajes hoy</small><b>{stats.msgs}</b></div>
+        <div className="sx-kpi" style={{ '--c': '#f5b04c' } as React.CSSProperties}><small>Tareas compartidas</small><b>{stats.tasks}</b></div>
+        {stats.mention ? (
+          <button className="sx-mention" onClick={() => setTab('plaza')} title="Ir al chat de la oficina">
+            <span className="sx-dot" />
+            <div><b>{stats.mention.who} te escribió</b><small>«{stats.mention.text}»</small></div>
+            <i>Responder →</i>
+          </button>
+        ) : (
+          <div className="sx-mention none"><div><b>Sin menciones</b><small>Los privados que recibas aparecen aquí</small></div></div>
+        )}
       </div>
       <div className="soc-tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'plaza'} className={tab === 'plaza' ? 'on' : ''} onClick={() => setTab('plaza')}>
@@ -126,7 +143,7 @@ export function SocialView(): ReactNode {
           Publicaciones
         </button>
       </div>
-      {tab === 'plaza' && st.id && <PlazaRoom myId={st.id} />}
+      {tab === 'plaza' && st.id && <PlazaRoom myId={st.id} onStats={setStats} />}
       {tab === 'feed' && (
         <>
       <form className="soc-new" onSubmit={(e) => void publish(e)}>
