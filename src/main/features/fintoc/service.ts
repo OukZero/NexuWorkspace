@@ -22,6 +22,14 @@ const TTL = 60_000
 const PER_PAGE = 300
 const MAX_PAGES = 20 // tope de seguridad: 6000 links
 const MAX_MOV_PAGES = 10 // 3000 movimientos por consulta
+const MAX_EVENT_PAGES = 20 // tope de seguridad por tipo de evento: 6000 eventos
+
+/** Escribe a un temporal y lo renombra: si se corta la app a mitad, el archivo cifrado anterior queda intacto. */
+function writeAtomic(target: string, data: Buffer | string): void {
+  const tmp = `${target}.tmp`
+  fs.writeFileSync(tmp, data)
+  fs.renameSync(tmp, target)
+}
 
 let key: string | null = null
 let tokens: Record<string, string> | null = null
@@ -68,7 +76,7 @@ export function saveKey(raw: string): FintocStatus {
   }
   if (!/^sk_(live|test)_/.test(k)) throw new Error('Debe ser una secret key de Fintoc (empieza por sk_live_ o sk_test_).')
   if (!safeStorage.isEncryptionAvailable()) throw new Error('El cifrado del sistema no está disponible: no se puede guardar la key.')
-  fs.writeFileSync(file(), safeStorage.encryptString(k))
+  writeAtomic(file(), safeStorage.encryptString(k))
   key = k
   return getStatus()
 }
@@ -83,7 +91,7 @@ export function setLinkToken(linkId: string, raw: string): string[] {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('El cifrado del sistema no está disponible: no se puede guardar el token.')
     map[linkId] = t
   }
-  if (Object.keys(map).length) fs.writeFileSync(tokensFile(), safeStorage.encryptString(JSON.stringify(map)))
+  if (Object.keys(map).length) writeAtomic(tokensFile(), safeStorage.encryptString(JSON.stringify(map)))
   else fs.rmSync(tokensFile(), { force: true })
   tokens = map
   return Object.keys(map)
@@ -105,7 +113,7 @@ function loadHolders(): Record<string, string> {
 
 function saveHolders(map: Record<string, string>): void {
   holders = map
-  if (Object.keys(map).length) fs.writeFileSync(holdersFile(), JSON.stringify(map))
+  if (Object.keys(map).length) writeAtomic(holdersFile(), JSON.stringify(map))
   else fs.rmSync(holdersFile(), { force: true })
 }
 
@@ -227,11 +235,20 @@ function toAlert(e: RawEvent, type: FintocAlert['type']): FintocAlert {
 /** Eventos de credenciales cambiadas y refresh fallidos/rechazados de los últimos `days` días, más recientes primero. */
 export async function listAlerts(days = 30, resourceId?: string): Promise<FintocAlert[]> {
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+  const rid = resourceId ? `&resource_id=${encodeURIComponent(resourceId)}` : ''
   const out: FintocAlert[] = []
   for (const [type, kind] of ALERT_TYPES) {
-    const rid = resourceId ? `&resource_id=${encodeURIComponent(resourceId)}` : ''
-    const { json } = await call<RawEvent[]>('GET', `/v2/events?type=${type}&since=${since}&limit=100${rid}`)
-    if (Array.isArray(json)) out.push(...json.map((e) => toAlert(e, kind)))
+    // Paginación por cursor: sin seguir las páginas, con más de un límite de eventos se perdían alertas en silencio.
+    let after = ''
+    for (let page = 1; page <= MAX_EVENT_PAGES; page++) {
+      const cursor = after ? `&starting_after=${encodeURIComponent(after)}` : ''
+      const { json, next } = await call<RawEvent[]>('GET', `/v2/events?type=${type}&since=${since}&limit=${PER_PAGE}${rid}${cursor}`)
+      if (!Array.isArray(json) || json.length === 0) break
+      out.push(...json.map((e) => toAlert(e, kind)))
+      // Sigue si la cabecera Link marca next, o si la página vino llena (por si falta la cabecera).
+      if (!next && json.length < PER_PAGE) break
+      after = json[json.length - 1].id
+    }
   }
   return out.sort((a, b) => b.createdAt - a.createdAt)
 }
