@@ -1139,10 +1139,26 @@ export interface SocialPost {
   mine: boolean
 }
 
+/** Mascota que acompaña a una persona en la plaza: `kind` es el emoji del animal. */
+export interface SocialPet {
+  kind: string
+  name: string
+  /** sigue = va tras su dueño · libre = pasea sola por la plaza · quieta = se queda donde está (se la llama para que vuelva) */
+  mode?: 'sigue' | 'libre' | 'quieta'
+}
+export const PET_MODES = ['sigue', 'libre', 'quieta']
+/** Animales disponibles para crear una mascota. */
+export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲']
+
 /** Persona conectada a la plaza social: su personaje y dónde está (x/y en celdas del mapa, ver plazaMap.ts). */
 export interface SocialPeer {
   id: string
   name: string
+  /** Mascota que la acompaña (opcional). */
+  pet?: SocialPet
+  /** Habitación (despacho 1–6) de la que se ha adueñado, y cuándo: ante un choque gana quien la reclamó antes. */
+  room?: number
+  roomAt?: number
   x: number
   y: number
   character: TeamCharacter
@@ -1284,7 +1300,9 @@ export interface IpcChannels {
   'social:delete': { args: [string]; ret: void }
   'social:join': { args: [string?, { x: number; y: number; sit?: boolean }?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
   'social:leave': { args: []; ret: void }
-  'social:refresh': { args: [string?]; ret: void } // tu personaje o estilo cambió (Apariencia o la plaza): vuelve a publicarlo a los demás
+  'social:petMove': { args: [number, number, number?, number?]; ret: void } // posición de tu mascota (la simulas tú y los demás la ven)
+  'social:claimRoom': { args: [number | null, number?]; ret: void } // adueñarse de un despacho (1–6) o soltarlo (null); el 2.º es el instante de la reclamación original
+  'social:refresh': { args: [string?, (SocialPet | null)?]; ret: void } // tu personaje o estilo cambió (Apariencia o la plaza): vuelve a publicarlo a los demás
   'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
   'social:say': { args: [string, boolean?, string?, SocialAttach?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
   'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa

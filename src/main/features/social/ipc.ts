@@ -2,7 +2,8 @@ import { app, desktopCapturer, safeStorage } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import type { PresenceStatus, SocialMedia, SocialPeer, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
+import { PET_KINDS, PET_MODES } from '../../../shared/types'
+import type { PresenceStatus, SocialMedia, SocialPeer, SocialPet, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
 import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
 import { api } from '../../api'
 import { getDb } from '../../db'
@@ -98,6 +99,9 @@ let room: RealtimeChannel | null = null
 let pos = { ...PLAZA_SPAWN }
 let meId = ''
 let meStyle = 'clasico'
+let mePet: SocialPet | undefined
+let meRoom: number | undefined
+let meRoomAt = 0
 let trackTimer: NodeJS.Timeout | undefined
 let taskTimer: NodeJS.Timeout | undefined
 let watchTimer: NodeJS.Timeout | undefined
@@ -123,7 +127,7 @@ async function mine(): Promise<Omit<SocialPeer, 'id'>> {
   const s = await status()
   const base = getDb().agentTeam?.character ?? FALLBACK
   lastTask = currentTask()
-  return { name: s.name || 'Anónimo', x: pos.x, y: pos.y, style: meStyle, status: meStatus, task: lastTask || undefined, sit: meSit, media: meMedia, character: { ...base, name: s.name || base.name } }
+  return { name: s.name || 'Anónimo', x: pos.x, y: pos.y, style: meStyle, pet: mePet, room: meRoom, roomAt: meRoom ? meRoomAt : undefined, status: meStatus, task: lastTask || undefined, sit: meSit, media: meMedia, character: { ...base, name: s.name || base.name } }
 }
 
 /** Quien desaparece de la presencia se mantiene unos segundos: una reconexión breve suya no debe parecer que «se fue» ni cortar la llamada. */
@@ -298,8 +302,16 @@ export function registerSocialIpc(): void {
   }
   api('social:join', (style, start) => serial(() => joinNow(style, start)))
   api('social:leave', leave)
-  api('social:refresh', async (style) => {
+  api('social:refresh', async (style, pet) => {
     if (style && STYLES.includes(style)) meStyle = style
+    // undefined = sin cambios; null = quitar la mascota
+    if (pet === null) mePet = undefined
+    else if (pet && PET_KINDS.includes(pet.kind)) mePet = { kind: pet.kind, name: String(pet.name ?? '').trim().slice(0, 20), mode: PET_MODES.includes(pet.mode ?? '') ? pet.mode : 'sigue' }
+    if (room) await room.track(await mine())
+  })
+  api('social:claimRoom', async (n, at) => {
+    meRoom = typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 6 ? n : undefined
+    meRoomAt = Number(at) || Date.now()
     if (room) await room.track(await mine())
   })
   api('social:move', async (x, y, vx, vy, sit) => {
@@ -312,6 +324,11 @@ export function registerSocialIpc(): void {
     trackTimer = setTimeout(() => {
       if (room) void mine().then((m) => room?.track(m))
     }, 600)
+  })
+  // la mascota viaja como un «pos» más, con id `pet:<dueño>`
+  api('social:petMove', async (x, y, vx, vy) => {
+    if (!room || !mePet) return
+    void room.send({ type: 'broadcast', event: 'pos', payload: { id: `pet:${meId}`, x: clamp(x, PLAZA_COLS), y: clamp(y, PLAZA_ROWS), vx: Number(vx) || 0, vy: Number(vy) || 0 } })
   })
   api('social:say', async (text, all, to, attach) => {
     const id = await requireUser()
