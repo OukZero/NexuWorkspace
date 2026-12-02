@@ -345,6 +345,7 @@ interface RawMovement {
   reference_id?: string | null
   type?: string
   status?: string
+  pending?: boolean
   recipient_account?: RawCounterpart | null
   sender_account?: RawCounterpart | null
 }
@@ -368,7 +369,8 @@ function toMovement(m: RawMovement): FintocMovement {
     comment: m.comment ?? '',
     referenceId: m.reference_id ?? '',
     type: m.type ?? '',
-    status: m.status ?? 'confirmed',
+    status: m.status ?? (m.pending ? 'pending' : 'confirmed'),
+    pending: !!m.pending,
     counterpart: [c?.holder_name, c?.institution?.name].filter(Boolean).join(' · '),
     counterpartId: c?.holder_id ?? '',
     counterpartAccount: c?.number ?? ''

@@ -27,9 +27,16 @@ export function money(n: number | null, currency: string): string {
   }
 }
 
+/** RUT chileno con puntos y guion (76.039.282-0). Fintoc lo entrega sin separadores; si no parece un RUT se deja tal cual. */
+export function formatRut(raw: string): string {
+  const s = raw.replace(/[^0-9kK]/g, '').toUpperCase()
+  if (!/^\d{7,9}[0-9K]$/.test(s)) return raw
+  return `${s.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}-${s.slice(-1)}`
+}
+
 /** Texto de un movimiento donde buscar: descripción, contraparte, referencia, importe en crudo y formateado… */
 const haystack = (m: FintocMovement): string =>
-  [m.description, m.comment, m.counterpart, m.counterpartId, m.counterpartAccount, m.referenceId, m.id, m.type, m.status, String(Math.abs(m.amount)), money(m.amount, m.currency), day(m.postDate)]
+  [m.description, m.comment, m.counterpart, m.counterpartId, formatRut(m.counterpartId), m.counterpartAccount, m.referenceId, m.id, m.type, m.status, m.pending ? 'pendiente' : '', m.currency, String(Math.abs(m.amount)), money(m.amount, m.currency), day(m.postDate)]
     .join(' ')
     .toLowerCase()
 
@@ -168,16 +175,17 @@ export function FintocLinkPanel({ link, hasToken, onClose, onTokens, onRefreshed
 
           {account && (
             <>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <label className="meta">Desde <input type="date" value={since} onChange={(e) => setSince(e.target.value)} /></label>
-                <label className="meta">Hasta <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
-                <button className="btn primary" disabled={busy} onClick={() => void loadMovs()}>
+              {/* Todos los controles comparten altura y base para que queden alineados en una sola línea. */}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <label className="meta" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>Desde <input type="date" style={{ height: 32 }} value={since} onChange={(e) => setSince(e.target.value)} /></label>
+                <label className="meta" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>Hasta <input type="date" style={{ height: 32 }} value={until} onChange={(e) => setUntil(e.target.value)} /></label>
+                <button className="btn primary" style={{ height: 32 }} disabled={busy} onClick={() => void loadMovs()}>
                   {busy ? 'Cargando…' : 'Cargar movimientos'}
                 </button>
                 {movs && (
                   <>
-                    <input style={{ flex: 1, minWidth: 220 }} value={q} placeholder="Buscar: descripción, contraparte, RUT, referencia, monto… (varias palabras)" onChange={(e) => setQ(e.target.value)} />
-                    <select value={dir} onChange={(e) => setDir(e.target.value as 'all' | 'in' | 'out')}>
+                    <input style={{ flex: 1, minWidth: 220, height: 32 }} value={q} placeholder="Buscar: descripción, contraparte, RUT, referencia, monto… (varias palabras)" onChange={(e) => setQ(e.target.value)} />
+                    <select style={{ height: 32, width: 'auto' }} value={dir} onChange={(e) => setDir(e.target.value as 'all' | 'in' | 'out')}>
                       <option value="all">Todos</option>
                       <option value="in">Abonos</option>
                       <option value="out">Cargos</option>
@@ -196,9 +204,12 @@ export function FintocLinkPanel({ link, hasToken, onClose, onTokens, onRefreshed
                       <thead>
                         <tr style={{ textAlign: 'left', color: 'var(--muted)' }}>
                           <th>Fecha</th>
+                          <th>ID</th>
                           <th>Descripción</th>
                           <th>Contraparte</th>
                           <th>Ref.</th>
+                          <th>Pend.</th>
+                          <th>Mon.</th>
                           <th style={{ textAlign: 'right' }}>Monto</th>
                         </tr>
                       </thead>
@@ -206,15 +217,15 @@ export function FintocLinkPanel({ link, hasToken, onClose, onTokens, onRefreshed
                         {shown.map((m) => (
                           <tr key={m.id} style={{ borderTop: '1px solid var(--line)' }} title={`${m.id} · ${m.type} · ${m.status}${m.comment ? ` · ${m.comment}` : ''}`}>
                             <td style={{ whiteSpace: 'nowrap' }}>{day(m.postDate)}</td>
-                            <td>
-                              {m.description}
-                              {m.status !== 'confirmed' && <span className="pill">{m.status}</span>}
-                            </td>
+                            <td className="meta" style={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }} title={m.id}>{m.id.length > 12 ? `${m.id.slice(0, 12)}…` : m.id}</td>
+                            <td>{m.description}</td>
                             <td>
                               {m.counterpart || '—'}
-                              {m.counterpartId && <span className="meta"> {m.counterpartId}</span>}
+                              {m.counterpartId && <span className="meta"> {formatRut(m.counterpartId)}</span>}
                             </td>
                             <td className="meta">{m.referenceId || ''}</td>
+                            <td>{m.pending ? <span className="pill">Pendiente</span> : <span className="meta">No</span>}</td>
+                            <td className="meta">{m.currency}</td>
                             <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: m.amount < 0 ? '#ff6b81' : '#43e0a0' }}>{money(m.amount, m.currency)}</td>
                           </tr>
                         ))}
