@@ -1,0 +1,184 @@
+/* =====================================================================
+   Tema «Navidad» (PRESETS.navidad en theme.ts): verde pino, rojo acebo y dorado.
+   Fondo con resplandores, nieve cayendo, guirnalda de luces arriba y acentos festivos.
+   ===================================================================== */
+
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) {
+  --xm-red: #e5484d;
+  --xm-green: #2f9e6b;
+  --xm-gold: #f5c860;
+  --grad: linear-gradient(135deg, #e5484d 0%, #b8242f 55%, #1f7a52 130%);
+  --glow: rgba(229, 72, 77, .38);
+  --sv-glow: rgba(229, 72, 77, .3);
+  --on-accent: #ffffff;
+}
+
+/* fondo: luz roja arriba a la derecha, verde abajo a la izquierda y un toque dorado (si no hay imagen propia) */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]):not([data-bg="image"]) body::before {
+  background:
+    radial-gradient(60% 50% at 88% -8%, rgba(229, 72, 77, .24), transparent 70%),
+    radial-gradient(55% 50% at -6% 104%, rgba(47, 158, 107, .26), transparent 70%),
+    radial-gradient(40% 36% at 55% 112%, rgba(245, 200, 96, .12), transparent 70%);
+}
+
+/* nieve: tres capas de copos con distinta velocidad (sustituye a la rejilla de puntos) */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]):not([data-bg="image"]) body::after {
+  opacity: .75;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background-image:
+    radial-gradient(2.4px 2.4px at 12% 20%, #fff, transparent 60%),
+    radial-gradient(1.8px 1.8px at 34% 62%, #fff, transparent 60%),
+    radial-gradient(2.8px 2.8px at 58% 12%, #fff, transparent 60%),
+    radial-gradient(2px 2px at 76% 48%, #fff, transparent 60%),
+    radial-gradient(2.6px 2.6px at 90% 78%, #fff, transparent 60%),
+    radial-gradient(1.6px 1.6px at 22% 88%, #fff, transparent 60%),
+    radial-gradient(2.2px 2.2px at 66% 90%, #fff, transparent 60%);
+  background-size: 340px 300px;
+  animation: xm-snow 22s linear infinite;
+}
+/* el mosaico mide 300 px de alto: desplazarlo justo eso hace el bucle continuo */
+@keyframes xm-snow { to { background-position: 0 300px; } }
+
+/* guirnalda: cable con luces rojas, doradas, verdes y azules que parpadean */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) #root::before {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  height: 14px;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 4px at 14px 8px, #ff4d5a 0 3px, transparent 4px),
+    radial-gradient(circle 4px at 44px 10px, #f5c860 0 3px, transparent 4px),
+    radial-gradient(circle 4px at 74px 8px, #3ddc97 0 3px, transparent 4px),
+    radial-gradient(circle 4px at 104px 10px, #5aa9ff 0 3px, transparent 4px);
+  background-size: 120px 14px;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, .45));
+  animation: xm-blink 2.4s ease-in-out infinite;
+}
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) #root::after {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  z-index: 59;
+  pointer-events: none;
+  background: linear-gradient(90deg, #e5484d, #f5c860, #2f9e6b, #f5c860, #e5484d);
+  opacity: .7;
+}
+@keyframes xm-blink { 50% { opacity: .55; filter: drop-shadow(0 0 2px rgba(255, 255, 255, .25)); } }
+
+/* barra lateral y barra superior con borde festivo */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) .navrail {
+  background: linear-gradient(180deg, #0f2a1f 0%, #0a1a14 100%);
+  border-color: rgba(245, 200, 96, .22);
+}
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) .navrail .tn-i.on {
+  background: linear-gradient(135deg, rgba(229, 72, 77, .32), rgba(47, 158, 107, .22));
+  box-shadow: inset 0 0 0 1px rgba(245, 200, 96, .5);
+  color: #fff;
+}
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) .topbar { border-bottom-color: rgba(245, 200, 96, .2); }
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) :is(.tb-title h1, .topbar h1) { color: var(--xm-gold); }
+
+/* tarjetas: filo dorado tenue y sombra cálida */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) :is(.card, .group-card, .bc, .mu-card, .row, .col, .sess, .wsp, .sx-kpi, .rm-card) {
+  border-color: rgba(245, 200, 96, .18);
+  box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) :is(.card, .group-card, .bc, .mu-card):hover { border-color: rgba(245, 200, 96, .42); }
+
+/* botón principal rojo acebo, con borde dorado al pasar el cursor */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) .btn.primary,
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) .btn.p { background: var(--grad); box-shadow: 0 8px 22px var(--glow); }
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) .btn.primary:hover:not(:disabled) { box-shadow: 0 0 0 2px rgba(245, 200, 96, .55), 0 8px 22px var(--glow); }
+
+/* pestañas y foco */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) :is(.soc-tabs button.on, .pp-tabs button.on) { color: var(--xm-gold); border-color: var(--xm-gold); }
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) :is(input, textarea, select):focus { border-color: var(--xm-gold); box-shadow: 0 0 0 3px rgba(245, 200, 96, .16); }
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) ::selection { background: rgba(229, 72, 77, .5); color: #fff; }
+
+/* barra de desplazamiento verde */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) ::-webkit-scrollbar-thumb { background: rgba(47, 158, 107, .55); border-radius: 8px; }
+html:is([data-preset="navidad"], [data-preset="navidadclaro"]) ::-webkit-scrollbar-thumb:hover { background: rgba(229, 72, 77, .7); }
+
+/* sin movimiento: nieve y luces quietas */
+html:is([data-preset="navidad"], [data-preset="navidadclaro"])[data-motion="off"] body::after,
+html:is([data-preset="navidad"], [data-preset="navidadclaro"])[data-motion="off"] #root::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-preset="navidad"], [data-preset="navidadclaro"]) body::after,
+  html:is([data-preset="navidad"], [data-preset="navidadclaro"]) #root::before { animation: none !important; }
+}
+
+/* =====================================================================
+   Variante clara «Navidad claro»: nieve sobre hielo, pino y acebo.
+   Va al final para pisar los dorados y oscuros de la versión nocturna.
+   ===================================================================== */
+html[data-preset="navidadclaro"] {
+  --xm-gold: #a9770c;
+  --xm-pine: #1f6b4a;
+  --grad: linear-gradient(135deg, #ef4b53 0%, #c4222d 60%, #1f7a52 140%);
+  --glow: rgba(196, 34, 45, .28);
+  --sv-glow: rgba(196, 34, 45, .22);
+}
+
+/* cielo invernal: azul hielo con luz rosada arriba y verde pálido abajo */
+html[data-preset="navidadclaro"]:not([data-bg="image"]) body::before {
+  background:
+    radial-gradient(60% 50% at 90% -8%, rgba(255, 140, 150, .28), transparent 70%),
+    radial-gradient(55% 50% at -6% 104%, rgba(120, 200, 160, .30), transparent 70%),
+    linear-gradient(180deg, #f4f9fc 0%, #e4eff7 100%);
+}
+
+/* copos blancos con halo azul para que se vean sobre fondo claro */
+html[data-preset="navidadclaro"]:not([data-bg="image"]) body::after {
+  opacity: 1;
+  background-image:
+    radial-gradient(5px 5px at 12% 20%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%),
+    radial-gradient(4px 4px at 34% 62%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%),
+    radial-gradient(6px 6px at 58% 12%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%),
+    radial-gradient(4px 4px at 76% 48%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%),
+    radial-gradient(5px 5px at 90% 78%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%),
+    radial-gradient(3px 3px at 22% 88%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%),
+    radial-gradient(5px 5px at 66% 90%, #fff 0 40%, rgba(140, 185, 220, .55) 70%, transparent 100%);
+}
+
+/* montón de nieve en el borde inferior */
+html[data-preset="navidadclaro"]:not([data-bg="image"]) #root::after {
+  top: auto; bottom: 0; height: 14px; opacity: 1; z-index: 1;
+  background:
+    radial-gradient(22px 14px at 20px 14px, #fff 98%, transparent) 0 0 / 40px 14px repeat-x,
+    radial-gradient(30px 12px at 28px 14px, #f1f8fd 98%, transparent) 14px 2px / 56px 14px repeat-x;
+  filter: drop-shadow(0 -2px 3px rgba(120, 160, 190, .25));
+}
+
+/* guirnalda: sombra oscura (la blanca no se vería) */
+html[data-preset="navidadclaro"] #root::before { filter: drop-shadow(0 2px 3px rgba(20, 50, 40, .35)); }
+
+/* barra lateral blanca escarchada, sección activa en rojo suave */
+html[data-preset="navidadclaro"] .navrail {
+  background: linear-gradient(180deg, #ffffff 0%, #eaf3f9 100%);
+  border-color: rgba(31, 107, 74, .18);
+}
+html[data-preset="navidadclaro"] .navrail .tn-i.on {
+  background: linear-gradient(135deg, rgba(229, 72, 77, .16), rgba(47, 158, 107, .14));
+  box-shadow: inset 0 0 0 1px rgba(196, 34, 45, .4);
+  color: #8f1b24;
+}
+html[data-preset="navidadclaro"] .topbar { border-bottom-color: rgba(31, 107, 74, .16); }
+html[data-preset="navidadclaro"] :is(.tb-title h1, .topbar h1) { color: var(--xm-pine); }
+
+/* tarjetas blancas con filo de escarcha */
+html[data-preset="navidadclaro"] :is(.card, .group-card, .bc, .mu-card, .row, .col, .sess, .wsp, .sx-kpi, .rm-card) {
+  border-color: rgba(120, 165, 195, .45);
+  box-shadow: 0 12px 28px -20px rgba(40, 90, 120, .45), inset 0 1px 0 #fff;
+}
+html[data-preset="navidadclaro"] :is(.card, .group-card, .bc, .mu-card):hover { border-color: rgba(196, 34, 45, .45); }
+
+html[data-preset="navidadclaro"] .btn.primary:hover:not(:disabled) { box-shadow: 0 0 0 2px rgba(31, 107, 74, .4), 0 8px 22px var(--glow); }
+html[data-preset="navidadclaro"] :is(.soc-tabs button.on, .pp-tabs button.on) { color: #a8202b; border-color: #c4222d; }
+html[data-preset="navidadclaro"] :is(input, textarea, select):focus { border-color: var(--xm-pine); box-shadow: 0 0 0 3px rgba(31, 107, 74, .16); }
+html[data-preset="navidadclaro"] ::selection { background: rgba(229, 72, 77, .28); color: #17322b; }
+html[data-preset="navidadclaro"] ::-webkit-scrollbar-thumb { background: rgba(31, 107, 74, .4); }
+html[data-preset="navidadclaro"] ::-webkit-scrollbar-thumb:hover { background: rgba(196, 34, 45, .55); }
