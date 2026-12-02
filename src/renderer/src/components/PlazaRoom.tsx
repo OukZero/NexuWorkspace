@@ -2,7 +2,8 @@ import { Fragment, memo, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { applyPlazaLayout, chairFacing, deskGet, deskRot, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, plazaPrivateRoom, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
-import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer } from '../../../shared/types'
+import { PET_KINDS } from '../../../shared/types'
+import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer, SocialPet } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
 import { CloseX, DeviceDialog, EscapeKey, PlazaCall, RemoteAudio, useEscape, VideoEl } from './PlazaCall'
 import type { CallMember, Devices } from './PlazaCall'
@@ -44,6 +45,22 @@ interface Spot {
 
 const mk = (x: number, y: number, sit = false): Spot => ({ x, y, tx: x, ty: y, vx: 0, vy: 0, at: performance.now(), sit })
 
+/** Mascota: la de otra persona se suaviza hacia lo que ella emite; la propia la simulamos aquí (tx/ty = destino, wait = descanso hasta). */
+interface PetSpot {
+  x: number
+  y: number
+  tx: number
+  ty: number
+  vx: number
+  vy: number
+  at: number
+  wait: number
+  has: boolean
+  walking: boolean
+  sent: number
+}
+const mkPet = (x: number, y: number): PetSpot => ({ x, y, tx: x, ty: y, vx: 0, vy: 0, at: performance.now(), wait: 0, has: false, walking: false, sent: 0 })
+
 /** Sentado = clavado en el centro de un asiento; pisar la silla caminando no cuenta. */
 const snappedSeat = (x: number, y: number): boolean => seatAt(x, y) && Math.abs(x - (Math.floor(x) + 0.5)) < 0.05 && Math.abs(y - (Math.floor(y) + 0.6)) < 0.05
 
@@ -75,6 +92,43 @@ function beep(freqs: number[]): void {
 const inMeetingRoom = (x: number, y: number): boolean => x < 9 && y >= 1 && y < PLAZA_ROOMS_Y
 /** Para empezar a oírse hay que estar a PLAZA_HEARING; para dejar de oírse, un poco más (así no parpadea en el borde). */
 const HEAR_OUT = PLAZA_HEARING + 1.5
+
+/** Sonido de la mascota al pincharla, según el animal (WebAudio, sin archivos). */
+function petSound(kind: string): void {
+  try {
+    audio ??= new AudioContext()
+    const a = audio
+    const t0 = a.currentTime + 0.01
+    // nota con envolvente; `to` desliza la frecuencia
+    const note = (f: number, at: number, dur: number, type: OscillatorType, vol: number, to?: number): void => {
+      const o = a.createOscillator()
+      const g = a.createGain()
+      const t = t0 + at
+      o.type = type
+      o.frequency.setValueAtTime(f, t)
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur)
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.015)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+      o.connect(g).connect(a.destination)
+      o.start(t)
+      o.stop(t + dur + 0.02)
+    }
+    switch (kind) {
+      case '🐱': note(700, 0, 0.35, 'triangle', 0.12, 1000); note(1000, 0.3, 0.3, 'triangle', 0.1, 500); break // miau
+      case '🐶': note(300, 0, 0.1, 'sawtooth', 0.1, 180); note(320, 0.16, 0.12, 'sawtooth', 0.1, 190); break // guau guau
+      case '🐰': note(1200, 0, 0.05, 'square', 0.05); note(1300, 0.08, 0.05, 'square', 0.05); break
+      case '🐥': note(1800, 0, 0.07, 'sine', 0.1, 2400); note(2200, 0.1, 0.07, 'sine', 0.1, 2800); note(2000, 0.2, 0.07, 'sine', 0.1, 2600); break // pío
+      case '🦊': note(500, 0, 0.12, 'sawtooth', 0.08, 1400); note(1400, 0.12, 0.2, 'sawtooth', 0.07, 700); break
+      case '🐹': note(1500, 0, 0.05, 'square', 0.05); note(1700, 0.07, 0.05, 'square', 0.05); note(1900, 0.14, 0.05, 'square', 0.05); break
+      case '🐢': note(160, 0, 0.3, 'sine', 0.14, 120); break
+      case '🐲': note(120, 0, 0.5, 'sawtooth', 0.12, 70); note(90, 0.05, 0.5, 'square', 0.06, 60); break
+      default: note(880, 0, 0.1, 'sine', 0.1); note(1175, 0.1, 0.14, 'sine', 0.1)
+    }
+  } catch {
+    /* sin audio disponible */
+  }
+}
 
 /** Sonido propio de cada emote, sintetizado con WebAudio (sin archivos). */
 function emoteSound(emoji: string): void {
@@ -158,6 +212,54 @@ function loadDevices(): Devices {
 }
 
 const POS_KEY = 'plaza-pos'
+const ROOM_KEY = 'plaza-room'
+const PET_KEY = 'plaza-pet'
+function loadPet(): SocialPet | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PET_KEY) ?? 'null') as SocialPet | null
+    return p && PET_KINDS.includes(p.kind) ? { ...p, mode: p.mode ?? 'sigue' } : null
+  } catch {
+    return null
+  }
+}
+
+const PET_MODE_LABEL: Record<NonNullable<SocialPet['mode']>, string> = { sigue: '🚶 Me sigue', libre: '🐾 Libre', quieta: '🛑 Quieta' }
+
+/** Crear o quitar tu mascota: animal, nombre y qué hace (seguirte, andar libre o quedarse quieta); «Llamar» la trae a tu lado. */
+function PetEditor({ pet, onChange, onCall }: { pet: SocialPet | null; onChange: (p: SocialPet | null) => void; onCall: () => void }): ReactNode {
+  return (
+    <div className="pet-edit">
+      <b>Mi mascota</b>
+      <div className="pet-kinds">
+        {PET_KINDS.map((k) => (
+          <button key={k} type="button" className={pet?.kind === k ? 'on' : ''} aria-pressed={pet?.kind === k} onClick={() => onChange({ ...pet, kind: k, name: pet?.name ?? '' })}>
+            {k}
+          </button>
+        ))}
+      </div>
+      {pet && (
+        <div className="pet-kinds">
+          {(Object.keys(PET_MODE_LABEL) as Array<keyof typeof PET_MODE_LABEL>).map((m) => (
+            <button key={m} type="button" className={(pet.mode ?? 'sigue') === m ? 'on' : ''} aria-pressed={(pet.mode ?? 'sigue') === m} style={{ fontSize: 13 }} onClick={() => onChange({ ...pet, mode: m })}>
+              {PET_MODE_LABEL[m]}
+            </button>
+          ))}
+          <button type="button" style={{ fontSize: 13 }} onClick={onCall} title="La mascota viene a tu lado y te sigue (tecla C)">
+            📣 Llamar
+          </button>
+        </div>
+      )}
+      {pet && (
+        <div className="pet-row">
+          <input placeholder="Nombre de tu mascota" value={pet.name} maxLength={20} onChange={(e) => onChange({ ...pet, name: e.target.value })} />
+          <button type="button" className="btn" onClick={() => onChange(null)}>
+            Quitar mascota
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 // solo se escribe en el DOM si el valor cambia: tocar atributos/variables CSS cada fotograma invalida estilos de todo el SVG del personaje
 const setData = (el: HTMLElement, k: string, v: string): void => {
   if (el.dataset[k] !== v) el.dataset[k] = v
@@ -405,9 +507,59 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [editing, setEditing] = useState(false)
   useEscape(() => setEditing(false), editing)
   // el estilo de dibujo se elige en Apariencia (o desde el botón «Personaje»): se publica a los demás al cambiar
+  const [pet, setPet] = useState<SocialPet | null>(loadPet)
   useEffect(() => {
-    void window.api.call('social:refresh', charStyle).catch(() => undefined)
-  }, [charStyle])
+    void window.api.call('social:refresh', charStyle, pet).catch(() => undefined)
+  }, [charStyle, pet])
+  const changePet = (p: SocialPet | null): void => {
+    setPet(p)
+    if (p) localStorage.setItem(PET_KEY, JSON.stringify(p))
+    else localStorage.removeItem(PET_KEY)
+  }
+  // la mascota se simula en el bucle de la plaza, que lee estas referencias
+  const petRef = useRef(pet)
+  petRef.current = pet
+  const callPet = (): void => {
+    if (pet) changePet({ ...pet, mode: 'sigue' })
+  }
+  const callRef = useRef(callPet)
+  callRef.current = callPet
+  const petEls = useRef(new Map<string, HTMLDivElement>())
+  // clic en una mascota: suena y suelta un emoji; si es la tuya, abre el menú de acciones
+  const [petMenu, setPetMenu] = useState(false)
+  const [petFx, setPetFx] = useState<Record<string, string>>({})
+  const petFxTimers = useRef(new Map<string, number>())
+  const petReact = (id: string, kind: string, emoji: string): void => {
+    if (prefsRef.current.sound) petSound(kind)
+    setPetFx((f) => ({ ...f, [id]: emoji }))
+    window.clearTimeout(petFxTimers.current.get(id))
+    petFxTimers.current.set(id, window.setTimeout(() => setPetFx(({ [id]: _gone, ...rest }) => rest), 1400))
+  }
+  useEffect(() => {
+    if (!petMenu) return
+    const close = (e: PointerEvent): void => {
+      if (!(e.target as Element | null)?.closest?.('.plaza-petmenu, .plaza-pet-body')) setPetMenu(false)
+    }
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [petMenu])
+  useEffect(() => {
+    if (!pet) setPetMenu(false)
+  }, [pet])
+  // habitaciones: te adueñas de un despacho (1–6) y quedas como su dueño ante todos; ante un choque gana quien la reclamó antes
+  const [claim, setClaim] = useState<{ room: number; at: number } | null>(() => {
+    try {
+      const j = JSON.parse(localStorage.getItem(ROOM_KEY) ?? 'null') as { room?: number; at?: number } | null
+      return j && Number.isInteger(j.room) && j.room! >= 1 && j.room! <= PLAZA_DESK_ROOMS.length ? { room: j.room!, at: Number(j.at) || Date.now() } : null
+    } catch {
+      return null
+    }
+  })
+  const [roomsOpen, setRoomsOpen] = useState(false)
+  const gotoRef = useRef<(r: number) => void>(() => undefined)
+  useEffect(() => {
+    void window.api.call('social:claimRoom', claim?.room ?? null, claim?.at).catch(() => undefined)
+  }, [claim])
   const [tool, setToolRaw] = useState<Tool>({ layer: 'obj', ch: 'T', label: 'Escritorio' })
   /** Dirección elegida para la pieza activa (código de `rot`); null = la automática de siempre. */
   const [variant, setVariant] = useState<string | null>(null)
@@ -448,6 +600,36 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const push = (l: Omit<LogLine, 'key'>): void => setLog((cur) => [...cur.slice(-99), { ...l, key: ++seq.current }])
   const pushRef = useRef(push)
   pushRef.current = push
+  const roomOwners = ((): Map<number, { id: string; name: string }> => {
+    const cands = peers
+      .filter((p) => p.id !== myId && p.room)
+      .map((p) => ({ id: p.id, name: p.name, room: p.room!, at: p.roomAt ?? Infinity }))
+    if (claim) cands.push({ id: myId, name: 'Tú', room: claim.room, at: claim.at })
+    cands.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+    const m = new Map<number, { id: string; name: string }>()
+    for (const c of cands) if (!m.has(c.room)) m.set(c.room, { id: c.id, name: c.name })
+    return m
+  })()
+  const claimRoom = (r: number): void => {
+    const o = roomOwners.get(r)
+    if (o && o.id !== myId) return
+    const c = { room: r, at: Date.now() }
+    setClaim(c)
+    localStorage.setItem(ROOM_KEY, JSON.stringify(c))
+  }
+  const dropRoom = (): void => {
+    setClaim(null)
+    localStorage.removeItem(ROOM_KEY)
+  }
+  // si alguien la había reclamado antes que tú, la pierdes y se avisa
+  useEffect(() => {
+    if (!claim) return
+    const o = roomOwners.get(claim.room)
+    if (o && o.id !== myId) {
+      dropRoom()
+      pushRef.current({ name: '', text: `${o.name} ya era dueño de la habitación ${claim.room}`, system: true })
+    }
+  }, [peers, claim])
   const timers = useRef<Record<string, number>>({})
   const spots = useRef(new Map<string, Spot>())
   const els = useRef(new Map<string, HTMLDivElement>())
@@ -565,7 +747,17 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       known.current = ids
       setPeers(list)
     })
+    const petSpots = new Map<string, PetSpot>()
     const offPos = window.api.onSocialPos(({ id, x, y, vx = 0, vy = 0, sit = false }) => {
+      // posición de la mascota de otra persona (id `pet:<dueño>`)
+      if (id.startsWith('pet:')) {
+        const owner = id.slice(4)
+        if (owner === myId) return
+        const p = petSpots.get(owner) ?? mkPet(x, y)
+        Object.assign(p, { tx: x, ty: y, vx, vy, at: performance.now() })
+        petSpots.set(owner, p)
+        return
+      }
       const s = spot.get(id) ?? mk(x, y)
       Object.assign(s, { tx: x, ty: y, vx, vy, sit, at: performance.now() })
       spot.set(id, s)
@@ -649,6 +841,27 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       }
       dirty = true
     }
+    // lleva a tu personaje (y a su mascota, si te sigue) al punto libre más céntrico de la habitación
+    gotoRef.current = (r: number): void => {
+      const me = spot.get(myId)
+      if (!me || r < 1 || r > PLAZA_DESK_ROOMS.length) return
+      const rc = plazaLightRect(r)
+      const cx = (rc.x0 + rc.x1) / 2
+      const cy = (rc.y0 + rc.y1) / 2
+      let best: [number, number] | null = null
+      let bd = Infinity
+      for (let y = rc.y0; y < rc.y1; y++)
+        for (let x = rc.x0; x < rc.x1; x++) {
+          if (!free(x + 0.5, y + 0.5) || seatAt(x + 0.5, y + 0.5)) continue
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+          if (d < bd) { bd = d; best = [x + 0.5, y + 0.5] }
+        }
+      if (!best) return
+      Object.assign(me, { x: best[0], y: best[1], vx: 0, vy: 0 })
+      const ps = petSpots.get(myId)
+      if (ps && (petRef.current?.mode ?? 'sigue') === 'sigue') Object.assign(ps, { x: best[0] - (free(best[0] - 0.7, best[1]) ? 0.7 : 0), y: best[1], vx: 0, vy: 0, walking: false })
+      dirty = true
+    }
     // enciende o apaga a mano el ordenador más cercano (hasta 2 celdas); queda marcado en tu presencia
     const togglePc = (): void => {
       const me = spot.get(myId)
@@ -722,6 +935,11 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       if (e.code === 'KeyL' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         toggleLamp()
+        return
+      }
+      if (e.code === 'KeyC' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        callRef.current() // llamar a la mascota
         return
       }
       if (e.code === 'KeyP' && !e.repeat && !typing(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -799,6 +1017,94 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       }
       const w = size.w
       const h = size.h
+      // mascotas: la propia se simula aquí; las ajenas se suavizan hacia lo que emiten sus dueños
+      for (const id of [...petSpots.keys()]) if (!peersRef.current.some((p) => p.id === id && p.pet)) petSpots.delete(id)
+      for (const p of peersRef.current) {
+        if (!p.pet) continue
+        const owner = spot.get(p.id)
+        let ps = petSpots.get(p.id)
+        if (!ps) {
+          if (!owner) continue
+          ps = mkPet(owner.x - 0.9, owner.y)
+          petSpots.set(p.id, ps)
+        }
+        if (p.id === myId && me) {
+          const mode = petRef.current?.mode ?? 'sigue'
+          let gx = ps.x
+          let gy = ps.y
+          let sp = 0
+          if (mode === 'sigue') {
+            const d = Math.hypot(me.x - ps.x, me.y - ps.y)
+            if (d > 1.3) {
+              gx = me.x
+              gy = me.y
+              // cuanto más lejos, más rápido corre (sin teletransportarse)
+              sp = d > 4 ? Math.min(8 + (d - 4) * 1.6, 26) : 5.2
+            }
+          } else if (mode === 'libre') {
+            if (now >= ps.wait) {
+              if (!ps.has) {
+                for (let i = 0; i < 10 && !ps.has; i++) {
+                  const cx = 1 + Math.random() * (PLAZA_COLS - 2)
+                  const cy = 1 + Math.random() * (PLAZA_ROWS - 2)
+                  if (free(cx, cy) && !seatAt(cx, cy)) Object.assign(ps, { tx: cx, ty: cy, has: true })
+                }
+                if (!ps.has) ps.wait = now + 800
+              }
+              if (ps.has) {
+                gx = ps.tx
+                gy = ps.ty
+                sp = 2
+                if (Math.hypot(gx - ps.x, gy - ps.y) < 0.2) Object.assign(ps, { has: false, wait: now + 1500 + Math.random() * 3500 })
+              }
+            }
+          }
+          let moved = false
+          const dist = Math.hypot(gx - ps.x, gy - ps.y)
+          if (sp && dist > 0.05) {
+            const step = Math.min(dist, sp * dt)
+            const ux = (gx - ps.x) / dist
+            const uy = (gy - ps.y) / dist
+            const nx = ps.x + ux * step
+            const ny = ps.y + uy * step
+            // por ejes: roza las paredes en vez de atascarse
+            if (free(nx, ps.y)) { ps.x = nx; moved = true }
+            if (free(ps.x, ny)) { ps.y = ny; moved = true }
+            if (!moved && mode === 'libre') Object.assign(ps, { has: false, wait: now + 500 }) // atascada: elige otro destino
+            // sigue y lleva más de 1,5 s bloqueada tras una pared (no hay rutas): se reúne a tu lado
+            if (mode === 'sigue') {
+              if (moved) ps.wait = 0
+              else if (!ps.wait) ps.wait = now + 1500
+              else if (now > ps.wait) {
+                Object.assign(ps, free(me.x - 0.9, me.y) ? { x: me.x - 0.9, y: me.y } : { x: me.x, y: me.y }, { wait: 0 })
+              }
+            }
+            ps.vx = moved ? ux * sp : 0
+            ps.vy = moved ? uy * sp : 0
+          } else {
+            ps.vx = 0
+            ps.vy = 0
+          }
+          // se emite a ~8 mensajes/s al moverse y uno final al parar
+          if ((moved && now - ps.sent > 120) || (!moved && ps.walking)) {
+            ps.sent = now
+            void window.api.call('social:petMove', ps.x, ps.y, ps.vx, ps.vy).catch(() => undefined)
+          }
+          ps.walking = moved
+        } else if (p.id !== myId) {
+          const ahead = Math.min(0.25, (now - ps.at) / 1000)
+          const k = 1 - Math.exp(-dt * 12)
+          ps.x += (ps.tx + ps.vx * ahead - ps.x) * k
+          ps.y += (ps.ty + ps.vy * ahead - ps.y) * k
+          ps.walking = Math.hypot(ps.vx, ps.vy) > 0.1 || Math.hypot(ps.tx - ps.x, ps.ty - ps.y) > 0.08
+        }
+        const pel = petEls.current.get(p.id)
+        if (!pel) continue
+        setData(pel, 'walk', ps.walking ? '1' : '0')
+        pel.style.transform = `translate3d(${(ps.x / PLAZA_COLS) * w}px, ${(ps.y / PLAZA_ROWS) * h}px, 0) scale(${(0.92 + 0.16 * (ps.y / PLAZA_ROWS)).toFixed(3)})`
+        setStyle(pel, 'zIndex', String(Math.round(ps.y * 10)))
+        setStyle(pel, 'opacity', '1')
+      }
       for (const [id, s] of spot) {
         let walking = id === myId && meMoving
         const vx = s.vx
@@ -1529,9 +1835,17 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             {z.name}
           </span>
         ))}
+        {[...roomOwners].map(([r, o]) => {
+          const rc = plazaLightRect(r)
+          return (
+            <span key={`rt${r}`} className="plaza-roomtag" style={{ left: `${(((rc.x0 + rc.x1) / 2) / PLAZA_COLS) * 100}%`, top: `${(rc.y0 / PLAZA_ROWS) * 100}%` }}>
+              🏠 {o.id === myId ? 'Tu habitación' : o.name}
+            </span>
+          )
+        })}
         {peers.map((p) => (
+          <Fragment key={p.id}>
           <div
-            key={p.id}
             ref={(el) => {
               if (el) els.current.set(p.id, el)
               else els.current.delete(p.id)
@@ -1551,6 +1865,44 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
               {p.task && <small className="plaza-task">{p.task}</small>}
             </span>
           </div>
+          {p.pet && (
+            <div
+              ref={(el) => {
+                if (el) petEls.current.set(p.id, el)
+                else petEls.current.delete(p.id)
+              }}
+              className="plaza-petwrap"
+              style={{ opacity: 0 }}
+            >
+              <span className="plaza-pet" title={p.pet.name ? `${p.pet.name} (mascota de ${p.name})` : `Mascota de ${p.name}`}>
+                {petFx[p.id] && <span className="plaza-pet-fx">{petFx[p.id]}</span>}
+                <span
+                  className="plaza-pet-body"
+                  onClick={() => {
+                    if (!p.pet) return
+                    petReact(p.id, p.pet.kind, '💖')
+                    if (p.id === myId) setPetMenu((v) => !v)
+                  }}
+                >
+                  {p.pet.kind}
+                </span>
+                {p.pet.name && <small>{p.pet.name}</small>}
+              </span>
+              {p.id === myId && petMenu && pet && (
+                <div className="plaza-petmenu" onClick={(e) => e.stopPropagation()}>
+                  <button onClick={() => { callPet(); petReact(p.id, pet.kind, '📣'); setPetMenu(false) }}>📣 Ven aquí</button>
+                  {(Object.keys(PET_MODE_LABEL) as Array<keyof typeof PET_MODE_LABEL>).map((m) => (
+                    <button key={m} className={(pet.mode ?? 'sigue') === m ? 'on' : ''} onClick={() => { changePet({ ...pet, mode: m }); setPetMenu(false) }}>
+                      {PET_MODE_LABEL[m]}
+                    </button>
+                  ))}
+                  <button onClick={() => petReact(p.id, pet.kind, '🍖')}>🍖 Dar premio</button>
+                  <button onClick={() => petReact(p.id, pet.kind, '💤')}>💤 A dormir</button>
+                </div>
+              )}
+            </div>
+          )}
+          </Fragment>
         ))}
         {editing && (
           <div className="plaza-grid" style={tool.layer === 'move' ? { cursor: ghost ? 'grabbing' : 'grab' } : tool.layer === 'del' ? { cursor: ERASER_CURSOR } : undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancelPointer} onContextMenu={(e) => { e.preventDefault(); const c = cellAt(e); if (c) deleteAt(c.x, c.y) }} />
@@ -1567,6 +1919,41 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         )}
         <div className="plaza-edit">
           {!editing && <button onClick={() => setLookOpen(true)} title="Cambia tu ropa, peinado y estilo de dibujo (los mismos ajustes de Apariencia)">🎨 Personaje</button>}
+          {!editing && claim && <button onClick={() => gotoRef.current(claim.room)} title={`Te lleva a tu habitación (${claim.room})`}>🚪 Ir a mi habitación</button>}
+          {!editing && <button className={roomsOpen ? 'on' : ''} onClick={() => setRoomsOpen((v) => !v)} title="Adueñarte de una habitación o ir a ella">🏠 Habitaciones</button>}
+          {!editing && roomsOpen && (
+            <div className="plaza-roommenu">
+              {PLAZA_DESK_ROOMS.map((_, i) => {
+                const r = i + 1
+                const o = roomOwners.get(r)
+                const mine = o?.id === myId
+                return (
+                  <div key={r} className="plaza-roomrow">
+                    <span>Habitación {r} · {o ? (mine ? 'tuya' : o.name) : 'libre'}</span>
+                    {mine ? (
+                      <>
+                        <button onClick={() => { gotoRef.current(r); setRoomsOpen(false) }}>Ir</button>
+                        <button onClick={dropRoom}>Soltar</button>
+                      </>
+                    ) : o ? (
+                      <button onClick={() => { gotoRef.current(r); setRoomsOpen(false) }}>Visitar</button>
+                    ) : (
+                      <button onClick={() => claimRoom(r)}>Adueñarme</button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {!editing && pet && <button onClick={() => callRef.current()} title="La mascota viene a tu lado y te sigue (tecla C)">📣 Llamar</button>}
+          {!editing && pet && (
+            <button
+              onClick={() => changePet({ ...pet, mode: pet.mode === 'sigue' ? 'libre' : pet.mode === 'libre' ? 'quieta' : 'sigue' })}
+              title="Cambia cómo se comporta la mascota"
+            >
+              {PET_MODE_LABEL[pet.mode ?? 'sigue']}
+            </button>
+          )}
           <button className={editing ? 'on' : ''} onClick={() => setEditing((v) => !v)}>
             {editing ? 'Listo' : '✎ Editar oficina'}
           </button>
@@ -1652,6 +2039,7 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
               <CloseX onClick={() => setLookOpen(false)} />
               <b>Mi personaje</b>
               <CharStylePicker />
+              <PetEditor pet={pet} onChange={changePet} onCall={callPet} />
               <MyCharacterEditor />
             </div>
           </div>
