@@ -299,6 +299,33 @@ export async function linkDetail(linkId: string): Promise<FintocLinkDetail> {
   return { linkId, hasToken, accounts, events }
 }
 
+/**
+ * Rellena en lote los nombres de sociedad que faltan, leyendo las cuentas de cada link que tiene token.
+ * Solo lectura: no refresca nada. Devuelve cuántos nombres aprendió y los RUT que siguen sin nombre.
+ */
+export async function syncHolderNames(): Promise<{ learned: number; pending: string[] }> {
+  const { links } = await listLinks()
+  const tokens = loadTokens()
+  const known = { ...loadHolders() }
+  let learned = 0
+  for (const l of links) {
+    if (!tokens[l.id] || known[l.holderId]) continue
+    // Un link con token caducado o error no detiene el lote: se queda sin nombre y aparece en `pending`.
+    const { json } = await call<{ accounts?: RawAccount[] | null }>('GET', `/v1/links/${encodeURIComponent(tokens[l.id])}`).catch(() => ({
+      json: { accounts: null },
+      next: false
+    }))
+    const match = (json.accounts ?? []).find((a) => a.holder_id === l.holderId && a.holder_name)
+    if (match?.holder_name) {
+      known[l.holderId] = match.holder_name
+      learned++
+    }
+  }
+  if (learned) saveHolders(known)
+  const pending = [...new Set(links.map((l) => l.holderId))].filter((rut) => rut && !known[rut])
+  return { learned, pending }
+}
+
 /** Pide a Fintoc una nueva lectura del banco (refresh intent «only_last»). */
 export async function refreshLink(linkId: string): Promise<FintocRefreshResult> {
   const t = encodeURIComponent(tokenFor(linkId))
