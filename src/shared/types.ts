@@ -815,6 +815,8 @@ export interface FintocMovement {
   referenceId: string
   type: string
   status: string
+  /** Movimiento aún no confirmado por el banco (puede cambiar o desaparecer). */
+  pending: boolean
   counterpart: string
   counterpartId: string
   counterpartAccount: string

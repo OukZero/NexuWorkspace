@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { FintocAlert, FintocLink, FintocLinks, FintocLinkStatus, FintocStatus } from '../../../shared/types'
 import { useUi } from '../ui'
-import { FintocLinkPanel } from './FintocLinkPanel'
+import { FintocLinkPanel, formatRut } from './FintocLinkPanel'
 
 const LABEL: Record<FintocLinkStatus, string> = { active: 'Activos', inactive: 'Inactivos', login_required: 'Vencidos' }
 const COLOR: Record<FintocLinkStatus, string> = { active: '#43e0a0', inactive: '#9aa3c4', login_required: '#ff6b81' }
@@ -230,7 +230,7 @@ export function FintocView(): ReactNode {
                       {g.name || (g.rut ? 'Sociedad sin nombre' : 'Sin RUT')}
                     </b>
                     {!sOpen && <span style={{ color: COLOR[worstStatus(g.banks.flatMap(([, ls]) => ls))] }}>●</span>}
-                    {g.rut && <span className="meta" style={{ fontFamily: 'monospace' }}>{g.rut}</span>}
+                    {g.rut && <span className="meta" style={{ fontFamily: 'monospace' }}>{formatRut(g.rut)}</span>}
                     <span className="meta">{g.total}</span>
                     {g.rut && (
                       <button
