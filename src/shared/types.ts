@@ -1427,6 +1427,7 @@ export interface IpcChannels {
   'fintoc:setLinkToken': { args: [string, string]; ret: string[] }
   /** Pone (o borra, si va vacío) el nombre de la sociedad de un RUT. Devuelve el mapa completo. */
   'fintoc:setHolderName': { args: [string, string]; ret: Record<string, string> }
+  'fintoc:syncHolderNames': { args: []; ret: { learned: number; pending: string[] } }
   'fintoc:linkDetail':{ args: [string]; ret: FintocLinkDetail }
   'fintoc:refresh': { args: [string]; ret: FintocRefreshResult }
   'fintoc:movements': { args: [FintocMovementsQuery]; ret: FintocMovements }

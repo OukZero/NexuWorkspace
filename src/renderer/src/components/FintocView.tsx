@@ -118,6 +118,17 @@ export function FintocView(): ReactNode {
     if (map) setData((d) => (d ? { ...d, holderNames: map } : d))
   }
 
+  /** Rellena los nombres que faltan con los link_token guardados y avisa de los RUT que siguen sin nombre. */
+  const syncNames = async (): Promise<void> => {
+    setBusy(true)
+    const r = await ui.run('fintoc:syncHolderNames')
+    setBusy(false)
+    if (!r) return
+    const map = await ui.run('fintoc:links')
+    if (map) setData(map)
+    ui.toast(r.pending.length ? `${r.learned} nombres nuevos. Sin nombre: ${r.pending.length} RUT (ponlo a mano pulsando el RUT).` : `${r.learned} nombres nuevos. Todas las sociedades tienen nombre.`)
+  }
+
   /** Por defecto solo queda abierto lo que tiene vencidos. Con búsqueda activa todo se abre para no ocultar coincidencias. */
   const isOpen = (key: string, defOpen: boolean): boolean => q.trim() !== '' || (openMap[key] ?? defOpen)
   const toggle = (key: string, defOpen: boolean): void => setOpenMap((m) => ({ ...m, [key]: !(m[key] ?? defOpen) }))
@@ -199,6 +210,7 @@ export function FintocView(): ReactNode {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
           <input value={q} placeholder="Buscar por banco, usuario o id…" onChange={(e) => setQ(e.target.value)} />
           <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+            <button className="btn" style={{ padding: '0 8px', fontSize: 12 }} title="Rellena los nombres de sociedad que faltan leyendo las cuentas de los links con token (no refresca nada)" onClick={() => void syncNames()}>Buscar nombres</button>
             <button className="btn" style={{ padding: '0 8px', fontSize: 12 }} disabled={groups.length === 0} onClick={() => setAll(true)}>Desplegar todo</button>
             <button className="btn" style={{ padding: '0 8px', fontSize: 12 }} disabled={groups.length === 0} onClick={() => setAll(false)}>Plegar todo</button>
           </div>
