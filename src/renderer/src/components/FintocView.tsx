@@ -9,6 +9,11 @@ const COLOR: Record<FintocLinkStatus, string> = { active: '#43e0a0', inactive: '
 const ALERT_LABEL: Record<FintocAlert['type'], string> = { credentials_changed: 'credenciales cambiadas', refresh_failed: 'refresh fallido', refresh_rejected: 'refresh rechazado' }
 type Filter = 'all' | FintocLinkStatus
 
+/** Orden de gravedad: el peor estado primero. */
+const WORST_ORDER: FintocLinkStatus[] = ['login_required', 'active', 'inactive']
+/** Peor estado de un conjunto de links; lo usa el punto de color de las cabeceras plegadas. */
+const worstStatus = (ls: FintocLink[]): FintocLinkStatus => WORST_ORDER.find((s) => ls.some((l) => l.status === s)) ?? 'inactive'
+
 const DAY = 86_400_000
 const fmt = (ms: number | null): string => (ms ? new Date(ms).toLocaleString('es', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')
 
@@ -38,6 +43,8 @@ export function FintocView(): ReactNode {
   const [q, setQ] = useState('')
   const [alerts, setAlerts] = useState<FintocAlert[]>([])
   const [selected, setSelected] = useState<string | null>(null)
+  /** Override de plegado por clave («s:RUT» sociedad, «b:RUT|banco» banco); sin entrada = valor por defecto. */
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({})
 
   const load = useCallback(
     async (force: boolean) => {
@@ -111,6 +118,18 @@ export function FintocView(): ReactNode {
     if (map) setData((d) => (d ? { ...d, holderNames: map } : d))
   }
 
+  /** Por defecto solo queda abierto lo que tiene vencidos. Con búsqueda activa todo se abre para no ocultar coincidencias. */
+  const isOpen = (key: string, defOpen: boolean): boolean => q.trim() !== '' || (openMap[key] ?? defOpen)
+  const toggle = (key: string, defOpen: boolean): void => setOpenMap((m) => ({ ...m, [key]: !(m[key] ?? defOpen) }))
+  const setAll = (open: boolean): void => {
+    const m: Record<string, boolean> = {}
+    for (const g of groups) {
+      m[`s:${g.rut}`] = open
+      for (const [bank] of g.banks) m[`b:${g.rut}|${bank}`] = open
+    }
+    setOpenMap(m)
+  }
+
   if (!status) return <div className="meta" style={{ padding: 16 }}>Cargando…</div>
 
   if (!status.configured)
@@ -179,55 +198,92 @@ export function FintocView(): ReactNode {
         {/* Lista compacta agrupada por banco */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
           <input value={q} placeholder="Buscar por banco, usuario o id…" onChange={(e) => setQ(e.target.value)} />
-          <div style={{ overflow: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {groups.map((g) => (
-              <div key={g.rut || 'sin-rut'} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', padding: '4px 4px 2px', borderBottom: '1px solid var(--line)' }}>
-                  <b style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={g.name || undefined}>
-                    {g.name || (g.rut ? 'Sociedad sin nombre' : 'Sin RUT')}
-                  </b>
-                  {g.rut && <span className="meta" style={{ fontFamily: 'monospace' }}>{g.rut}</span>}
-                  <span className="meta">{g.total}</span>
-                  {g.rut && (
-                    <button className="btn" style={{ padding: '0 6px' }} title="Poner nombre a la sociedad" onClick={() => void renameHolder(g.rut, g.name)}>
-                      ✎
-                    </button>
-                  )}
-                </div>
-                {g.banks.map(([bank, links]) => (
-              <div key={bank}>
-                <div className="meta" style={{ textTransform: 'uppercase', letterSpacing: '.04em', fontSize: 11, padding: '0 4px 4px' }}>
-                  {bank} · {links.length}
-                </div>
-                {links.map((l) => (
+          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+            <button className="btn" style={{ padding: '0 8px', fontSize: 12 }} disabled={groups.length === 0} onClick={() => setAll(true)}>Desplegar todo</button>
+            <button className="btn" style={{ padding: '0 8px', fontSize: 12 }} disabled={groups.length === 0} onClick={() => setAll(false)}>Plegar todo</button>
+          </div>
+          <div style={{ overflow: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {groups.map((g) => {
+              const sKey = `s:${g.rut}`
+              const sDef = g.worst === 0
+              const sOpen = isOpen(sKey, sDef)
+              return (
+                <div key={g.rut || 'sin-rut'} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div
-                    key={l.id}
-                    onClick={() => setSelected(l.id)}
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      alignItems: 'center',
-                      padding: '6px 8px',
-                      borderRadius: 6,
-                      cursor: 'pointer',
-                      fontSize: 13,
-                      background: l.id === selected ? 'rgba(255,255,255,.07)' : undefined,
-                      borderLeft: `3px solid ${COLOR[l.status]}`
-                    }}
-                    title={`${LABEL[l.status].replace(/s$/, '')} · creado ${fmt(l.createdAt)} · ${l.id}`}
+                    onClick={() => toggle(sKey, sDef)}
+                    style={{ display: 'flex', gap: 6, alignItems: 'baseline', padding: '3px 4px 2px', borderBottom: '1px solid var(--line)', cursor: 'pointer' }}
                   >
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {l.username || l.id}
-                      {l.mode === 'test' && <span className="pill" style={{ marginLeft: 6 }}>test</span>}
-                      {data?.tokenIds.includes(l.id) && <span title="link_token guardado" style={{ marginLeft: 6 }}>🔑</span>}
-                    </span>
-                    <span style={{ color: ageColor(l.lastRefreshedAt), whiteSpace: 'nowrap', fontSize: 12 }}>{ago(l.lastRefreshedAt)}</span>
+                    <span className="meta" style={{ width: 10 }}>{sOpen ? '▾' : '▸'}</span>
+                    <b style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={g.name || undefined}>
+                      {g.name || (g.rut ? 'Sociedad sin nombre' : 'Sin RUT')}
+                    </b>
+                    {!sOpen && <span style={{ color: COLOR[worstStatus(g.banks.flatMap(([, ls]) => ls))] }}>●</span>}
+                    {g.rut && <span className="meta" style={{ fontFamily: 'monospace' }}>{g.rut}</span>}
+                    <span className="meta">{g.total}</span>
+                    {g.rut && (
+                      <button
+                        className="btn"
+                        style={{ padding: '0 6px' }}
+                        title="Poner nombre a la sociedad"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void renameHolder(g.rut, g.name)
+                        }}
+                      >
+                        ✎
+                      </button>
+                    )}
                   </div>
-                ))}
-              </div>
-                ))}
-              </div>
-            ))}
+                  {sOpen &&
+                    g.banks.map(([bank, links]) => {
+                      const bKey = `b:${g.rut}|${bank}`
+                      const bDef = worstStatus(links) === 'login_required'
+                      const bOpen = isOpen(bKey, bDef)
+                      return (
+                        <div key={bank}>
+                          <div
+                            onClick={() => toggle(bKey, bDef)}
+                            className="meta"
+                            style={{ display: 'flex', gap: 6, alignItems: 'center', textTransform: 'uppercase', letterSpacing: '.04em', fontSize: 11, padding: '0 4px 2px', cursor: 'pointer' }}
+                          >
+                            <span style={{ width: 10 }}>{bOpen ? '▾' : '▸'}</span>
+                            <span>
+                              {bank} · {links.length}
+                            </span>
+                            {!bOpen && <span style={{ color: COLOR[worstStatus(links)] }}>●</span>}
+                          </div>
+                          {bOpen &&
+                            links.map((l) => (
+                              <div
+                                key={l.id}
+                                onClick={() => setSelected(l.id)}
+                                style={{
+                                  display: 'flex',
+                                  gap: 8,
+                                  alignItems: 'center',
+                                  padding: '3px 8px',
+                                  borderRadius: 6,
+                                  cursor: 'pointer',
+                                  fontSize: 13,
+                                  background: l.id === selected ? 'rgba(255,255,255,.07)' : undefined,
+                                  borderLeft: `3px solid ${COLOR[l.status]}`
+                                }}
+                                title={`${LABEL[l.status].replace(/s$/, '')} · creado ${fmt(l.createdAt)} · ${l.id}`}
+                              >
+                                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {l.username || l.id}
+                                  {l.mode === 'test' && <span className="pill" style={{ marginLeft: 6 }}>test</span>}
+                                  {data?.tokenIds.includes(l.id) && <span title="link_token guardado" style={{ marginLeft: 6 }}>🔑</span>}
+                                </span>
+                                <span style={{ color: ageColor(l.lastRefreshedAt), whiteSpace: 'nowrap', fontSize: 12 }}>{ago(l.lastRefreshedAt)}</span>
+                              </div>
+                            ))}
+                        </div>
+                      )
+                    })}
+                </div>
+              )
+            })}
             {data && groups.length === 0 && <div className="meta" style={{ padding: 8 }}>No hay links con ese filtro.</div>}
           </div>
         </div>
