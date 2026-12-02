@@ -1148,7 +1148,7 @@ export interface SocialPet {
 }
 export const PET_MODES = ['sigue', 'libre', 'quieta']
 /** Animales disponibles para crear una mascota. */
-export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐢', '🐲']
+export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲']
 
 /** Persona conectada a la plaza social: su personaje y dónde está (x/y en celdas del mapa, ver plazaMap.ts). */
 export interface SocialPeer {

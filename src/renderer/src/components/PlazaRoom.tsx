@@ -122,6 +122,7 @@ function petSound(kind: string): void {
       case '🐥': note(1800, 0, 0.07, 'sine', 0.1, 2400); note(2200, 0.1, 0.07, 'sine', 0.1, 2800); note(2000, 0.2, 0.07, 'sine', 0.1, 2600); break // pío
       case '🦊': note(500, 0, 0.12, 'sawtooth', 0.08, 1400); note(1400, 0.12, 0.2, 'sawtooth', 0.07, 700); break
       case '🐹': note(1500, 0, 0.05, 'square', 0.05); note(1700, 0.07, 0.05, 'square', 0.05); note(1900, 0.14, 0.05, 'square', 0.05); break
+      case '🐭': note(2400, 0, 0.08, 'sine', 0.07, 3200); note(2700, 0.12, 0.1, 'sine', 0.07, 2100); break // iii iii
       case '🐢': note(160, 0, 0.3, 'sine', 0.14, 120); break
       case '🐲': note(120, 0, 0.5, 'sawtooth', 0.12, 70); note(90, 0.05, 0.5, 'square', 0.06, 60); break
       default: note(880, 0, 0.1, 'sine', 0.1); note(1175, 0.1, 0.14, 'sine', 0.1)
