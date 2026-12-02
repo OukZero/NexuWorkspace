@@ -18,6 +18,7 @@ import { registerMeetingsIpc } from './features/meetings/ipc'
 import { registerWhatsAppApi } from './features/whatsapp/ipc'
 import { registerTelegramIpc } from './features/telegram/ipc'
 import { registerSpotifyIpc } from './features/spotify/ipc'
+import { registerFintocIpc } from './features/fintoc/ipc'
 import { registerAiIpc } from './features/ai/ipc'
 import { registerTeamIpc } from './features/team/ipc'
 import { registerSocialIpc } from './features/social/ipc'
@@ -53,6 +54,7 @@ export function registerIpc(): void {
   registerWebIpc()
   registerTelegramIpc()
   registerSpotifyIpc()
+  registerFintocIpc()
   registerAiIpc()
   registerTeamIpc()
   registerSocialIpc()

@@ -24,6 +24,7 @@ import './styles/chat-glass.css'
 import './styles/home-fx.css'
 import './styles/fx.css'
 import './styles/ambient.css'
+import './styles/navidad.css'
 import './styles/diagramas.css'
 import { initFx } from './fx'
 

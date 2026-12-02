@@ -5,6 +5,7 @@ import type { PlazaLayout } from '../../../shared/plazaMap'
 import { PET_KINDS } from '../../../shared/types'
 import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer, SocialPet } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
+import { IconChat, IconBell, IconBellOff, IconBulb, IconSliders, IconCam, IconCamOff, IconChevron, IconCheck, IconPencil, IconUndo, IconUser, IconDockBottom, IconDockSide, IconFit, IconGear, IconHelp, IconImage, IconMic, IconMicOff, IconMinus, IconPlus, IconSend, IconSmile, IconStop, IconX } from './icons'
 import { CloseX, DeviceDialog, EscapeKey, PlazaCall, RemoteAudio, useEscape, VideoEl } from './PlazaCall'
 import type { CallMember, Devices } from './PlazaCall'
 import { PlazaRtc } from '../plazaRtc'
@@ -229,7 +230,7 @@ const PET_MODE_LABEL: Record<NonNullable<SocialPet['mode']>, string> = { sigue: 
 function PetEditor({ pet, onChange, onCall }: { pet: SocialPet | null; onChange: (p: SocialPet | null) => void; onCall: () => void }): ReactNode {
   return (
     <div className="pet-edit">
-      <b>Mi mascota</b>
+      <h4>Mi mascota</h4>
       <div className="pet-kinds">
         {PET_KINDS.map((k) => (
           <button key={k} type="button" className={pet?.kind === k ? 'on' : ''} aria-pressed={pet?.kind === k} onClick={() => onChange({ ...pet, kind: k, name: pet?.name ?? '' })}>
@@ -434,6 +435,8 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
     ]
   }
 ]
+/** Color de muestra de cada suelo en el catálogo. */
+const FLOOR_SWATCH: Record<string, string> = { '.': '#3b3550', w: '#a9764a', t: '#8d93a3', g: '#4a9a52', r: '#5a4f8a' }
 const PASSAGE_ROW = Math.floor(PLAZA_SPAWN.y)
 const BLOCKING = PLAZA_BLOCKERS
 
@@ -501,7 +504,9 @@ const PlacementMap = memo(function PlacementMap({ layout, layer, ch }: { layout:
 })
 
 /** Oficina compartida: caminas con WASD o las flechas y solo oyes a quien tienes cerca. */
-export function PlazaRoom({ myId }: { myId: string }): ReactNode {
+export interface PlazaStats { online: number; focus: number; msgs: number; tasks: number; mention: { who: string; text: string } | null }
+
+export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: PlazaStats) => void }): ReactNode {
   const { charStyle } = useAppearance()
   const [layout, setLayout] = useState<PlazaLayout>(loadLayout)
   const [editing, setEditing] = useState(false)
@@ -579,6 +584,22 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   const [text, setText] = useState('')
   const fileEl = useRef<HTMLInputElement>(null)
   const [zoom, setZoom] = useState<string | null>(null)
+  // chat plegable (se recuerda) y ayuda fuera del mapa
+  const [chatOpen, setChatOpen] = useState(() => localStorage.getItem('plaza-chat-open') !== '0')
+  // el chat se acopla al costado o abajo: la plaza es lo principal, el chat se adapta
+  const [dock, setDock] = useState<'side' | 'bottom'>(() => (localStorage.getItem('plaza-chat-dock') === 'bottom' ? 'bottom' : 'side'))
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [hudOpen, setHudOpen] = useState(false)
+  const [palTab, setPalTab] = useState('Escritorios y pantallas')
+  const [statusOpen, setStatusOpen] = useState(false)
+  const [emoOpen, setEmoOpen] = useState(false)
+  const [privOpen, setPrivOpen] = useState(false)
+  // zoom del mapa: escala y desplazamiento (px sin escalar), origen arriba a la izquierda
+  const [vw, setVw] = useState({ z: 1, x: 0, y: 0 })
+  const vwRef = useRef(vw)
+  vwRef.current = vw
+  const stageEl = useRef<HTMLDivElement>(null)
+  const panning = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
   const [error, setError] = useState('')
   // el historial se conserva entre sesiones (solo en este equipo)
   const [log, setLog] = useState<LogLine[]>(loadLog)
@@ -1221,6 +1242,34 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
       void window.api.call('social:move', me.x, me.y, 0, 0).catch(() => undefined)
     }
   }
+  const clampView = (z: number, x: number, y: number) => {
+    const w = roomEl.current?.offsetWidth ?? 0
+    const h = roomEl.current?.offsetHeight ?? 0
+    if (z <= 1.001) return { z: 1, x: 0, y: 0 }
+    return { z, x: Math.min(0, Math.max(w * (1 - z), x)), y: Math.min(0, Math.max(h * (1 - z), y)) }
+  }
+  /** Cambia el zoom manteniendo fijo el punto (clientX, clientY); sin punto, el centro. */
+  const zoomTo = (z2: number, cx?: number, cy?: number) => {
+    const box = roomEl.current?.getBoundingClientRect()
+    if (!box) return
+    const { z, x, y } = vwRef.current
+    const nz = Math.min(3, Math.max(1, z2))
+    const mx = (cx ?? box.left + box.width / 2) - box.left
+    const my = (cy ?? box.top + box.height / 2) - box.top
+    setVw(clampView(nz, x + (mx / z) * (z - nz), y + (my / z) * (z - nz)))
+  }
+  useEffect(() => {
+    const el = stageEl.current
+    if (!el) return
+    // listener no pasivo para poder impedir el scroll de la página
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      zoomTo(vwRef.current.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const cellAt = (e: { clientX: number; clientY: number }): { x: number; y: number } | null => {
     const box = roomEl.current?.getBoundingClientRect()
     if (!box) return null
@@ -1776,6 +1825,20 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
     localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-60).map(({ attach, ...l }) => (attach ? { ...l, text: l.text || (attach.kind === 'voice' ? '🎤 nota de voz' : '🖼 imagen') } : l))))
   }, [log])
 
+  // resumen para la cabecera de Social (en línea, en foco, mensajes y último privado recibido)
+  useEffect(() => {
+    if (!onStats) return
+    const talk = log.filter((l) => !l.system)
+    const lastPriv = [...talk].reverse().find((l) => l.priv && !l.mine)
+    onStats({
+      online: peers.length,
+      focus: peers.filter((p) => p.status === 'ocupado' || p.status === 'reunion').length,
+      msgs: talk.length,
+      tasks: peers.filter((p) => !!p.task).length,
+      mention: lastPriv ? { who: lastPriv.name, text: lastPriv.text || 'Adjunto' } : null
+    })
+  }, [peers, log, onStats])
+
   // luces y ordenadores en uso: cada medio segundo y al instante cuando tú los tocas o cambia la oficina
   useEffect(() => {
     recalcLights()
@@ -1789,10 +1852,25 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
   }, [log])
 
   return (
-    <div className={`plaza ${editing ? 'editing' : ''}`}>
-      <div className="plaza-stage">
+    <div className={`plaza dock-${dock} ${editing ? 'editing' : ''}`}>
+      <div
+        className="plaza-stage"
+        ref={stageEl}
+        onPointerDown={(e) => {
+          // arrastrar para moverse por el mapa ampliado (no en edición: ahí el arrastre es de la rejilla)
+          if (editing || vwRef.current.z <= 1 || e.button !== 0 || (e.target as HTMLElement).closest('button,select,input,label,a,.plaza-call,.plaza-board,.plaza-pet-body,.plaza-petmenu')) return
+          panning.current = { px: e.clientX, py: e.clientY, x: vwRef.current.x, y: vwRef.current.y }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const p = panning.current
+          if (p) setVw(clampView(vwRef.current.z, p.x + e.clientX - p.px, p.y + e.clientY - p.py))
+        }}
+        onPointerUp={() => { panning.current = null }}
+        onPointerCancel={() => { panning.current = null }}
+      >
       {error && <div className="soc-msg">⚠ {error}</div>}
-      <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
+      <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS, transform: vw.z > 1 ? `translate(${vw.x}px, ${vw.y}px) scale(${vw.z})` : undefined, transformOrigin: '0 0' } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
         <PlazaScene layout={layout} seated={seated} lamps={litLamps} />
         <div className="plaza-glow" ref={glowEl} aria-hidden="true" />
         <svg className="plaza-darkmap" viewBox={`0 0 ${PLAZA_COLS} ${PLAZA_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
@@ -1917,69 +1995,6 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
         {lampHover && (
           <div className="plaza-lampring" style={{ left: `${(Number(lampHover.split(',')[0]) / PLAZA_COLS) * 100}%`, top: `${(Number(lampHover.split(',')[1]) / PLAZA_ROWS) * 100}%`, width: `${100 / PLAZA_COLS}%`, height: `${100 / PLAZA_ROWS}%` }} />
         )}
-        <div className="plaza-edit">
-          {!editing && <button onClick={() => setLookOpen(true)} title="Cambia tu ropa, peinado y estilo de dibujo (los mismos ajustes de Apariencia)">🎨 Personaje</button>}
-          {!editing && claim && <button onClick={() => gotoRef.current(claim.room)} title={`Te lleva a tu habitación (${claim.room})`}>🚪 Ir a mi habitación</button>}
-          {!editing && <button className={roomsOpen ? 'on' : ''} onClick={() => setRoomsOpen((v) => !v)} title="Adueñarte de una habitación o ir a ella">🏠 Habitaciones</button>}
-          {!editing && roomsOpen && (
-            <div className="plaza-roommenu">
-              {PLAZA_DESK_ROOMS.map((_, i) => {
-                const r = i + 1
-                const o = roomOwners.get(r)
-                const mine = o?.id === myId
-                return (
-                  <div key={r} className="plaza-roomrow">
-                    <span>Habitación {r} · {o ? (mine ? 'tuya' : o.name) : 'libre'}</span>
-                    {mine ? (
-                      <>
-                        <button onClick={() => { gotoRef.current(r); setRoomsOpen(false) }}>Ir</button>
-                        <button onClick={dropRoom}>Soltar</button>
-                      </>
-                    ) : o ? (
-                      <button onClick={() => { gotoRef.current(r); setRoomsOpen(false) }}>Visitar</button>
-                    ) : (
-                      <button onClick={() => claimRoom(r)}>Adueñarme</button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-          {!editing && pet && <button onClick={() => callRef.current()} title="La mascota viene a tu lado y te sigue (tecla C)">📣 Llamar</button>}
-          {!editing && pet && (
-            <button
-              onClick={() => changePet({ ...pet, mode: pet.mode === 'sigue' ? 'libre' : pet.mode === 'libre' ? 'quieta' : 'sigue' })}
-              title="Cambia cómo se comporta la mascota"
-            >
-              {PET_MODE_LABEL[pet.mode ?? 'sigue']}
-            </button>
-          )}
-          <button className={editing ? 'on' : ''} onClick={() => setEditing((v) => !v)}>
-            {editing ? 'Listo' : '✎ Editar oficina'}
-          </button>
-        </div>
-        {myRoom > 0 && !editing && (
-          <div className="plaza-lightbox">
-            <button className={`plaza-lightbtn ${zoneLit[myRoom - 1] ? 'on' : ''}`} onClick={toggleLight} title="La luz de techo alumbra toda la sala; las demás lámparas, solo a su alrededor. L enciende o apaga la más cercana. Los despachos se apagan solos al quedar vacíos.">
-              {zoneLit[myRoom - 1] ? '💡 Apagar luz' : '💡 Encender luz'}
-            </button>
-            {lampList(myRoom).length > 1 && (
-              <button className={`plaza-lightbtn ${lightsOpen ? 'on' : ''}`} onClick={() => setLightsOpen((v) => !v)} title="Elegir qué lámparas quedan encendidas">
-                Lámparas ▾
-              </button>
-            )}
-            {lightsOpen && lampList(myRoom).length > 1 && (
-              <div className="plaza-lightlist">
-                {lampList(myRoom).map((l) => (
-                  <label key={l.key} onMouseEnter={() => setLampHover(l.key)} onMouseLeave={() => setLampHover(null)}>
-                    <input type="checkbox" checked={litLamps.has(l.key)} onChange={() => setLights([l.key], !litLamps.has(l.key))} />
-                    {l.name}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
         {inRoom && !media.call && (
           <button className="plaza-callbtn" onClick={() => void joinCall()}>
             📞 Unirse a la llamada de la sala{peers.some((p) => p.media?.call) ? ` (${peers.filter((p) => p.media?.call).length})` : ''}
@@ -1990,7 +2005,6 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             📞 En llamada · abrir
           </button>
         )}
-        <div className="plaza-hint">WASD / flechas: moverte · E: sentarte, levantarte o abrir puertas · P: ordenador de al lado · L: lámpara cercana</div>
         {!peers.length && !error &&<div className="plaza-empty">Entrando a la oficina…</div>}
         {nearCams.length > 0 && (
           <div className="plaza-prox">
@@ -2032,102 +2046,261 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             <img src={zoom} alt="Imagen ampliada" style={{ maxWidth: '92%', maxHeight: '92%', borderRadius: 8 }} />
           </div>
         )}
-        {boardOpen && <PlazaBoard remote={boardRemote} onClose={() => setBoardOpen(false)} />}
-        {lookOpen && (
-          <div className="dev-dialog" role="dialog" aria-label="Mi personaje">
-            <div className="look-box">
-              <CloseX onClick={() => setLookOpen(false)} />
-              <b>Mi personaje</b>
-              <CharStylePicker />
-              <PetEditor pet={pet} onChange={changePet} onCall={callPet} />
-              <MyCharacterEditor />
+        {helpOpen && (
+          <div className="dev-dialog" onClick={() => setHelpOpen(false)} role="dialog" aria-label="Ayuda de la oficina">
+            <EscapeKey onClose={() => setHelpOpen(false)} />
+            <div className="look-box" onClick={(e) => e.stopPropagation()}>
+              <CloseX onClick={() => setHelpOpen(false)} />
+              <b>Ayuda de la oficina</b>
+              <ul className="plaza-help">
+                <li><kbd>WASD</kbd> / flechas: moverte</li>
+                <li><kbd>E</kbd>: sentarte, levantarte o abrir puertas</li>
+                <li><kbd>P</kbd>: ordenador de al lado</li>
+                <li><kbd>L</kbd>: encender o apagar la lámpara cercana</li>
+                <li><kbd>C</kbd>: llamar a tu mascota; pulsa sobre ella para ver sus acciones</li>
+                <li>Rueda del ratón: zoom en el mapa; arrastra para moverte por él</li>
+                <li>Solo oyes y lees a quien tienes cerca; lo atenuado está fuera de tu alcance</li>
+                <li>«Para» en el chat elige: quien esté cerca, toda la oficina o un privado</li>
+              </ul>
             </div>
           </div>
         )}
+        {boardOpen && <PlazaBoard remote={boardRemote} onClose={() => setBoardOpen(false)} />}
+        {lookOpen && (
+          <div className="dev-dialog" role="dialog" aria-label="Mi personaje" onClick={() => setLookOpen(false)}>
+            <EscapeKey onClose={() => setLookOpen(false)} />
+            <div className="look-box lk" onClick={(e) => e.stopPropagation()}>
+              <header className="lk-head">
+                <span className="lk-ico"><IconUser /></span>
+                <div><b>Mi personaje</b><small>Así te ven tus compañeros en la oficina y el equipo</small></div>
+                <CloseX onClick={() => setLookOpen(false)} />
+              </header>
+              <section className="lk-sec">
+                <h4>Estilo de dibujo</h4>
+                <CharStylePicker />
+              </section>
+              <section className="lk-sec">
+                <PetEditor pet={pet} onChange={changePet} onCall={callPet} />
+              </section>
+              <section className="lk-sec">
+                <h4>Personalización</h4>
+                <MyCharacterEditor />
+              </section>
+            </div>
+          </div>
+        )}
+        <div className={`plaza-hud ${hudOpen ? 'open' : ''}`}>
+          {hudOpen && <div className="hud-bg" onClick={() => { setHudOpen(false); setLightsOpen(false); setRoomsOpen(false) }} />}
+          {hudOpen && (
+            <div className="hud-menu" role="menu">
+              {myRoom > 0 && !editing && (
+                <>
+                  <button role="menuitem" className={zoneLit[myRoom - 1] ? 'lit' : ''} onClick={toggleLight} title="La luz de techo alumbra toda la sala; las demás lámparas, solo a su alrededor. L enciende o apaga la más cercana.">
+                    <IconBulb /> {zoneLit[myRoom - 1] ? 'Apagar luz' : 'Encender luz'}
+                  </button>
+                  {lampList(myRoom).length > 1 && (
+                    <>
+                      <button role="menuitem" className={lightsOpen ? 'on' : ''} onClick={() => setLightsOpen((v) => !v)} title="Elegir qué lámparas quedan encendidas">
+                        <IconBulb /> Lámparas <i className="hud-sp" /> <IconChevron />
+                      </button>
+                      {lightsOpen && (
+                        <div className="hud-lamps">
+                          {lampList(myRoom).map((l) => (
+                            <label key={l.key} onMouseEnter={() => setLampHover(l.key)} onMouseLeave={() => setLampHover(null)}>
+                              <input type="checkbox" checked={litLamps.has(l.key)} onChange={() => setLights([l.key], !litLamps.has(l.key))} />
+                              {l.name}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <hr />
+                </>
+              )}
+              {!editing && (
+                <button role="menuitem" onClick={() => { setLookOpen(true); setHudOpen(false) }} title="Cambia tu ropa, peinado y estilo de dibujo">
+                  <IconUser /> Personaje
+                </button>
+              )}
+              {!editing && claim && (
+                <button role="menuitem" onClick={() => { gotoRef.current(claim.room); setHudOpen(false) }} title={`Te lleva a tu habitación (${claim.room})`}>
+                  <span className="hud-emo">🚪</span> Ir a mi habitación
+                </button>
+              )}
+              {!editing && (
+                <button role="menuitem" className={roomsOpen ? 'on' : ''} aria-expanded={roomsOpen} onClick={() => setRoomsOpen((v) => !v)} title="Adueñarte de una habitación o ir a ella">
+                  <span className="hud-emo">🏠</span> Habitaciones <i className="hud-sp" /> <IconChevron />
+                </button>
+              )}
+              {!editing && roomsOpen && (
+                <div className="plaza-roommenu">
+                  {PLAZA_DESK_ROOMS.map((_, i) => {
+                    const r = i + 1
+                    const o = roomOwners.get(r)
+                    const mine = o?.id === myId
+                    const go = (): void => { gotoRef.current(r); setRoomsOpen(false); setHudOpen(false) }
+                    return (
+                      <div key={r} className="plaza-roomrow">
+                        <span>Habitación {r} · {o ? (mine ? 'tuya' : o.name) : 'libre'}</span>
+                        {mine ? (
+                          <span>
+                            <button onClick={go}>Ir</button> <button onClick={dropRoom}>Soltar</button>
+                          </span>
+                        ) : o ? (
+                          <button onClick={go}>Visitar</button>
+                        ) : (
+                          <button onClick={() => claimRoom(r)}>Adueñarme</button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              {!editing && pet && (
+                <>
+                  <button role="menuitem" onClick={() => { callRef.current(); setHudOpen(false) }} title="La mascota viene a tu lado y te sigue (tecla C)">
+                    <span className="hud-emo">📣</span> Llamar a mi mascota
+                  </button>
+                  <button role="menuitem" onClick={() => changePet({ ...pet, mode: pet.mode === 'sigue' ? 'libre' : pet.mode === 'libre' ? 'quieta' : 'sigue' })} title="Cambia cómo se comporta la mascota">
+                    <span className="hud-emo">{pet.kind}</span> Mascota: {PET_MODE_LABEL[pet.mode ?? 'sigue']}
+                  </button>
+                </>
+              )}
+              <button role="menuitem" className={editing ? 'accent' : ''} onClick={() => { setEditing((v) => !v); setHudOpen(false) }}>
+                {editing ? <><IconCheck /> Terminar edición</> : <><IconPencil /> Editar oficina</>}
+              </button>
+              <button role="menuitem" onClick={() => { setHelpOpen(true); setHudOpen(false) }}>
+                <IconHelp /> Controles y ayuda
+              </button>
+              <hr />
+              <div className="hud-zoom" aria-label="Zoom del mapa">
+                <button onClick={() => zoomTo(vw.z / 1.25)} disabled={vw.z <= 1} title="Alejar" aria-label="Alejar"><IconMinus /></button>
+                <span>{Math.round(vw.z * 100)}%</span>
+                <button onClick={() => zoomTo(vw.z * 1.25)} disabled={vw.z >= 3} title="Acercar (o rueda del ratón sobre el mapa)" aria-label="Acercar"><IconPlus /></button>
+                <button onClick={() => setVw({ z: 1, x: 0, y: 0 })} disabled={vw.z <= 1} title="Restablecer el zoom" aria-label="Restablecer el zoom"><IconFit /></button>
+              </div>
+            </div>
+          )}
+          <button className={`hud-fab ${editing ? 'accent' : ''}`} onClick={() => setHudOpen((v) => !v)} aria-haspopup="menu" aria-expanded={hudOpen} title="Opciones del mapa" aria-label="Opciones del mapa">
+            {hudOpen ? <IconX /> : <IconSliders />}
+          </button>
+        </div>
         {devOpen && <DeviceDialog value={devs} onChange={changeDevice} onClose={() => setDevOpen(false)} />}
       </div>
       </div>
       {editing && (
         <aside className="plaza-palette" aria-label="Objetos de la oficina">
-          <div className="plaza-palette-top">
-            <button onClick={undo} disabled={!undoCount} title="Deshacer el último cambio (Ctrl+Z)">
-              ↶ Deshacer
-            </button>
-            <button onClick={restore} title="Volver a la oficina original (se puede deshacer)">
-              Restaurar
-            </button>
+          <div className="pp-top">
+            <b>Editar oficina</b>
+            <span className="pp-acts">
+              <button onClick={undo} disabled={!undoCount} title="Deshacer el último cambio (Ctrl+Z)"><IconUndo /> Deshacer</button>
+              <button onClick={restore} title="Volver a la oficina original (se puede deshacer)">Restaurar</button>
+            </span>
           </div>
-          {PALETTE.map((g) => (
-            <div key={g.group} className="plaza-edit-group">
-              <span>{g.group}</span>
-              {g.tools.map((t) => {
-                const on = tool.layer === t.layer && tool.ch === t.ch
-                const vs = on && t.layer === 'obj' ? plazaVariants(t.ch) : []
-                return (
-                  <Fragment key={t.layer + t.ch}>
-                    <button className={on ? 'on' : ''} onClick={() => setTool(t)}>
-                      {t.label}
-                    </button>
-                    {vs.length > 0 && (
-                      <div className="plaza-variants" role="group" aria-label="Dirección de la pieza">
-                        {vs.map((v) => (
-                          <button key={v.code} className={variant === v.code ? 'on' : ''} title={`${v.label} (clic otra vez para volver a automático)`} onClick={() => setVariant(variant === v.code ? null : v.code)}>
-                            <PiecePreview ch={t.ch} code={v.code} />
-                            <small>{v.label}</small>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </Fragment>
-                )
-              })}
+          <div className="pp-tabs" role="tablist">
+            {PALETTE.map((g) => (
+              <button key={g.group} role="tab" aria-selected={palTab === g.group} className={palTab === g.group ? 'on' : ''} onClick={() => setPalTab(g.group)}>{g.group}</button>
+            ))}
+          </div>
+          <div className="pp-body">
+            {PALETTE.filter((g) => g.group === palTab).map((g) => (
+              <div key={g.group} className={`pp-grid ${g.group === 'Edición' ? 'rows' : g.group === 'Paredes y puertas' ? 'walls' : ''}`}>
+                {g.tools.map((t) => {
+                  const on = tool.layer === t.layer && tool.ch === t.ch
+                  const vs = t.layer === 'obj' ? plazaVariants(t.ch) : []
+                  const sw = t.layer === 'floor' ? FLOOR_SWATCH[t.ch] : undefined
+                  return (
+                    <div key={t.layer + t.ch} className={`pp-card ${on ? 'on' : ''}`}>
+                      <button type="button" className="pp-main" onClick={() => { setTool(t); if (vs.length) setVariant(null) }} title={t.label}>
+                        {g.group !== 'Edición' && (
+                          <span className="pp-art">
+                            {t.layer === 'obj' ? <PiecePreview ch={t.ch} code={vs[0]?.code ?? '.'} /> : sw ? <i style={{ background: sw }} /> : null}
+                          </span>
+                        )}
+                        <span className="pp-name">{t.label}</span>
+                      </button>
+                      {vs.length > 0 && (
+                        <div className="pp-vars" role="group" aria-label="Orientaciones de la pieza">
+                          {vs.map((v) => (
+                            <button key={v.code} type="button" className={on && variant === v.code ? 'on' : ''} title={`${v.label}${on && variant === v.code ? ' (clic otra vez: automático)' : ''}`} onClick={() => { if (!on) setTool(t); setVariant(on && variant === v.code ? null : v.code) }}>
+                              <PiecePreview ch={t.ch} code={v.code} />
+                              <small>{v.label}</small>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="pp-foot">
+            <div className="plaza-legend">
+              <span><i className="pv-ok" /> se puede</span>
+              <span><i className="pv-swap" /> sustituye</span>
+              <span><i className="pv-no" /> no se puede</span>
             </div>
-          ))}
-          <div className="plaza-legend">
-            <span><i className="pv-ok" /> se puede</span>
-            <span><i className="pv-swap" /> sustituye / se borra</span>
-            <span><i className="pv-no" /> no se puede</span>
+            <small>Clic derecho también borra. Con el borrador puedes arrastrar.</small>
           </div>
-          <small>Clic derecho también borra. Con el borrador puedes arrastrar.</small>
         </aside>
       )}
-      <aside className="plaza-chat">
+      <aside className={`plaza-chat ${chatOpen ? '' : 'collapsed'}`}>
         <header>
+          <span className="pc-live" />
           <b>Chat de la oficina</b>
           <small>
             {peers.length} {peers.length === 1 ? 'persona' : 'personas'}
           </small>
+          <span className="pc-hbtns">
+            <button className="plaza-tool" onClick={() => { const v = dock === 'side' ? 'bottom' : 'side'; setDock(v); localStorage.setItem('plaza-chat-dock', v) }} title={dock === 'side' ? 'Acoplar el chat abajo' : 'Acoplar el chat al costado'} aria-label="Cambiar posición del chat">
+              {dock === 'side' ? <IconDockBottom /> : <IconDockSide />}
+            </button>
+            <button className="plaza-tool" onClick={() => { const v = !chatOpen; setChatOpen(v); localStorage.setItem('plaza-chat-open', v ? '1' : '0') }} title={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'} aria-label={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'}>
+              {chatOpen ? <IconX /> : <IconChat />}
+            </button>
+          </span>
         </header>
         <div className="plaza-me">
-          <select value={prefs.status} onChange={(e) => setPref({ status: e.target.value as PresenceStatus })} aria-label="Tu estado">
-            {(Object.keys(STATUS_LABEL) as PresenceStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
-          <label title="Los demás ven el título de la tarea que tienes en marcha">
-            <input type="checkbox" checked={prefs.shareTask} onChange={(e) => setPref({ shareTask: e.target.checked })} /> Mostrar mi tarea
-          </label>
-          <button className={prefs.sound ? 'on' : ''} onClick={() => setPref({ sound: !prefs.sound })} title="Avisos sonoros al entrar alguien o recibir un privado">
-            {prefs.sound ? '🔔' : '🔕'}
-          </button>
-          <button className={media.mic ? 'on' : ''} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca">
-            {media.mic ? '🎤' : '🔇'}
-          </button>
-          <button className={media.cam ? 'on' : ''} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca">
-            📷
-          </button>
-          <button onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio">
-            ⚙
-          </button>
-        </div>
-        <div className="plaza-emotes">
-          {EMOTES.map((e) => (
-            <button key={e} onClick={() => emote(e)} aria-label={`Reaccionar con ${e}`}>
-              {e}
+          <div className="pc-status">
+            <button type="button" className="pc-status-btn" aria-haspopup="listbox" aria-expanded={statusOpen} onClick={() => setStatusOpen((v) => !v)}>
+              <i className={`st-${prefs.status}`} />
+              {STATUS_LABEL[prefs.status]}
+              <IconChevron />
             </button>
-          ))}
+            {statusOpen && (
+              <>
+                <div className="pc-pop-bg" onClick={() => setStatusOpen(false)} />
+                <div className="pc-pop" role="listbox">
+                  {(Object.keys(STATUS_LABEL) as PresenceStatus[]).map((s) => (
+                    <button key={s} type="button" role="option" aria-selected={prefs.status === s} className={prefs.status === s ? 'on' : ''} onClick={() => { setPref({ status: s }); setStatusOpen(false) }}>
+                      <i className={`st-${s}`} />
+                      {STATUS_LABEL[s]}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+          <div className="pc-icons">
+            <button className={prefs.sound ? 'on' : ''} onClick={() => setPref({ sound: !prefs.sound })} title="Avisos sonoros al entrar alguien o recibir un privado" aria-label="Sonidos">
+              {prefs.sound ? <IconBell /> : <IconBellOff />}
+            </button>
+            <button className={media.mic ? 'on' : ''} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca" aria-label="Micrófono">
+              {media.mic ? <IconMic /> : <IconMicOff />}
+            </button>
+            <button className={media.cam ? 'on' : ''} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca" aria-label="Cámara">
+              {media.cam ? <IconCam /> : <IconCamOff />}
+            </button>
+            <button onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio" aria-label="Dispositivos">
+              <IconGear />
+            </button>
+          </div>
+          <label className="plaza-sw" title="Los demás ven el título de la tarea que tienes en marcha">
+            <input type="checkbox" checked={prefs.shareTask} onChange={(e) => setPref({ shareTask: e.target.checked })} />
+            <i /> Mostrar mi tarea
+          </label>
         </div>
         <div className="plaza-log" ref={logEl}>
           {!log.length && <p className="plaza-log-empty">Nadie ha hablado aún. Lo que escribas lo oirá quien esté cerca; con «Para todos», toda la oficina.</p>}
@@ -2159,28 +2332,73 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             )
           )}
         </div>
-        <form className="plaza-say" onSubmit={say}>
-          <input ref={sayInput} placeholder={dest === 'all' ? 'Mensaje para toda la oficina' : dest === 'near' ? 'Di algo: lo oirán quienes estén cerca' : 'Mensaje privado'} value={text} maxLength={240} onChange={(e) => setText(e.target.value)} onPaste={(e) => {
-            const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
-            if (f) {
-              e.preventDefault()
-              sendImage(f)
-            }
-          }} />
-          <input ref={fileEl} type="file" accept="image/*" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = '' }} />
-          <button type="button" className="btn" title="Enviar una imagen (también puedes pegarla)" onClick={() => fileEl.current?.click()}>
-            🖼
-          </button>
-          <button type="button" className={`btn ${recSecs !== null ? 'rec' : ''}`} title={recSecs !== null ? 'Enviar la nota de voz' : 'Grabar una nota de voz (máx. 30 s)'} onClick={() => void toggleVoice()}>
-            {recSecs !== null ? `⏹ ${recSecs}s` : '🎙'}
-          </button>
-          {recSecs !== null && (
-            <button type="button" className="btn" title="Descartar la grabación" onClick={() => void toggleVoice(true)}>
-              ✕
+        <div className="pc-dest" role="group" aria-label="Destinatario">
+          <button type="button" className={dest === 'near' ? 'on' : ''} onClick={() => setDest('near')}>Quien esté cerca</button>
+          <button type="button" className={dest === 'all' ? 'on' : ''} onClick={() => setDest('all')}>Toda la oficina</button>
+          <span className="pc-priv">
+            <button type="button" className={dest !== 'near' && dest !== 'all' ? 'on' : ''} aria-haspopup="listbox" aria-expanded={privOpen} onClick={() => setPrivOpen((v) => !v)}>
+              {dest !== 'near' && dest !== 'all' ? `🔒 ${peers.find((p) => p.id === dest)?.name ?? 'Privado'}` : 'Privado'}
+              <IconChevron />
             </button>
-          )}
-          <button className="btn primary" disabled={!text.trim()}>
-            Enviar
+            {privOpen && (
+              <>
+                <div className="pc-pop-bg" onClick={() => setPrivOpen(false)} />
+                <div className="pc-pop pc-up" role="listbox">
+                  {peers.filter((p) => p.id !== myId).length === 0 && <small className="pc-empty">No hay nadie más en la oficina</small>}
+                  {peers
+                    .filter((p) => p.id !== myId)
+                    .map((p) => (
+                      <button key={p.id} type="button" role="option" aria-selected={dest === p.id} className={dest === p.id ? 'on' : ''} onClick={() => { setDest(p.id); setPrivOpen(false) }}>
+                        <i className={`st-${p.status ?? 'disponible'}`} />
+                        {p.name}
+                      </button>
+                    ))}
+                </div>
+              </>
+            )}
+          </span>
+        </div>
+        <form className="plaza-say" onSubmit={say}>
+          <div className="plaza-compose">
+            <input ref={sayInput} placeholder={dest === 'all' ? 'Mensaje para toda la oficina' : dest === 'near' ? 'Escribe a quienes están cerca…' : 'Mensaje privado'} value={text} maxLength={240} onChange={(e) => setText(e.target.value)} onPaste={(e) => {
+              const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'))
+              if (f) {
+                e.preventDefault()
+                sendImage(f)
+              }
+            }} />
+            <input ref={fileEl} type="file" accept="image/*" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = '' }} />
+            <span className="pc-emo">
+              <button type="button" className="plaza-ico" title="Reacciones" aria-label="Reacciones" onClick={() => setEmoOpen((v) => !v)}>
+                <IconSmile />
+              </button>
+              {emoOpen && (
+                <>
+                  <div className="pc-pop-bg" onClick={() => setEmoOpen(false)} />
+                  <div className="pc-pop pc-emotes">
+                    {EMOTES.map((e) => (
+                      <button key={e} type="button" onClick={() => { emote(e); setEmoOpen(false) }} aria-label={`Reaccionar con ${e}`}>
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </span>
+            <button type="button" className="plaza-ico" title="Enviar una imagen (también puedes pegarla)" aria-label="Enviar imagen" onClick={() => fileEl.current?.click()}>
+              <IconImage />
+            </button>
+            <button type="button" className={`plaza-ico ${recSecs !== null ? 'rec' : ''}`} title={recSecs !== null ? 'Enviar la nota de voz' : 'Grabar una nota de voz (máx. 30 s)'} aria-label="Nota de voz" onClick={() => void toggleVoice()}>
+              {recSecs !== null ? <><IconStop />{recSecs}s</> : <IconMic />}
+            </button>
+            {recSecs !== null && (
+              <button type="button" className="plaza-ico" title="Descartar la grabación" aria-label="Descartar" onClick={() => void toggleVoice(true)}>
+                <IconX />
+              </button>
+            )}
+          </div>
+          <button className="plaza-send" disabled={!text.trim()} aria-label="Enviar" title="Enviar (Enter)">
+            <IconSend />
           </button>
         </form>
         {replyMenu && (
@@ -2194,21 +2412,6 @@ export function PlazaRoom({ myId }: { myId: string }): ReactNode {
             </div>
           </>
         )}
-        <label className="plaza-all">
-          Para
-          <select value={dest} onChange={(e) => setDest(e.target.value)}>
-            <option value="near">Quien esté cerca</option>
-            <option value="all">Toda la oficina</option>
-            {peers
-              .filter((p) => p.id !== myId)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} (privado)
-                </option>
-              ))}
-          </select>
-        </label>
-        <small className="soc-hint">WASD o flechas para moverte · lo que se ve atenuado está fuera de tu alcance</small>
       </aside>
     </div>
   )

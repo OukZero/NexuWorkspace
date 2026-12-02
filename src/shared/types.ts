@@ -743,6 +743,97 @@ export interface FocusBlock {
   notified?: boolean
 }
 
+export interface FintocStatus {
+  configured: boolean
+  mode?: 'live' | 'test' | 'desconocido'
+}
+/** `login_required` = el banco rechazó las credenciales y hay que reconectar (Fintoc no expone fecha de vencimiento). */
+export type FintocLinkStatus = 'active' | 'inactive' | 'login_required'
+export interface FintocLink {
+  id: string
+  status: FintocLinkStatus
+  mode: 'live' | 'test'
+  institution: string
+  country: string
+  username: string
+  holderType: string
+  /** RUT del titular (sociedad); vacío si Fintoc no lo informa. */
+  holderId: string
+  createdAt: number
+  lastRefreshedAt: number | null
+  refreshStatus: string | null
+}
+export interface FintocLinks {
+  links: FintocLink[]
+  fetchedAt: number
+  /** Ids de links para los que hay un link_token guardado (necesario para refrescar y ver cuentas/movimientos). */
+  tokenIds: string[]
+  /** Nombre de cada sociedad por RUT (aprendido de las cuentas o puesto a mano). */
+  holderNames: Record<string, string>
+}
+/** Evento de Fintoc que requiere atención: credenciales cambiadas o refresh fallido/rechazado. */
+export interface FintocAlert {
+  id: string
+  type: 'credentials_changed' | 'refresh_failed' | 'refresh_rejected'
+  createdAt: number
+  linkId: string | null
+  accountId: string | null
+  /** Motivo (public_error del refresh intent) si Fintoc lo informa. */
+  reason: string | null
+}
+export interface FintocAccount {
+  id: string
+  name: string
+  number: string
+  type: string
+  currency: string
+  holderName: string
+  /** Importes en la unidad mínima de la moneda (CLP sin decimales). */
+  available: number | null
+  current: number | null
+  refreshedAt: number | null
+  refreshStatus: string | null
+}
+export interface FintocLinkDetail {
+  linkId: string
+  hasToken: boolean
+  accounts: FintocAccount[]
+  events: FintocAlert[]
+}
+export interface FintocRefreshResult {
+  id: string
+  status: string
+}
+export interface FintocMovement {
+  id: string
+  amount: number
+  currency: string
+  postDate: number
+  transactionDate: number | null
+  description: string
+  comment: string
+  referenceId: string
+  type: string
+  status: string
+  /** Movimiento aún no confirmado por el banco (puede cambiar o desaparecer). */
+  pending: boolean
+  counterpart: string
+  counterpartId: string
+  counterpartAccount: string
+}
+export interface FintocMovementsQuery {
+  linkId: string
+  accountId: string
+  /** yyyy-mm-dd */
+  since: string
+  until: string
+}
+export interface FintocMovements {
+  movements: FintocMovement[]
+  /** true si se alcanzó el tope de páginas y faltan movimientos. */
+  truncated: boolean
+}
+
 export interface SpotifyStatus {
   configured: boolean
   connected: boolean
@@ -1346,6 +1437,20 @@ export interface IpcChannels {
   'telegram:link': { args: []; ret: string }
   'telegram:unlink': { args: []; ret: TelegramStatus }
   'telegram:test': { args: []; ret: void }
+  'fintoc:status': { args: []; ret: FintocStatus }
+  /** Guarda (cifrada) la secret key; vacía la borra. Nunca se devuelve al renderer. */
+  'fintoc:saveKey': { args: [string]; ret: FintocStatus }
+  'fintoc:links': { args: [boolean?]; ret: FintocLinks }
+  /** Credenciales cambiadas y refresh fallidos/rechazados de los últimos `days` días (GET /v2/events). */
+  'fintoc:alerts': { args: [number?]; ret: FintocAlert[] }
+  /** Guarda (cifrado) el link_token de un link; vacío lo borra. Fintoc no lo devuelve al listar links. */
+  'fintoc:setLinkToken': { args: [string, string]; ret: string[] }
+  /** Pone (o borra, si va vacío) el nombre de la sociedad de un RUT. Devuelve el mapa completo. */
+  'fintoc:setHolderName': { args: [string, string]; ret: Record<string, string> }
+  'fintoc:syncHolderNames': { args: []; ret: { learned: number; pending: string[] } }
+  'fintoc:linkDetail':{ args: [string]; ret: FintocLinkDetail }
+  'fintoc:refresh': { args: [string]; ret: FintocRefreshResult }
+  'fintoc:movements': { args: [FintocMovementsQuery]; ret: FintocMovements }
   'spotify:status': { args: []; ret: SpotifyStatus }
   'spotify:save': { args: [{ clientId: string; focusUri: string; auto: boolean }]; ret: SpotifyStatus }
   'spotify:connect': { args: []; ret: SpotifyStatus }

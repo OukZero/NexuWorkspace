@@ -137,6 +137,20 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#e8e7f6', panel: '#ffffff', panel2: '#efeefa', line: '#d6d4ec', text: '#17143f', muted: '#5d5a8a', user: '#e0defa', code: '#ecebf8', over: '#f5f4fd' },
     ['#c8e63a', '#2a2680']
   ),
+  // paleta «Navidad»: verde pino muy oscuro, rojo acebo y dorado; guirnalda, nieve y degradados en styles/navidad.css
+  navidad: mk(
+    '🎄 Navidad',
+    'dark',
+    { bg: '#0a1a14', panel: '#102a20', panel2: '#17382b', line: '#2b5a45', text: '#fbf3e6', muted: '#a9c9b6', user: '#6a1e28', code: '#071410', over: '#133024' },
+    ['#ff5a64', '#c4222d']
+  ),
+  // variante clara de Navidad: nieve y hielo con rojo acebo y verde pino (reglas en styles/navidad.css)
+  navidadclaro: mk(
+    '❄️ Navidad claro',
+    'light',
+    { bg: '#e9f2f8', panel: '#ffffff', panel2: '#dde9f2', line: '#c3d5e3', text: '#17322b', muted: '#52726a', user: '#fde1e3', code: '#e2edf4', over: '#f1f7fb' },
+    ['#ff5a64', '#c4222d']
+  ),
   medianoche: {
     label: 'Medianoche',
     base: 'dark',

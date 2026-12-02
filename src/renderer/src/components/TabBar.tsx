@@ -7,6 +7,7 @@ import { G } from './glyphs'
 
 export const PANEL_LABEL: Record<string, string> = {
   today: 'Inicio',
+  fintoc: 'Fintoc',
   board: 'Tablero',
   workspace: 'Espacio',
   hours: 'Horas',
