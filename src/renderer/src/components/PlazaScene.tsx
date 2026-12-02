@@ -1770,7 +1770,7 @@ function WallFace({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
     case 'r': // reloj
       return (
         <g>
-          <ellipse cx={px + T / 2} cy={py + 29} rx="10" ry="2.5" fill="#000" opacity=".22" />
+          <circle cx={px + T / 2 + 2} cy={py + 17} r="12" fill="#000" opacity=".2" />
           <circle cx={px + T / 2} cy={py + 15} r="12" fill="#f4f6fc" stroke={OL} strokeWidth="2.5" />
           <path d={`M${px + T / 2 + 8} ${py + 20}A10 10 0 0 1 ${px + T / 2 - 4} ${py + 24.5}A12 12 0 0 0 ${px + T / 2 + 10} ${py + 14}z`} fill={SH} />
           <circle cx={px + T / 2 - 5} cy={py + 9} r="2.2" fill="#fff" opacity=".7" />
@@ -1869,22 +1869,20 @@ function WallTile({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
 function WallBase({ c, x, y }: { c: string; x: number; y: number }): ReactNode {
   const px = x * T
   const py = (y + 1) * T
-  const h = T * 0.75
+  // solo un rodapié: tapa lo mínimo del suelo de debajo (antes llegaba a casi una fila entera)
+  const h = T * 0.42
   return (
     <g>
       <rect x={px} y={py} width={T} height={h} fill={c === 'E' ? '#7a4a3c' : undefined} style={c === 'E' ? undefined : { fill: mix(10, '#727886') }} />
       {c !== 'E' && (
         <>
-          <rect x={px} y={py + 11} width={T} height={h - 18} style={{ fill: mix(12, '#565b68') }} />
-          <rect x={px} y={py + 9} width={T} height="3" fill="#e9dcc8" />
-          <rect x={px} y={py + 12} width={T} height="1.4" fill="#000" opacity=".22" />
-          <path d={`M${px + T / 2} ${py + 15}v${h - 25}`} stroke="#000" strokeOpacity=".16" />
-          {x % 2 === 0 && <rect x={px} y={py} width={T} height="9" fill="#fff" opacity=".1" />}
+          <rect x={px} y={py + h - 9} width={T} height="9" style={{ fill: mix(12, '#565b68') }} />
+          <rect x={px} y={py + h - 10.5} width={T} height="2" fill="#e9dcc8" />
+          <rect x={px} y={py + h - 8.5} width={T} height="1" fill="#000" opacity=".22" />
         </>
       )}
-      <rect x={px} y={py + h - 7} width={T} height="7" fill="#000" opacity=".3" />
-      <rect x={px} y={py + h - 8.5} width={T} height="1.5" fill="#fff" opacity=".14" />
-      <rect x={px} y={py + h} width={T} height="5" fill="#000" opacity=".18" />
+      <rect x={px} y={py + h - 4} width={T} height="4" fill="#000" opacity=".28" />
+      <rect x={px} y={py + h} width={T} height="3" fill="#000" opacity=".14" />
     </g>
   )
 }
