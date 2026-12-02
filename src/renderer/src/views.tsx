@@ -14,6 +14,7 @@ import { ArchitectureView } from './components/ArchitectureView'
 import { DiagramsView } from './components/DiagramsView'
 import { TeamView } from './components/TeamView'
 import { VideosView } from './components/VideosView'
+import { FintocView } from './components/FintocView'
 import { Usage } from './components/Usage'
 import { WebView } from './components/WebView'
 import { WhatsAppView } from './components/WhatsAppView'
@@ -43,6 +44,7 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   web: WebView,
   whatsapp: WhatsAppView,
   social: SocialView,
+  fintoc: FintocView,
   groups: Groups,
   settings: SettingsView
 }

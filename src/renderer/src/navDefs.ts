@@ -33,7 +33,8 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
       ['music', '♫', 'Música'],
       ['groups', '🗂', 'Carpetas'],
       ['whatsapp', '💬', 'WhatsApp'],
-      ['social', '👥', 'Social']
+      ['social', '👥', 'Social'],
+      ['fintoc', '🏦', 'Fintoc']
     ]
   }
 ]

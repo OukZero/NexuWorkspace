@@ -526,6 +526,7 @@ export function App(): ReactNode {
     dashboard: 'Horas, tareas, foco y consumo de un vistazo',
     whatsapp: 'WhatsApp Web dentro de la app',
     social: 'Comparte novedades con tu equipo',
+    fintoc: 'Links bancarios activos y vencidos de tu organización',
     web: 'Pestañas integradas para webs de trabajo',
     notes: 'Se guardan como archivos Markdown en tu equipo',
     meetings: 'Graba la voz, transcribe en tu equipo y obtén el resumen',
