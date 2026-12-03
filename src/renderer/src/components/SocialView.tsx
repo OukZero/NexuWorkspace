@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { SocialPost, SocialStatus } from '../../../shared/types'
 import { PlazaRoom } from './PlazaRoom'
-import type { PlazaStats } from './PlazaRoom'
+import type { PlazaReplyReq, PlazaStats } from './PlazaRoom'
 
 /** «hace 5 min», «hace 2 h»… para las publicaciones. */
 function ago(iso: string): string {
@@ -61,6 +61,7 @@ export function SocialView(): ReactNode {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<'plaza' | 'feed'>('plaza')
   const [stats, setStats] = useState<PlazaStats>({ online: 0, focus: 0, msgs: 0, tasks: 0, mention: null })
+  const [replyReq, setReplyReq] = useState<PlazaReplyReq | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true)
@@ -126,7 +127,15 @@ export function SocialView(): ReactNode {
         <div className="sx-kpi" style={{ '--c': '#ff6b6b' } as React.CSSProperties}><small>Mensajes hoy</small><b>{stats.msgs}</b></div>
         <div className="sx-kpi" style={{ '--c': '#f5b04c' } as React.CSSProperties}><small>Tareas compartidas</small><b>{stats.tasks}</b></div>
         {stats.mention ? (
-          <button className="sx-mention" onClick={() => setTab('plaza')} title="Ir al chat de la oficina">
+          <button
+            className="sx-mention"
+            onClick={() => {
+              // abre el chat de la oficina con el destino puesto en quien escribió
+              if (stats.mention?.peer) setReplyReq({ peer: stats.mention.peer, n: Date.now() })
+              setTab('plaza')
+            }}
+            title="Responder en privado en el chat de la oficina"
+          >
             <span className="sx-dot" />
             <div><b>{stats.mention.who} te escribió</b><small>«{stats.mention.text}»</small></div>
             <i>Responder →</i>
@@ -143,7 +152,7 @@ export function SocialView(): ReactNode {
           Publicaciones
         </button>
       </div>
-      {tab === 'plaza' && st.id && <PlazaRoom myId={st.id} onStats={setStats} />}
+      {tab === 'plaza' && st.id && <PlazaRoom myId={st.id} onStats={setStats} replyReq={replyReq} />}
       {tab === 'feed' && (
         <>
       <form className="soc-new" onSubmit={(e) => void publish(e)}>

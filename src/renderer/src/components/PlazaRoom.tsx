@@ -5,6 +5,7 @@ import type { PlazaLayout } from '../../../shared/plazaMap'
 import { PET_KINDS } from '../../../shared/types'
 import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer, SocialPet } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
+import { hasPetArt, PetFigure } from './PlazaPet'
 import { IconChat, IconBell, IconBellOff, IconBulb, IconSliders, IconCam, IconCamOff, IconChevron, IconCheck, IconPencil, IconUndo, IconUser, IconDockBottom, IconDockSide, IconFit, IconGear, IconHelp, IconImage, IconMic, IconMicOff, IconMinus, IconPlus, IconSend, IconSmile, IconStop, IconX } from './icons'
 import { CloseX, DeviceDialog, EscapeKey, PlazaCall, RemoteAudio, useEscape, VideoEl } from './PlazaCall'
 import type { CallMember, Devices } from './PlazaCall'
@@ -13,6 +14,7 @@ import { PiecePreview, PlazaScene, plazaVariants, STRETCH } from './PlazaScene'
 import { PlazaWalker } from './PlazaWalker'
 import { useAppearance } from '../theme'
 import { CharStylePicker, MyCharacterEditor } from './Companion'
+import { PlazaXmas } from './PlazaXmas'
 import { imageToDataUrl, recordVoice } from '../plazaMedia'
 import type { Recording } from '../plazaMedia'
 
@@ -59,8 +61,23 @@ interface PetSpot {
   has: boolean
   walking: boolean
   sent: number
+  /** idle · sit · sleep · eat (la propia lo decide aquí; la ajena lo recibe) */
+  st: string
+  /** estado emitido por última vez, para avisar al cambiar */
+  stSent: string
+  /** desde cuándo está parada (para sentarse y dormirse) */
+  rest: number
+  /** hacia dónde mira: r = derecha */
+  face: 'l' | 'r'
+  /** lado del dueño en el que va (-1 izquierda, 1 derecha) */
+  side: number
+  /** desde cuándo está bloqueada contra una pared */
+  stuck: number
 }
-const mkPet = (x: number, y: number): PetSpot => ({ x, y, tx: x, ty: y, vx: 0, vy: 0, at: performance.now(), wait: 0, has: false, walking: false, sent: 0 })
+const mkPet = (x: number, y: number): PetSpot => ({ x, y, tx: x, ty: y, vx: 0, vy: 0, at: performance.now(), wait: 0, has: false, walking: false, sent: 0, st: 'idle', stSent: 'idle', rest: performance.now(), face: 'r', side: -1, stuck: 0 })
+
+/** Orden puntual a tu mascota: ir a su cama a dormir (con `until` es una siesta) o comer un premio. */
+type PetAct = { k: 'bed'; until?: number } | { k: 'eat'; until: number } | { k: 'sleep' } | { k: 'fetch'; x: number; y: number; got: boolean; until: number; path?: Array<{ x: number; y: number }>; repath?: number }
 
 /** Sentado = clavado en el centro de un asiento; pisar la silla caminando no cuenta. */
 const snappedSeat = (x: number, y: number): boolean => seatAt(x, y) && Math.abs(x - (Math.floor(x) + 0.5)) < 0.05 && Math.abs(y - (Math.floor(y) + 0.6)) < 0.05
@@ -309,6 +326,37 @@ const DIRS: Record<string, 'l' | 'r' | 'u' | 'd'> = { ArrowLeft: 'l', KeyA: 'l',
 /** Los pies ocupan una caja pequeña: se puede pasar pegado a una mesa sin quedarse trabado. */
 const free = (x: number, y: number): boolean => !(plazaBlocked(x - 0.3, y - 0.2) || plazaBlocked(x + 0.3, y - 0.2) || plazaBlocked(x - 0.3, y + 0.2) || plazaBlocked(x + 0.3, y + 0.2))
 
+/** Ruta por celdas libres (BFS en 4 direcciones) para que la mascota rodee muebles y paredes; devuelve centros de celda, sin la de salida. */
+const petPath = (fx: number, fy: number, tx: number, ty: number): Array<{ x: number; y: number }> | null => {
+  const sx = Math.min(PLAZA_COLS - 1, Math.max(0, Math.floor(fx)))
+  const sy = Math.min(PLAZA_ROWS - 1, Math.max(0, Math.floor(fy)))
+  const ex = Math.min(PLAZA_COLS - 1, Math.max(0, Math.floor(tx)))
+  const ey = Math.min(PLAZA_ROWS - 1, Math.max(0, Math.floor(ty)))
+  const prev = new Int32Array(PLAZA_COLS * PLAZA_ROWS).fill(-2)
+  const q = [sy * PLAZA_COLS + sx]
+  prev[q[0]] = -1
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i]
+    const cx = c % PLAZA_COLS
+    const cy = Math.floor(c / PLAZA_COLS)
+    if (cx === ex && cy === ey) {
+      const out: Array<{ x: number; y: number }> = []
+      for (let k = c; prev[k] !== -1; k = prev[k]) out.push({ x: (k % PLAZA_COLS) + 0.5, y: Math.floor(k / PLAZA_COLS) + 0.5 })
+      return out.reverse()
+    }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx
+      const ny = cy + dy
+      if (nx < 0 || ny < 0 || nx >= PLAZA_COLS || ny >= PLAZA_ROWS) continue
+      const n = ny * PLAZA_COLS + nx
+      if (prev[n] !== -2 || !free(nx + 0.5, ny + 0.5)) continue
+      prev[n] = c
+      q.push(n)
+    }
+  }
+  return null
+}
+
 /** Asientos: silla (C) y sofá (S). Quien se queda quieto sobre uno se ve sentado; los demás lo deducen igual, sin protocolo nuevo. */
 const SEATS = 'CHJS'
 const seatAt = (x: number, y: number): boolean => SEATS.includes(plazaTile(x, y))
@@ -422,7 +470,19 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
       { layer: 'obj', ch: 'l', label: 'Lámpara de mesa' },
       { layer: 'obj', ch: 'i', label: 'Impresora' },
       { layer: 'obj', ch: 'y', label: 'Teclado' },
-      { layer: 'obj', ch: 'o', label: 'Alfombrilla' }
+      { layer: 'obj', ch: 'o', label: 'Alfombrilla' },
+      { layer: 'obj', ch: 'q', label: 'Cama de mascota' }
+    ]
+  },
+  {
+    group: 'Navidad',
+    tools: [
+      { layer: 'obj', ch: 'a', label: 'Árbol de Navidad' },
+      { layer: 'obj', ch: 'e', label: 'Muñeco de nieve' },
+      { layer: 'obj', ch: 's', label: 'Cascanueces' },
+      { layer: 'obj', ch: 'c', label: 'Bastones de caramelo' },
+      { layer: 'obj', ch: 'g', label: 'Regalos' },
+      { layer: 'obj', ch: 'h', label: 'Muérdago' }
     ]
   },
   {
@@ -505,9 +565,12 @@ const PlacementMap = memo(function PlacementMap({ layout, layer, ch }: { layout:
 })
 
 /** Oficina compartida: caminas con WASD o las flechas y solo oyes a quien tienes cerca. */
-export interface PlazaStats { online: number; focus: number; msgs: number; tasks: number; mention: { who: string; text: string } | null }
+export interface PlazaStats { online: number; focus: number; msgs: number; tasks: number; mention: { who: string; text: string; peer?: string } | null }
 
-export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: PlazaStats) => void }): ReactNode {
+/** Petición externa (desde la cabecera de Social) para responder en privado a alguien. `n` cambia en cada clic. */
+export interface PlazaReplyReq { peer: string; n: number }
+
+export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?: (s: PlazaStats) => void; replyReq?: PlazaReplyReq | null }): ReactNode {
   const { charStyle } = useAppearance()
   const [layout, setLayout] = useState<PlazaLayout>(loadLayout)
   const [editing, setEditing] = useState(false)
@@ -517,7 +580,10 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
   useEffect(() => {
     void window.api.call('social:refresh', charStyle, pet).catch(() => undefined)
   }, [charStyle, pet])
+  // orden puntual (ir a la cama, comer); cambiar de modo o llamarla la cancela
+  const petAct = useRef<PetAct | null>(null)
   const changePet = (p: SocialPet | null): void => {
+    if (!p || p.mode !== petRef.current?.mode) petAct.current = null
     setPet(p)
     if (p) localStorage.setItem(PET_KEY, JSON.stringify(p))
     else localStorage.removeItem(PET_KEY)
@@ -526,7 +592,48 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
   const petRef = useRef(pet)
   petRef.current = pet
   const callPet = (): void => {
+    petAct.current = null
     if (pet) changePet({ ...pet, mode: 'sigue' })
+  }
+  // elegir cama: se pulsa una pieza «cama de mascota» del mapa y queda asignada a tu mascota
+  const [bedPick, setBedPick] = useState(false)
+  useEffect(() => {
+    if (!bedPick) return
+    const esc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setBedPick(false)
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [bedPick])
+  const petBeds = (): Array<{ x: number; y: number }> => {
+    const out: Array<{ x: number; y: number }> = []
+    PLAZA_MAP.forEach((row, y) => [...row].forEach((c, x) => c === 'q' && out.push({ x, y })))
+    return out
+  }
+  /** Acciones del menú de tu mascota: dormir (en su cama si la tiene; si no, donde esté), premio y cama. */
+  const petSleep = (): void => {
+    if (!pet) return
+    const bc = pet.bed
+    const hasBed = !!bc && plazaTile(bc.x + 0.5, bc.y + 0.5) === 'q'
+    // quieta: no te sigue mientras duerme (llamarla o cambiarle el modo la despierta)
+    changePet({ ...pet, mode: 'quieta' })
+    petAct.current = hasBed ? { k: 'bed' } : { k: 'sleep' }
+  }
+  // pelota: se pulsa una celda libre, la mascota corre a por ella y te la trae (la pelota solo la ves tú)
+  const [ballPick, setBallPick] = useState(false)
+  const [ball, setBall] = useState<{ x: number; y: number } | null>(null)
+  const ballSet = useRef(setBall)
+  ballSet.current = setBall
+  useEffect(() => {
+    if (!ballPick) return
+    const esc = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setBallPick(false)
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [ballPick])
+  const petTreat = (): void => {
+    petAct.current = { k: 'eat', until: performance.now() + 2600 }
   }
   const callRef = useRef(callPet)
   callRef.current = callPet
@@ -610,6 +717,13 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
   // menú «Responder privado» que sale al pulsar un mensaje privado
   const [replyMenu, setReplyMenu] = useState<{ peer: string; name: string; x: number; y: number } | null>(null)
   const [prefs, setPrefs] = useState(loadPrefs)
+  // adornos: de serie solo en temporada (1 dic – 6 ene); si el usuario eligió, manda su elección
+  const [xmas, setXmas] = useState(() => {
+    const v = localStorage.getItem('plaza-xmas')
+    if (v) return v === '1'
+    const d = new Date()
+    return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6)
+  })
   const [emotes, setEmotes] = useState<Record<string, string>>({})
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
@@ -690,6 +804,7 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
   const [lightsOpen, setLightsOpen] = useState(false)
   const [lampHover, setLampHover] = useState<string | null>(null)
   const [seated, setSeated] = useState<ReadonlySet<string>>(() => new Set())
+  const sleepBeds = useRef(new Map<string, string>())
   const [myRoom, setMyRoom] = useState(0)
   // por zona: hasta cuándo se ignoran los interruptores antiguos (el despacho se apagó solo) y desde cuándo está vacía
   const ignoreTs = useRef<number[]>(Array.from({ length: PLAZA_LIGHT_ZONES + 1 }, () => 0))
@@ -770,13 +885,13 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
       setPeers(list)
     })
     const petSpots = new Map<string, PetSpot>()
-    const offPos = window.api.onSocialPos(({ id, x, y, vx = 0, vy = 0, sit = false }) => {
+    const offPos = window.api.onSocialPos(({ id, x, y, vx = 0, vy = 0, sit = false, st }) => {
       // posición de la mascota de otra persona (id `pet:<dueño>`)
       if (id.startsWith('pet:')) {
         const owner = id.slice(4)
         if (owner === myId) return
         const p = petSpots.get(owner) ?? mkPet(x, y)
-        Object.assign(p, { tx: x, ty: y, vx, vy, at: performance.now() })
+        Object.assign(p, { tx: x, ty: y, vx, vy, at: performance.now(), st: st ?? 'idle' })
         petSpots.set(owner, p)
         return
       }
@@ -1052,26 +1167,87 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
         }
         if (p.id === myId && me) {
           const mode = petRef.current?.mode ?? 'sigue'
+          // la cama asignada solo vale mientras siga habiendo una pieza `q` en esa celda
+          const bc = petRef.current?.bed
+          const bed = bc && plazaTile(bc.x + 0.5, bc.y + 0.5) === 'q' ? { x: bc.x + 0.5, y: bc.y + 0.85 } : null
+          let act = petAct.current
+          if (act && 'until' in act && act.until && now > act.until) act = petAct.current = null
+          if (act?.k === 'bed' && !bed) act = petAct.current = null
           let gx = ps.x
           let gy = ps.y
           let sp = 0
-          if (mode === 'sigue') {
+          if (act?.k === 'eat' || act?.k === 'sleep') {
+            // se queda quieta comiendo o durmiendo donde está
+          } else if (act?.k === 'fetch') {
+            // va a por la pelota y, cuando la tiene, vuelve contigo
+            sp = 5.5
+            let tx = act.x
+            let ty = act.y
+            if (act.got) {
+              tx = me.x + ps.side * 0.9
+              ty = me.y + 0.1
+              if (!free(tx, ty)) {
+                tx = me.x
+                ty = me.y
+              }
+            }
+            const left = Math.hypot(tx - ps.x, ty - ps.y)
+            if (left < (act.got ? 0.5 : 0.4)) {
+              if (act.got) {
+                petAct.current = act = null
+                ps.rest = now
+              } else {
+                act.got = true
+                act.path = undefined
+                ballSet.current(null)
+              }
+            } else {
+              // sin ruta (o cada 0,6 s al volver, porque tú te mueves) se calcula por celdas libres y se siguen sus puntos
+              if (!act.path || (act.got && now > (act.repath ?? 0))) {
+                act.path = petPath(ps.x, ps.y, tx, ty) ?? []
+                act.repath = now + 600
+              }
+              while (act.path.length > 1 && Math.hypot(act.path[0].x - ps.x, act.path[0].y - ps.y) < 0.3) act.path.shift()
+              const wp = act.path.length > 1 ? act.path[0] : null
+              gx = wp ? wp.x : tx
+              gy = wp ? wp.y : ty
+            }
+          } else if (act?.k === 'bed' && bed) {
+            gx = bed.x
+            gy = bed.y
+            sp = 2.8
+          } else if (mode === 'sigue') {
             const d = Math.hypot(me.x - ps.x, me.y - ps.y)
-            if (d > 1.3) {
-              gx = me.x
-              gy = me.y
+            // va al lado hacia el que mira el dueño (detrás si camina): no se le pega encima
+            if (me.vx > 0.5) ps.side = -1
+            else if (me.vx < -0.5) ps.side = 1
+            if (!ps.has && d > 1.5) ps.has = true
+            if (ps.has) {
+              gx = me.x + ps.side * 0.9
+              gy = me.y + 0.1
+              if (!free(gx, gy)) {
+                gx = me.x
+                gy = me.y
+              }
+              if (Math.hypot(gx - ps.x, gy - ps.y) < 0.3) ps.has = false
               // cuanto más lejos, más rápido corre (sin teletransportarse)
-              sp = d > 4 ? Math.min(8 + (d - 4) * 1.6, 26) : 5.2
+              sp = d > 4 ? Math.min(4.2 + (d - 4) * 0.4, 8) : 3.6
             }
           } else if (mode === 'libre') {
             if (now >= ps.wait) {
               if (!ps.has) {
-                for (let i = 0; i < 10 && !ps.has; i++) {
-                  const cx = 1 + Math.random() * (PLAZA_COLS - 2)
-                  const cy = 1 + Math.random() * (PLAZA_ROWS - 2)
-                  if (free(cx, cy) && !seatAt(cx, cy)) Object.assign(ps, { tx: cx, ty: cy, has: true })
+                // tras descansar, a veces se va a echar una siesta a su cama
+                if (bed && Math.random() < 0.3) {
+                  petAct.current = { k: 'bed', until: now + 20000 + Math.random() * 20000 }
+                  ps.wait = now + 500
+                } else {
+                  for (let i = 0; i < 10 && !ps.has; i++) {
+                    const cx = 1 + Math.random() * (PLAZA_COLS - 2)
+                    const cy = 1 + Math.random() * (PLAZA_ROWS - 2)
+                    if (free(cx, cy) && !seatAt(cx, cy)) Object.assign(ps, { tx: cx, ty: cy, has: true })
+                  }
+                  if (!ps.has) ps.wait = now + 800
                 }
-                if (!ps.has) ps.wait = now + 800
               }
               if (ps.has) {
                 gx = ps.tx
@@ -1081,36 +1257,53 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
               }
             }
           }
-          let moved = false
+          // aceleración suave: la velocidad se acerca a la deseada (se frena al llegar) en vez de saltar
           const dist = Math.hypot(gx - ps.x, gy - ps.y)
-          if (sp && dist > 0.05) {
-            const step = Math.min(dist, sp * dt)
-            const ux = (gx - ps.x) / dist
-            const uy = (gy - ps.y) / dist
-            const nx = ps.x + ux * step
-            const ny = ps.y + uy * step
-            // por ejes: roza las paredes en vez de atascarse
-            if (free(nx, ps.y)) { ps.x = nx; moved = true }
-            if (free(ps.x, ny)) { ps.y = ny; moved = true }
-            if (!moved && mode === 'libre') Object.assign(ps, { has: false, wait: now + 500 }) // atascada: elige otro destino
-            // sigue y lleva más de 1,5 s bloqueada tras una pared (no hay rutas): se reúne a tu lado
-            if (mode === 'sigue') {
-              if (moved) ps.wait = 0
-              else if (!ps.wait) ps.wait = now + 1500
-              else if (now > ps.wait) {
-                Object.assign(ps, free(me.x - 0.9, me.y) ? { x: me.x - 0.9, y: me.y } : { x: me.x, y: me.y }, { wait: 0 })
-              }
-            }
-            ps.vx = moved ? ux * sp : 0
-            ps.vy = moved ? uy * sp : 0
-          } else {
+          const want = sp && dist > 0.06 ? Math.min(sp, dist * 6 + 0.4) : 0
+          const ux = dist > 0 ? (gx - ps.x) / dist : 0
+          const uy = dist > 0 ? (gy - ps.y) / dist : 0
+          const kv = 1 - Math.exp(-dt * 4)
+          ps.vx += (ux * want - ps.vx) * kv
+          ps.vy += (uy * want - ps.vy) * kv
+          if (!want && Math.hypot(ps.vx, ps.vy) < 0.15) {
             ps.vx = 0
             ps.vy = 0
           }
-          // se emite a ~8 mensajes/s al moverse y uno final al parar
-          if ((moved && now - ps.sent > 120) || (!moved && ps.walking)) {
+          const ox = ps.x
+          const oy = ps.y
+          // por ejes: roza las paredes en vez de atascarse
+          const nx = ps.x + ps.vx * dt
+          const ny = ps.y + ps.vy * dt
+          if (free(nx, ps.y)) ps.x = nx
+          else ps.vx = 0
+          if (free(ps.x, ny)) ps.y = ny
+          else ps.vy = 0
+          // si ya está en la cama, se queda clavada en su centro
+          if (act?.k === 'bed' && bed && dist < 0.1) Object.assign(ps, { x: bed.x, y: bed.y, vx: 0, vy: 0 })
+          const moved = Math.hypot(ps.vx, ps.vy) > 0.3 && Math.hypot(ps.x - ox, ps.y - oy) > 0.0005
+          if (want > 0.5 && Math.hypot(ps.x - ox, ps.y - oy) < 0.001) {
+            if (mode === 'libre' && !act) Object.assign(ps, { has: false, wait: now + 500 }) // atascada: elige otro destino
+            // sigue y lleva más de 1,5 s bloqueada tras una pared (no hay rutas): se reúne a tu lado
+            if (mode === 'sigue' && !act) {
+              if (!ps.stuck) ps.stuck = now + 3500
+              else if (now > ps.stuck) {
+                Object.assign(ps, free(me.x - 0.9, me.y) ? { x: me.x - 0.9, y: me.y } : { x: me.x, y: me.y }, { stuck: 0, has: false })
+              }
+            }
+          } else ps.stuck = 0
+          if (Math.abs(ps.vx) > 0.4) ps.face = ps.vx > 0 ? 'r' : 'l'
+          // reposo: a los 8 s se sienta y a los 30 s se duerme (en la cama, si la tiene asignada y está en ella)
+          if (moved) {
+            ps.rest = now
+            ps.st = 'idle'
+          } else if (act?.k === 'eat') ps.st = 'eat'
+          else if (act?.k === 'sleep' || (act?.k === 'bed' && bed && dist < 0.15)) ps.st = 'sleep'
+          else ps.st = now - ps.rest > 30000 ? 'sleep' : now - ps.rest > 8000 ? 'sit' : 'idle'
+          // se emite a ~8 mensajes/s al moverse, al cambiar de estado, al parar y cada 4 s en reposo (para quien entre después)
+          if ((moved && now - ps.sent > 120) || (!moved && ps.walking) || ps.st !== ps.stSent || now - ps.sent > 4000) {
             ps.sent = now
-            void window.api.call('social:petMove', ps.x, ps.y, ps.vx, ps.vy).catch(() => undefined)
+            ps.stSent = ps.st
+            void window.api.call('social:petMove', ps.x, ps.y, ps.vx, ps.vy, ps.st).catch(() => undefined)
           }
           ps.walking = moved
         } else if (p.id !== myId) {
@@ -1119,10 +1312,22 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
           ps.x += (ps.tx + ps.vx * ahead - ps.x) * k
           ps.y += (ps.ty + ps.vy * ahead - ps.y) * k
           ps.walking = Math.hypot(ps.vx, ps.vy) > 0.1 || Math.hypot(ps.tx - ps.x, ps.ty - ps.y) > 0.08
+          const dx = Math.abs(ps.vx) > 0.3 ? ps.vx : ps.tx - ps.x
+          if (Math.abs(dx) > 0.1) ps.face = dx > 0 ? 'r' : 'l'
         }
         const pel = petEls.current.get(p.id)
         if (!pel) continue
         setData(pel, 'walk', ps.walking ? '1' : '0')
+        setData(pel, 'st', ps.walking ? 'idle' : ps.st)
+        // la cama del mapa se oculta mientras la mascota duerme encima (la cama asignada solo existe en el dueño; el resto usa la celda bajo ella)
+        const sleepKey = !ps.walking && ps.st === 'sleep' && plazaTile(ps.x, ps.y - 0.35) === 'q' ? `b:${Math.floor(ps.x)},${Math.floor(ps.y - 0.35)}` : ''
+        if ((sleepBeds.current.get(p.id) ?? '') !== sleepKey) {
+          if (sleepKey) sleepBeds.current.set(p.id, sleepKey)
+          else sleepBeds.current.delete(p.id)
+          const keys = new Set(sleepBeds.current.values())
+          setSeated((prev) => new Set([...[...prev].filter((k) => !k.startsWith('b:')), ...keys]))
+        }
+        setData(pel, 'face', ps.face)
         pel.style.transform = `translate3d(${(ps.x / PLAZA_COLS) * w}px, ${(ps.y / PLAZA_ROWS) * h}px, 0) scale(${(0.92 + 0.16 * (ps.y / PLAZA_ROWS)).toFixed(3)})`
         setStyle(pel, 'zIndex', String(Math.round(ps.y * 10)))
         setStyle(pel, 'opacity', '1')
@@ -1674,6 +1879,9 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
         if (sp.sit) seatedNow.add(`${Math.floor(sp.x)},${Math.floor(sp.y)}`)
       }
       for (const k of md?.pcs ?? []) seatedNow.add(k)
+      // cama ocupada por una mascota dormida (se oculta la del mapa; ver PlazaScene)
+      const sb = sleepBeds.current.get(p.id)
+      if (sb) seatedNow.add(sb)
       for (const e of md?.lights ?? []) entries.push(e)
     }
     const zoneOf = (k: string): number => {
@@ -1836,9 +2044,21 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
       focus: peers.filter((p) => p.status === 'ocupado' || p.status === 'reunion').length,
       msgs: talk.length,
       tasks: peers.filter((p) => !!p.task).length,
-      mention: lastPriv ? { who: lastPriv.name, text: lastPriv.text || 'Adjunto' } : null
+      mention: lastPriv ? { who: lastPriv.name, text: lastPriv.text || 'Adjunto', peer: lastPriv.peer } : null
     })
   }, [peers, log, onStats])
+
+  // «Responder» desde la cabecera: deja el destino en esa persona y enfoca el chat
+  useEffect(() => {
+    if (!replyReq) return
+    if (peers.some((p) => p.id === replyReq.peer)) {
+      setDest(replyReq.peer)
+      window.setTimeout(() => sayInput.current?.focus(), 0)
+    } else {
+      setError('Esa persona ya no está en la oficina')
+    }
+    // solo al pedir una respuesta nueva; los cambios de «peers» no deben repetirla
+  }, [replyReq])
 
   // luces y ordenadores en uso: cada medio segundo y al instante cuando tú los tocas o cambia la oficina
   useEffect(() => {
@@ -1859,7 +2079,7 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
         ref={stageEl}
         onPointerDown={(e) => {
           // arrastrar para moverse por el mapa ampliado (no en edición: ahí el arrastre es de la rejilla)
-          if (editing || vwRef.current.z <= 1 || e.button !== 0 || (e.target as HTMLElement).closest('button,select,input,label,a,.plaza-call,.plaza-board,.plaza-pet-body,.plaza-petmenu')) return
+          if (editing || vwRef.current.z <= 1 || e.button !== 0 || (e.target as HTMLElement).closest('button,select,input,label,a,.plaza-call,.plaza-board,.plaza-pet-body,.plaza-petmenu,.plaza-bedpick,.plaza-bedhint')) return
           panning.current = { px: e.clientX, py: e.clientY, x: vwRef.current.x, y: vwRef.current.y }
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
@@ -1873,6 +2093,7 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
       {error && <div className="soc-msg">⚠ {error}</div>}
       <div className="plaza-room" ref={roomEl} style={{ aspectRatio: `${PLAZA_COLS} / ${PLAZA_ROWS}`, '--cols': PLAZA_COLS, '--rows': PLAZA_ROWS, transform: vw.z > 1 ? `translate(${vw.x}px, ${vw.y}px) scale(${vw.z})` : undefined, transformOrigin: '0 0' } as CSSProperties} role="application" aria-label="Oficina: muévete con WASD o las flechas; E para sentarte o levantarte">
         <PlazaScene layout={layout} seated={seated} lamps={litLamps} />
+        {xmas && <PlazaXmas layout={layout} />}
         <div className="plaza-glow" ref={glowEl} aria-hidden="true" />
         <svg className="plaza-darkmap" viewBox={`0 0 ${PLAZA_COLS} ${PLAZA_ROWS}`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
@@ -1951,6 +2172,7 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
                 else petEls.current.delete(p.id)
               }}
               className="plaza-petwrap"
+              data-kind={p.pet.kind}
               style={{ opacity: 0 }}
             >
               <span className="plaza-pet" title={p.pet.name ? `${p.pet.name} (mascota de ${p.name})` : `Mascota de ${p.name}`}>
@@ -1963,7 +2185,7 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
                     if (p.id === myId) setPetMenu((v) => !v)
                   }}
                 >
-                  {p.pet.kind}
+                  {hasPetArt(p.pet.kind) ? <PetFigure kind={p.pet.kind} /> : p.pet.kind}
                 </span>
                 {p.pet.name && <small>{p.pet.name}</small>}
               </span>
@@ -1975,14 +2197,82 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
                       {PET_MODE_LABEL[m]}
                     </button>
                   ))}
-                  <button onClick={() => petReact(p.id, pet.kind, '🍖')}>🍖 Dar premio</button>
-                  <button onClick={() => petReact(p.id, pet.kind, '💤')}>💤 A dormir</button>
+                  <button onClick={() => { petTreat(); petReact(p.id, pet.kind, '🍖'); setPetMenu(false) }}>🍖 Dar premio</button>
+                  <button onClick={() => { setBallPick(true); setPetMenu(false) }}>🎾 Tirar pelota</button>
+                  <button onClick={() => { petSleep(); petReact(p.id, pet.kind, '💤'); setPetMenu(false) }} title={pet.bed ? 'Va a su cama y se duerme' : 'Sin cama asignada: se duerme donde está'}>💤 A dormir{pet.bed ? ' en su cama' : ''}</button>
+                  <button onClick={() => { setBedPick(true); setPetMenu(false) }}>🛏 {pet.bed ? 'Cambiar cama' : 'Asignar cama'}</button>
+                  {pet.bed && <button onClick={() => { changePet({ ...pet, bed: undefined }); setPetMenu(false) }}>✖ Quitar cama</button>}
                 </div>
               )}
             </div>
           )}
           </Fragment>
         ))}
+        {bedPick && !editing && pet && (
+          <>
+            <div className="plaza-bedhint" onPointerDown={(e) => e.stopPropagation()}>
+              {petBeds().length ? `Pulsa una cama del mapa para ${pet.name || 'tu mascota'}` : 'No hay camas: colócalas en ✏ Editar → Decoración → Cama de mascota'}
+              <button onClick={() => setBedPick(false)}>Cancelar</button>
+            </div>
+            {petBeds().map((b) => (
+              <div key={`${b.x},${b.y}`} className="plaza-bedmark" style={{ left: `${(b.x / PLAZA_COLS) * 100}%`, top: `${(b.y / PLAZA_ROWS) * 100}%`, width: `${100 / PLAZA_COLS}%`, height: `${100 / PLAZA_ROWS}%`, outlineOffset: 0, ...(pet.bed?.x === b.x && pet.bed?.y === b.y ? { background: 'rgba(80, 200, 120, .4)', borderColor: '#50c878' } : null) }} />
+            ))}
+            <div
+              className="plaza-bedpick"
+              onClick={(e) => {
+                const c = cellAt(e)
+                if (!c || plazaTile(c.x + 0.5, c.y + 0.5) !== 'q') return
+                changePet({ ...pet, bed: c })
+                petReact(myId, pet.kind, '🛏')
+                setBedPick(false)
+              }}
+            />
+          </>
+        )}
+        {ball && (
+          <div className="plaza-ball" style={{ left: `${(ball.x / PLAZA_COLS) * 100}%`, top: `${(ball.y / PLAZA_ROWS) * 100}%` }}>🎾</div>
+        )}
+        {ballPick && !editing && pet && (
+          <>
+            <div className="plaza-bedhint" onPointerDown={(e) => e.stopPropagation()}>
+              Pulsa dónde quieres tirar la pelota
+              <button onClick={() => setBallPick(false)}>Cancelar</button>
+            </div>
+            <div
+              className="plaza-bedpick"
+              onClick={(e) => {
+                const c = cellAt(e)
+                if (!c) return
+                // si la celda pulsada está ocupada (mueble, pared), se usa la libre más cercana en vez de ignorar el clic
+                let x = c.x + 0.5
+                let y = c.y + 0.5
+                if (!free(x, y)) {
+                  let best: { x: number; y: number } | null = null
+                  for (let r = 1; r <= 3 && !best; r++)
+                    for (let dy = -r; dy <= r; dy++)
+                      for (let dx = -r; dx <= r; dx++) {
+                        const nx = x + dx
+                        const ny = y + dy
+                        if (nx < 0 || ny < 1 || nx > PLAZA_COLS || ny > PLAZA_ROWS || !free(nx, ny)) continue
+                        if (!best || Math.hypot(dx, dy) < Math.hypot(best.x - x, best.y - y)) best = { x: nx, y: ny }
+                      }
+                  if (!best) {
+                    petReact(myId, pet.kind, '❓')
+                    return
+                  }
+                  x = best.x
+                  y = best.y
+                }
+                // en modo libre o quieta también obedece: la orden manda hasta que acabe o pasen 15 s
+                petAct.current = { k: 'fetch', x, y, got: false, until: performance.now() + 15000 }
+                petReact(myId, pet.kind, '🎾')
+                setBall({ x, y })
+                window.setTimeout(() => setBall((b) => (b && b.x === x && b.y === y ? null : b)), 15000)
+                setBallPick(false)
+              }}
+            />
+          </>
+        )}
         {editing && (
           <div className="plaza-grid" style={tool.layer === 'move' ? { cursor: ghost ? 'grabbing' : 'grab' } : tool.layer === 'del' ? { cursor: ERASER_CURSOR } : undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={cancelPointer} onContextMenu={(e) => { e.preventDefault(); const c = cellAt(e); if (c) deleteAt(c.x, c.y) }} />
         )}
@@ -2170,6 +2460,9 @@ export function PlazaRoom({ myId, onStats }: { myId: string; onStats?: (s: Plaza
               )}
               <button role="menuitem" className={editing ? 'accent' : ''} onClick={() => { setEditing((v) => !v); setHudOpen(false) }}>
                 {editing ? <><IconCheck /> Terminar edición</> : <><IconPencil /> Editar oficina</>}
+              </button>
+              <button role="menuitem" className={xmas ? 'accent' : ''} onClick={() => { const v = !xmas; setXmas(v); localStorage.setItem('plaza-xmas', v ? '1' : '0') }} title="Luces, árboles y nieve en la terraza (solo los ves tú)">
+                <span className="hud-emo">🎄</span> Adornos de Navidad: {xmas ? 'sí' : 'no'}
               </button>
               <button role="menuitem" onClick={() => { setHelpOpen(true); setHudOpen(false) }}>
                 <IconHelp /> Controles y ayuda

@@ -2,7 +2,7 @@ import { app, desktopCapturer, safeStorage } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import { PET_KINDS, PET_MODES } from '../../../shared/types'
+import { PET_KINDS, PET_MODES, PET_STATES } from '../../../shared/types'
 import type { PresenceStatus, SocialMedia, SocialPeer, SocialPet, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
 import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
 import { api } from '../../api'
@@ -326,9 +326,9 @@ export function registerSocialIpc(): void {
     }, 600)
   })
   // la mascota viaja como un «pos» más, con id `pet:<dueño>`
-  api('social:petMove', async (x, y, vx, vy) => {
+  api('social:petMove', async (x, y, vx, vy, st) => {
     if (!room || !mePet) return
-    void room.send({ type: 'broadcast', event: 'pos', payload: { id: `pet:${meId}`, x: clamp(x, PLAZA_COLS), y: clamp(y, PLAZA_ROWS), vx: Number(vx) || 0, vy: Number(vy) || 0 } })
+    void room.send({ type: 'broadcast', event: 'pos', payload: { id: `pet:${meId}`, x: clamp(x, PLAZA_COLS), y: clamp(y, PLAZA_ROWS), vx: Number(vx) || 0, vy: Number(vy) || 0, st: PET_STATES.includes(st ?? '') ? st : 'idle' } })
   })
   api('social:say', async (text, all, to, attach) => {
     const id = await requireUser()

@@ -920,8 +920,8 @@ export interface TeamCharacter {
   skin: string
   hair: 'corto' | 'rizado' | 'gorro' | 'largo' | 'mono' | 'rapado' | 'cresta' | 'calvo' | 'raya' | 'ondulado' | 'afro' | 'melena' | 'coleta' | 'trenzas' | 'flequillo' | 'undercut' | 'despeinado'
   /** 'barba' es heredado: ahora va en `facial`. */
-  gear: 'ninguno' | 'lentes' | 'sol' | 'audifonos' | 'gorra' | 'aretes' | 'barba' | 'orejas' | 'lazo' | 'halo' | 'corona' | 'bandana' | 'sombrero' | 'cinta' | 'mascarilla' | 'parche' | 'collar' | 'flor' | 'cuernos' | 'monoculo'
-  outfit: 'sudadera' | 'camisa' | 'bata' | 'polera' | 'chaqueta' | 'traje' | 'capucha' | 'overol' | 'delantal' | 'bufanda' | 'rayas' | 'hawaiana' | 'vestido' | 'kimono' | 'armadura' | 'camiseta'
+  gear: 'ninguno' | 'lentes' | 'sol' | 'audifonos' | 'gorra' | 'aretes' | 'barba' | 'orejas' | 'lazo' | 'halo' | 'corona' | 'bandana' | 'sombrero' | 'cinta' | 'mascarilla' | 'parche' | 'collar' | 'flor' | 'cuernos' | 'monoculo' | 'gorroNavidad' | 'astas'
+  outfit: 'sudadera' | 'camisa' | 'bata' | 'polera' | 'chaqueta' | 'traje' | 'capucha' | 'overol' | 'delantal' | 'bufanda' | 'rayas' | 'hawaiana' | 'vestido' | 'kimono' | 'armadura' | 'camiseta' | 'jersey' | 'santa'
   /** Color del accesorio (si no, el propio de cada uno). */
   gearColor?: string
   /** Segundo accesorio, con su propio color. */
@@ -1145,8 +1145,12 @@ export interface SocialPet {
   name: string
   /** sigue = va tras su dueño · libre = pasea sola por la plaza · quieta = se queda donde está (se la llama para que vuelva) */
   mode?: 'sigue' | 'libre' | 'quieta'
+  /** Celda de la cama (pieza `q` del mapa) que le has asignado: solo la usa tu cliente, que es quien simula la mascota. */
+  bed?: { x: number; y: number }
 }
 export const PET_MODES = ['sigue', 'libre', 'quieta']
+/** Qué hace la mascota ahora mismo (se emite con su posición para que los demás la vean igual). */
+export const PET_STATES = ['idle', 'sit', 'sleep', 'eat']
 /** Animales disponibles para crear una mascota. */
 export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲']
 
@@ -1237,6 +1241,8 @@ export interface SocialMove {
   vx?: number
   vy?: number
   sit?: boolean
+  /** Solo en las mascotas (id `pet:<dueño>`): idle · sit · sleep · eat. */
+  st?: string
 }
 
 export interface IpcChannels {
@@ -1300,7 +1306,7 @@ export interface IpcChannels {
   'social:delete': { args: [string]; ret: void }
   'social:join': { args: [string?, { x: number; y: number; sit?: boolean }?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
   'social:leave': { args: []; ret: void }
-  'social:petMove': { args: [number, number, number?, number?]; ret: void } // posición de tu mascota (la simulas tú y los demás la ven)
+  'social:petMove': { args: [number, number, number?, number?, string?]; ret: void } // posición y estado (idle/sit/sleep/eat) de tu mascota (la simulas tú y los demás la ven)
   'social:claimRoom': { args: [number | null, number?]; ret: void } // adueñarse de un despacho (1–6) o soltarlo (null); el 2.º es el instante de la reclamación original
   'social:refresh': { args: [string?, (SocialPet | null)?]; ret: void } // tu personaje o estilo cambió (Apariencia o la plaza): vuelve a publicarlo a los demás
   'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado

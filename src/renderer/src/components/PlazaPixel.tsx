@@ -112,6 +112,28 @@ function Outfit({ L }: { L: Look }): ReactNode {
           {R(15, 31, 2, 1, '#ff7a9c')}
         </>
       )
+    case 'jersey':
+      return (
+        <>
+          {R(12, 20, 8, 1, '#f4f1ea')}
+          {R(10, 31, 12, 2, '#f4f1ea')}
+          {R(15, 23, 2, 1, '#2a9d5c')}
+          {R(14, 24, 4, 1, '#2a9d5c')}
+          {R(13, 25, 6, 1, '#2a9d5c')}
+          {R(11, 24, 1, 1, '#f4f1ea')}
+          {R(20, 27, 1, 1, '#f4f1ea')}
+          {R(11, 28, 1, 1, '#f4f1ea')}
+        </>
+      )
+    case 'santa':
+      return (
+        <>
+          {R(12, 20, 8, 1, '#f4f1ea')}
+          {R(15, 21, 2, 12, '#f4f1ea')}
+          {R(10, 27, 12, 2, '#1d1d28')}
+          {R(15, 27, 2, 2, '#ffd166')}
+        </>
+      )
     default:
       return R(13, 20, 6, 1, o2)
   }
@@ -177,6 +199,24 @@ function Gear({ kind, color, view, L }: { kind?: string; color?: string; view: V
           {R(10, 0, 2, 2, g ?? '#ffd166')}
           {R(15, 0, 2, 2, g ?? '#ffd166')}
           {R(20, 0, 2, 2, g ?? '#ffd166')}
+        </>
+      )
+    case 'gorroNavidad':
+      return (
+        <>
+          {B(8, 0, 16, 6, g ?? '#d6343b')}
+          {R(23, 3, 3, 3, g ?? '#d6343b')}
+          {R(7, 6, 18, 2, '#f4f1ea')}
+          {R(25, 4, 3, 3, '#f4f1ea')}
+        </>
+      )
+    case 'astas':
+      return (
+        <>
+          {R(9, 0, 1, 5, g ?? '#8a5a3c')}
+          {R(7, 1, 2, 1, g ?? '#8a5a3c')}
+          {R(22, 0, 1, 5, g ?? '#8a5a3c')}
+          {R(23, 1, 2, 1, g ?? '#8a5a3c')}
         </>
       )
     case 'gorra':
@@ -400,6 +440,27 @@ function GOutfit({ L }: { L: Look }): ReactNode {
           {R(18, 30, 2, 4, '#5e3838')}
         </>
       )
+    case 'jersey':
+      return (
+        <>
+          {R(12, 28, 8, 1, '#f4f1ea')}
+          {R(11, 36, 10, 1, '#f4f1ea')}
+          {R(15, 30, 2, 1, '#2a9d5c')}
+          {R(14, 31, 4, 1, '#2a9d5c')}
+          {R(13, 32, 6, 1, '#2a9d5c')}
+          {R(12, 31, 1, 1, '#f4f1ea')}
+          {R(20, 33, 1, 1, '#f4f1ea')}
+        </>
+      )
+    case 'santa':
+      return (
+        <>
+          {R(12, 28, 8, 1, '#f4f1ea')}
+          {R(15, 29, 2, 8, '#f4f1ea')}
+          {R(11, 33, 10, 2, '#1d1d28')}
+          {R(15, 33, 2, 2, '#ffd166')}
+        </>
+      )
     case 'rayas':
       return (
         <>
@@ -497,6 +558,25 @@ function GGear({ kind, color, view, L }: { kind?: string; color?: string; view: 
           {R(9, 3, 3, 2, g ?? '#ffd166')}
           {R(15, 3, 3, 2, g ?? '#ffd166')}
           {R(20, 3, 3, 2, g ?? '#ffd166')}
+        </>
+      )
+    case 'gorroNavidad':
+      return (
+        <>
+          {B(6, 2, 20, 9, OL)}
+          {B(7, 3, 18, 7, g ?? '#d6343b')}
+          {R(24, 6, 4, 4, g ?? '#d6343b')}
+          {R(5, 10, 22, 3, '#f4f1ea')}
+          {R(26, 8, 4, 4, '#f4f1ea')}
+        </>
+      )
+    case 'astas':
+      return (
+        <>
+          {R(8, 2, 2, 7, g ?? '#8a5a3c')}
+          {R(6, 3, 2, 2, g ?? '#8a5a3c')}
+          {R(22, 2, 2, 7, g ?? '#8a5a3c')}
+          {R(24, 3, 2, 2, g ?? '#8a5a3c')}
         </>
       )
     case 'gorra':
