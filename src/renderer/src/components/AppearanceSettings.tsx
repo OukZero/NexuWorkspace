@@ -223,6 +223,7 @@ export function AppearanceSettings(): ReactNode {
 
   return (
     <div className="ap">
+      {/* solo decorativo: lo muestra navidad-temas.css en el tema Nochebuena */}
       {/* ---------------- tema ---------------- */}
       <Sec icon="tema" title="Tema" sub="Modo y estilo de colores">
       <div className="ap-row">

@@ -1591,11 +1591,57 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 /* mascota: elemento propio junto a su dueño (se mueve por su cuenta); salta al caminar */
 .plaza-petwrap { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
 .plaza-pet { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.plaza-pet-body { pointer-events: auto; cursor: pointer; font-size: clamp(14px, 1.7cqw, 26px); line-height: 1; filter: drop-shadow(0 .2cqw .2cqw rgba(0, 0, 0, .35)); }
-.plaza-pet small { margin-top: .1cqw; padding: 0 .5cqw; border-radius: 99px; background: rgba(10, 6, 22, .65); color: #fff; font-size: clamp(8px, .65cqw, 11px); white-space: nowrap; }
-.plaza-petwrap[data-walk="1"] .plaza-pet-body { animation: plaza-pet-hop .3s ease-in-out infinite; }
-@keyframes plaza-pet-hop { 50% { transform: translateY(-.5cqw); } }
-@media (prefers-reduced-motion: reduce) { .plaza-petwrap[data-walk="1"] .plaza-pet-body { animation: none; } }
+.plaza-pet-body { position: relative; pointer-events: auto; cursor: pointer; font-size: clamp(14px, 1.7cqw, 26px); line-height: 1; }
+.plaza-pet-art { display: block; width: clamp(30px, 3.6cqw, 56px); height: auto; overflow: visible; }
+.plaza-petwrap[data-face="l"] .plaza-pet-art { transform: scaleX(-1); }
+.plaza-pet-art .pet-all { transform-origin: 50% 92%; }
+.plaza-pet-art .pet-leg { transform-box: fill-box; transform-origin: 50% 8%; }
+.plaza-pet-art .pet-tail { transform-box: fill-box; transform-origin: 90% 85%; }
+.plaza-pet-art .pet-head { transform-box: fill-box; transform-origin: 50% 75%; transition: transform .4s ease; }
+.plaza-pet-art .pet-eye-z { display: none; }
+/* andar: patas alternas y un balanceo; conejo, pollito y hámster van a saltitos, la tortuga despacio y el dragón flota */
+.plaza-petwrap[data-walk="1"] .pet-all { animation: pet-bob .28s ease-in-out infinite; }
+.plaza-petwrap[data-walk="1"] .pet-leg.a { animation: pet-step .28s ease-in-out infinite; }
+.plaza-petwrap[data-walk="1"] .pet-leg.b { animation: pet-step .28s ease-in-out -.14s infinite; }
+.plaza-petwrap[data-walk="1"] .pet-tail { animation: pet-wag .3s ease-in-out infinite; }
+.plaza-petwrap[data-walk="1"][data-kind="🐰"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐥"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐹"] .pet-all { animation: pet-hop .34s ease-out infinite; }
+.plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-leg { animation-duration: .8s; }
+.plaza-petwrap[data-walk="1"][data-kind="🐲"] .pet-all { animation: pet-float .9s ease-in-out infinite; }
+/* quieta: respira y mueve la cola; a los pocos segundos se sienta y luego se duerme */
+.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-all { animation: pet-breathe 3s ease-in-out infinite; }
+.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-tail { animation: pet-wag 1.8s ease-in-out infinite; }
+.plaza-petwrap[data-st="sit"] .pet-all { transform: rotate(-15deg) translateY(1px); transform-origin: 28% 92%; }
+.plaza-petwrap[data-st="sit"] .pet-leg.b { opacity: .0; }
+.plaza-petwrap[data-st="sleep"] .pet-all { transform: translate(2px, 3px) scaleY(.86); animation: pet-snore 3.2s ease-in-out infinite; }
+.plaza-petwrap[data-st="sleep"] .pet-leg { opacity: 0; }
+/* cama anclada a la propia mascota: así nunca queda desalineada con el dibujo del mapa */
+.plaza-petwrap[data-st="sleep"] .plaza-pet-body { isolation: isolate; }
+.plaza-petwrap[data-st="sleep"] .plaza-pet-body::before { content: ''; position: absolute; z-index: -1; left: 50%; bottom: 0; box-sizing: border-box; width: 2.5cqw; height: 1.47cqw; transform: translateX(-50%); border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 14%, #0e0f24); background: radial-gradient(ellipse 25% 22% at 50% 46%, color-mix(in srgb, var(--accent) 55%, #f3d9b8) 0 98%, transparent 100%), radial-gradient(ellipse 40% 34% at 50% 48%, #f3d9b8 0 96%, transparent 100%), #c98a5b; box-shadow: 0 2px 0 rgba(0, 0, 0, .22); pointer-events: none; }
+.plaza-petwrap[data-st="sleep"] .plaza-pet small { margin-top: .9cqw; }
+.plaza-petwrap[data-st="sleep"] .pet-head { transform: translate(-3px, 6px) rotate(14deg); }
+.plaza-petwrap[data-st="sleep"][data-kind="🐢"] .pet-head { transform: translateX(-7px); }
+.plaza-petwrap[data-st="sleep"] .pet-eye { display: none; }
+.plaza-petwrap[data-st="sleep"] .pet-eye-z { display: inline; }
+.plaza-petwrap[data-st="eat"] .pet-head { animation: pet-eat .36s ease-in-out infinite; }
+.plaza-petwrap[data-st="sleep"] .plaza-pet-body::after { content: '💤'; position: absolute; right: -.6cqw; top: -1.8cqw; font-size: clamp(10px, 1.1cqw, 16px); pointer-events: none; animation: pet-zzz 2.4s ease-in-out infinite; }
+@keyframes pet-bob { 50% { transform: translateY(-1.4px); } }
+@keyframes pet-hop { 0%, 100% { transform: translateY(0) scale(1.04, .94); } 45% { transform: translateY(-5px) scale(.96, 1.06); } }
+@keyframes pet-float { 50% { transform: translateY(-3px); } }
+@keyframes pet-step { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
+@keyframes pet-wag { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes pet-breathe { 50% { transform: scaleY(1.03); } }
+@keyframes pet-snore { 50% { transform: translateY(3px) scaleY(.9); } }
+@keyframes pet-eat { 50% { transform: translate(1.5px, 4px) rotate(22deg); } }
+@keyframes pet-zzz { 0% { opacity: 0; transform: translate(0, .6cqw) scale(.7); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(.8cqw, -1.2cqw) scale(1.1); } }
+.plaza-bedpick { position: absolute; inset: 0; z-index: 9; cursor: crosshair; }
+.plaza-bedmark { position: absolute; border: 2px dashed var(--accent, #7c8cff); border-radius: 8px; background: rgba(124, 140, 255, .18); animation: pet-bedmark 1.1s ease-in-out infinite; pointer-events: none; }
+.plaza-bedhint { position: absolute; left: 50%; top: 1.2cqw; transform: translateX(-50%); z-index: 10; padding: 6px 12px; border-radius: 99px; background: rgba(10, 6, 22, .92); border: 1px solid var(--accent, #7c8cff); color: #fff; font-size: 12.5px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.plaza-bedhint button { border: 0; border-radius: 99px; padding: 2px 9px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 11.5px; cursor: pointer; }
+.plaza-ball { position: absolute; z-index: 8; width: 0; height: 0; display: grid; place-items: center; font-size: clamp(10px, 1.2cqw, 18px); pointer-events: none; animation: pet-ball 0.7s ease-in-out infinite alternate; }
+@keyframes pet-ball { to { transform: translateY(-.5cqw); } }
+@keyframes pet-bedmark { 50% { background: rgba(124, 140, 255, .36); } }
+.plaza-pet small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: .1cqw; padding: 0 .5cqw; border-radius: 99px; background: rgba(10, 6, 22, .65); color: #fff; font-size: clamp(8px, .65cqw, 11px); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .plaza-pet-art .pet-all, .plaza-pet-art .pet-leg, .plaza-pet-art .pet-tail, .plaza-pet-art .pet-head, .plaza-petwrap .plaza-pet-body::after, .plaza-bedmark { animation: none !important; } }
 .plaza-pet-fx { position: absolute; top: -1.4cqw; font-size: clamp(12px, 1.3cqw, 20px); animation: plaza-pet-fx 1.4s ease-out forwards; pointer-events: none; }
 @keyframes plaza-pet-fx { from { opacity: 1; transform: translateY(0) scale(.7); } to { opacity: 0; transform: translateY(-1.6cqw) scale(1.2); } }
 .plaza-petmenu { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 3cqw)); display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 120px; border-radius: 10px; background: rgba(10, 6, 22, .92); border: 1px solid var(--ln, #333); pointer-events: auto; z-index: 5; }
@@ -1711,9 +1757,10 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-chat { gap: 8px; padding: 10px; }
 .plaza-chat header { flex-wrap: nowrap; gap: 8px; }
 .pc-live { width: 7px; height: 7px; border-radius: 50%; background: #4fd8a6; box-shadow: 0 0 8px #4fd8a6; flex: none; }
-.plaza-chat header b { margin: 0 auto 0 0; white-space: nowrap; }
-.plaza-chat header small { white-space: nowrap; background: none; padding: 0; }
-.pc-hbtns { display: flex; gap: 4px; }
+/* el título se recorta con «…» para que los botones (incluida la X) no se salgan del panel estrecho */
+.plaza-chat header b { margin: 0 auto 0 0; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plaza-chat header small { white-space: nowrap; background: none; padding: 0; flex: none; }
+.pc-hbtns { display: flex; gap: 4px; flex: none; }
 .plaza-tool { min-width: 28px; width: 28px; height: 28px; border-radius: 8px; border-color: transparent; background: none; }
 .plaza-tool:hover:not(:disabled) { background: rgba(255, 255, 255, .08); border-color: transparent; }
 .plaza-chat.collapsed header { flex-direction: column; }
@@ -1880,3 +1927,11 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .pp-grid.walls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .pp-grid.walls .pp-art { height: 46px; }
 .pp-grid.walls .pp-name { font-size: 11px; }
+
+/* ---- Adornos de Navidad (capa visual sobre el mapa) ---- */
+.plaza-xmas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: hidden; }
+.xm-blink { animation: xm-blink 1.4s ease-in-out infinite; }
+@keyframes xm-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.xm-flake { animation: xm-fall linear infinite; }
+@keyframes xm-fall { from { transform: translate(0, -.5px); } to { transform: translate(.8px, 22.5px); } }
+@media (prefers-reduced-motion: reduce) { .xm-blink, .xm-flake { animation: none; } }

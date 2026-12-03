@@ -4,10 +4,10 @@ import type { TeamAgent, TeamCharacter } from '../../../shared/types'
 /** Estilos alternativos de dibujo (chibi, plano, pixel, kawaii). Usan las mismas clases av-* / bot-* que el clásico para heredar sus animaciones. */
 
 // color base de cada prenda si el usuario no eligió uno propio
-export const OUTFIT_COLOR: Record<TeamCharacter['outfit'], string> = { sudadera: '#4f5d7a', polera: '#8a7f72', camisa: '#d9d4c9', chaqueta: '#5f7a66', traje: '#2b3040', bata: '#e8e6e0', capucha: '#555b66', overol: '#6a7a8f', delantal: '#a89878', bufanda: '#4f5d7a', rayas: '#d9d4c9', hawaiana: '#5f7a66', vestido: '#4a4f5c', kimono: '#6a5f70', armadura: '#8a92aa', camiseta: '#2b3040' }
+export const OUTFIT_COLOR: Record<TeamCharacter['outfit'], string> = { sudadera: '#4f5d7a', polera: '#8a7f72', camisa: '#d9d4c9', chaqueta: '#5f7a66', traje: '#2b3040', bata: '#e8e6e0', capucha: '#555b66', overol: '#6a7a8f', delantal: '#a89878', bufanda: '#4f5d7a', rayas: '#d9d4c9', hawaiana: '#5f7a66', vestido: '#4a4f5c', kimono: '#6a5f70', armadura: '#8a92aa', camiseta: '#2b3040', jersey: '#c62d3a', santa: '#d6343b' }
 type Gear = TeamCharacter['gear']
 /** Color base de cada accesorio (los que usan el pelo o la ropa no tienen uno fijo). */
-export const GEAR_COLOR: Partial<Record<Gear, string>> = { lentes: '#16182a', sol: '#16182a', audifonos: '#8fa4ff', aretes: '#ffd166', lazo: '#ff7a9c', halo: '#ffd166', corona: '#ffd166', bandana: '#e0443e', sombrero: '#2b2f4a', cinta: '#ff7a9c', mascarilla: '#e8ebf4', parche: '#16182a', collar: '#ffd166', flor: '#ff7a9c', cuernos: '#ff5d5d', monoculo: '#ffd166' }
+export const GEAR_COLOR: Partial<Record<Gear, string>> = { lentes: '#16182a', sol: '#16182a', audifonos: '#8fa4ff', aretes: '#ffd166', lazo: '#ff7a9c', halo: '#ffd166', corona: '#ffd166', bandana: '#e0443e', sombrero: '#2b2f4a', cinta: '#ff7a9c', mascarilla: '#e8ebf4', parche: '#16182a', collar: '#ffd166', flor: '#ff7a9c', cuernos: '#ff5d5d', monoculo: '#ffd166', gorroNavidad: '#d6343b', astas: '#8a5a3c' }
 /** Oscurece un #rrggbb (sombra de la ropa y los dos tonos del estilo plano). */
 export const darken = (hex: string, f = 0.72): string => {
   const n = parseInt(hex.slice(1), 16)
@@ -85,6 +85,8 @@ function gearPiece(g: Gear, col: string, hc: string, o1: string, o2: string, S: 
     case 'flor': return <g transform="translate(106 26)">{[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={Math.cos((a * Math.PI) / 180) * 7} cy={Math.sin((a * Math.PI) / 180) * 7} r="5.5" fill={col} stroke={dk} strokeWidth="1.2" />)}<circle r="4" fill="#ffd166" /></g>
     case 'cuernos': return <g fill={col} stroke={dk} strokeWidth="1.8" strokeLinejoin="round"><path d="M46 28 q-12 -4 -10 -22 q14 6 20 18z" /><path d="M104 28 q12 -4 10 -22 q-14 6 -20 18z" /></g>
     case 'monoculo': return <g fill="rgba(143,164,255,.2)" stroke={col} strokeWidth="3"><circle cx="90" cy="64" r="13" /><path d="M99 74 q6 16 2 28" fill="none" strokeWidth="1.8" /></g>
+    case 'gorroNavidad': return <><path d="M38 44 Q36 8 76 9 Q104 10 116 40 L118 46z" fill={col} {...S} /><path d="M52 18 q10 -6 22 -6" stroke="#fff" strokeOpacity=".28" strokeWidth="3" fill="none" strokeLinecap="round" /><rect x="30" y="38" width="90" height="13" rx="6.5" fill="#f4f1ea" {...S} /><circle cx="119" cy="42" r="8" fill="#f4f1ea" {...S} /></>
+    case 'astas': return <g fill="none" stroke={col} strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"><path d="M48 34 q-8 -14 -4 -28 M45 20 q-9 -2 -14 -9 M44 10 q4 -4 8 -4" /><path d="M102 34 q8 -14 4 -28 M105 20 q9 -2 14 -9 M106 10 q-4 -4 -8 -4" /></g>
     default: return null
   }
 }
@@ -118,6 +120,8 @@ export function outfitLayer(c: TeamCharacter, o1: string, o2: string): ReactNode
     case 'kimono': return <><path d="M62 98 l22 40" stroke="#fff" strokeWidth="5" /><path d="M88 98 l-22 40" stroke={o2} strokeWidth="5" /><rect x="50" y="124" width="50" height="9" fill="#ffd166" /></>
     case 'armadura': return <><path d="M60 98 q15 12 30 0 v8 q-15 12 -30 0z" fill="#c9cfe0" stroke={shade} /><path d="M52 112 h46 M52 126 h46" stroke={o2} strokeWidth="2.5" /><circle cx="75" cy="119" r="4" fill="#ffd166" /></>
     case 'camiseta': return <path d="M62 98 q13 10 26 0" fill="none" stroke={o2} strokeWidth="3" />
+    case 'jersey': return <><path d="M62 98 q13 10 26 0" fill="none" stroke="#f4f1ea" strokeWidth="5" strokeLinecap="round" /><rect x="52" y="134" width="46" height="8" rx="3" fill="#f4f1ea" /><path d="M75 110 l-9 14 h18z M75 118 l-12 16 h24z" fill="#2a9d5c" stroke={darken('#2a9d5c', 0.6)} strokeWidth="1" strokeLinejoin="round" /><circle cx="75" cy="109" r="2.2" fill="#ffd166" /><g fill="#f4f1ea"><circle cx="58" cy="114" r="2" /><circle cx="92" cy="120" r="2" /><circle cx="56" cy="126" r="2" /><circle cx="94" cy="108" r="2" /></g></>
+    case 'santa': return <><path d="M62 98 q13 10 26 0" fill="none" stroke="#f4f1ea" strokeWidth="6" strokeLinecap="round" /><rect x="71" y="104" width="8" height="38" rx="3" fill="#f4f1ea" /><rect x="52" y="124" width="46" height="9" fill="#1d1d28" /><rect x="68" y="122" width="14" height="13" rx="2" fill="#ffd166" stroke="#a8842f" strokeWidth="1.2" /><rect x="72" y="126" width="6" height="5" fill="#1d1d28" /></>
     default: return null
   }
 }
@@ -275,6 +279,8 @@ function pixelGear(g: Gear, col: string, hc: string): ReactNode {
     case 'collar': return P(<>{cell(11, 19, 8, 1, col, 'a')}{cell(14, 20, 2, 2, col, 'b')}</>)
     case 'flor': return P(<>{cell(20, 2, 3, 3, col, 'a')}{cell(21, 3, 1, 1, '#ffd166', 'b')}</>)
     case 'cuernos': return P(<>{cell(8, 0, 2, 4, col, 'a')}{cell(20, 0, 2, 4, col, 'b')}{cell(9, 0, 1, 1, dk, 'c')}{cell(20, 0, 1, 1, dk, 'd')}</>)
+    case 'gorroNavidad': return P(<>{blob(8, 0, 14, 5, col, 'a')}{cell(22, 3, 3, 3, col, 'b')}{cell(7, 5, 16, 2, '#f4f1ea', 'c')}{cell(24, 5, 3, 3, '#f4f1ea', 'd')}</>)
+    case 'astas': return P(<>{cell(8, 0, 1, 5, col, 'a')}{cell(6, 1, 2, 1, col, 'b')}{cell(21, 0, 1, 5, col, 'c')}{cell(22, 1, 2, 1, col, 'd')}{cell(9, 2, 1, 1, col, 'e')}{cell(20, 2, 1, 1, col, 'f')}</>)
     case 'monoculo': return P(<>{cell(16, 9, 5, 1, col, 'a')}{cell(16, 13, 5, 1, col, 'b')}{cell(16, 9, 1, 5, col, 'c')}{cell(20, 9, 1, 5, col, 'd')}{cell(20, 14, 1, 4, col, 'e')}</>)
     default: return null
   }
@@ -308,6 +314,8 @@ function PixelAvatar({ c, size, live }: { c: TeamCharacter; size: number; live?:
       case 'kimono': return <>{cell(12, 18, 1, 9, '#fff', k('a'))}{cell(17, 18, 1, 9, o2, k('b'))}{cell(8, 23, 14, 2, '#ffd166', k('c'))}</>
       case 'armadura': return <>{cell(11, 18, 8, 1, '#c9cfe0', k('a'))}{cell(8, 21, 14, 1, o2, k('b'))}{cell(8, 25, 14, 1, o2, k('c'))}{cell(14, 22, 2, 2, '#ffd166', k('d'))}</>
       case 'camiseta': return cell(12, 18, 6, 1, o2, k('a'))
+      case 'jersey': return <>{cell(12, 18, 6, 1, '#f4f1ea', k('a'))}{cell(8, 26, 14, 2, '#f4f1ea', k('b'))}{cell(14, 20, 2, 1, '#2a9d5c', k('c'))}{cell(13, 21, 4, 1, '#2a9d5c', k('d'))}{cell(12, 22, 6, 1, '#2a9d5c', k('e'))}{cell(10, 21, 1, 1, '#f4f1ea', k('f'))}{cell(19, 23, 1, 1, '#f4f1ea', k('g'))}{cell(10, 24, 1, 1, '#f4f1ea', k('h'))}</>
+      case 'santa': return <>{cell(12, 18, 6, 1, '#f4f1ea', k('a'))}{cell(14, 19, 2, 9, '#f4f1ea', k('b'))}{cell(7, 23, 16, 2, '#1d1d28', k('c'))}{cell(14, 23, 2, 2, '#ffd166', k('d'))}</>
       default: return null
     }
   })()

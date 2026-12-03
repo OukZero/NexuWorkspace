@@ -1,0 +1,295 @@
+/* =====================================================================
+   Temas navideños extra (PRESETS en theme.ts): trineo, regalo y cabaña.
+   - navidadtrineo: noche azul con oro y plata, nieve y estrellas
+   - navidadregalo: papel de regalo rojo y verde, confeti que cae
+   - navidadcabana: cabaña nevada en verde pino y madera
+   Cada tema define sus colores en variables --xt-*; las reglas comunes van debajo.
+   ===================================================================== */
+
+/* ---------- variables de cada tema ---------- */
+html[data-preset="navidadtrineo"] {
+  --xt-sky: radial-gradient(60% 50% at 90% -8%, rgba(94, 140, 255, .22), transparent 70%),
+    radial-gradient(50% 45% at -6% 104%, rgba(245, 200, 96, .14), transparent 70%),
+    radial-gradient(40% 36% at 50% 112%, rgba(140, 180, 255, .14), transparent 70%);
+  --xt-flake: #ffffff;
+  --xt-anim: xt-fall 22s linear infinite;
+  --xt-glow-anim: xt-breathe 7s ease-in-out infinite;
+  --xt-star: #f5c860;
+  --xt-rail-bg: radial-gradient(1px 1px at 20% 30%, rgba(255, 255, 255, .9), transparent 60%) 0 0 / 40px 52px,
+    radial-gradient(1.5px 1.5px at 70% 75%, rgba(245, 200, 96, .9), transparent 60%) 0 0 / 46px 60px,
+    linear-gradient(180deg, #0f2140 0%, #07101f 100%);
+  --xt-l1: #f5c860; --xt-l2: #cfe0ff; --xt-l3: #f5c860; --xt-l4: #8fb8ff;
+  --xt-cable: linear-gradient(90deg, #c9d7f2, #f5c860, #8fb8ff, #f5c860, #c9d7f2);
+  --xt-garland-filter: drop-shadow(0 0 5px rgba(255, 255, 255, .45));
+  --xt-nav-top: #0f2140; --xt-nav-bot: #07101f; --xt-edge: rgba(245, 200, 96, .3);
+  --xt-act-bg: linear-gradient(135deg, rgba(245, 200, 96, .2), rgba(94, 140, 255, .2));
+  --xt-act-line: rgba(245, 200, 96, .55); --xt-act-text: #fff3c8;
+  --xt-btn: linear-gradient(135deg, #f5c860 0%, #c98a1c 100%); --xt-on: #1a1206; --xt-btn-glow: rgba(245, 200, 96, .35);
+  --xt-title: #f5c860; --xt-tabs: #f5c860; --xt-focus: rgba(245, 200, 96, .2);
+  --xt-sel-bg: rgba(245, 200, 96, .35); --xt-sel-text: #fff;
+  --xt-scroll: rgba(94, 140, 255, .5); --xt-scroll-h: rgba(245, 200, 96, .7);
+  --xt-card-edge: rgba(245, 200, 96, .18); --xt-card-hover: rgba(245, 200, 96, .42);
+  --xt-card-shadow: 0 14px 34px -22px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+html[data-preset="navidadregalo"] {
+  --xt-sky: repeating-linear-gradient(90deg, rgba(229, 72, 77, .06) 0 26px, transparent 26px 52px),
+    radial-gradient(60% 50% at 90% -8%, rgba(229, 72, 77, .16), transparent 70%),
+    radial-gradient(55% 50% at -6% 104%, rgba(47, 158, 107, .16), transparent 70%),
+    linear-gradient(180deg, #fff7f3 0%, #fbeae2 100%);
+  --xt-flake: #e5484d;
+  --xt-anim: xt-fall 26s linear infinite;
+  --xt-glow-anim: none;
+  --xt-star: #c9962a;
+  /* cinta de regalo: franja roja con filetes blancos que baja por el riel */
+  --xt-rail-bg: linear-gradient(90deg, transparent 0 26px, #fff 26px 27px, #e5484d 27px 37px, #fff 37px 38px, transparent 38px),
+    linear-gradient(180deg, #ffffff 0%, #fbeee6 100%);
+  --xt-l1: #e5484d; --xt-l2: #2f9e6b; --xt-l3: #c9962a; --xt-l4: #2f9e6b;
+  --xt-cable: linear-gradient(90deg, #e5484d, #2f9e6b, #e5484d, #2f9e6b, #e5484d);
+  --xt-garland-filter: drop-shadow(0 2px 3px rgba(60, 20, 20, .3));
+  --xt-nav-top: #ffffff; --xt-nav-bot: #fbeee6; --xt-edge: rgba(229, 72, 77, .3);
+  --xt-act-bg: linear-gradient(135deg, rgba(229, 72, 77, .14), rgba(47, 158, 107, .12));
+  --xt-act-line: rgba(229, 72, 77, .45); --xt-act-text: #a8202b;
+  --xt-btn: linear-gradient(135deg, #ef4b53 0%, #c4222d 60%, #2f9e6b 140%); --xt-on: #fff; --xt-btn-glow: rgba(196, 34, 45, .28);
+  --xt-title: #a8202b; --xt-tabs: #c4222d; --xt-focus: rgba(47, 158, 107, .18);
+  --xt-sel-bg: rgba(229, 72, 77, .28); --xt-sel-text: #3b1a1d;
+  --xt-scroll: rgba(47, 158, 107, .45); --xt-scroll-h: rgba(229, 72, 77, .55);
+  --xt-card-edge: rgba(229, 72, 77, .22); --xt-card-hover: rgba(229, 72, 77, .5);
+  --xt-card-shadow: 0 12px 28px -20px rgba(120, 40, 40, .4), inset 0 1px 0 #fff;
+}
+
+html[data-preset="navidadcabana"] {
+  --xt-sky: radial-gradient(60% 50% at 88% -8%, rgba(120, 170, 140, .22), transparent 70%),
+    radial-gradient(70% 40% at 50% 112%, rgba(31, 107, 74, .18), transparent 70%),
+    linear-gradient(180deg, #f7f5ee 0%, #e9e5d6 100%);
+  --xt-flake: #8fb3cc;
+  --xt-anim: xt-fall 24s linear infinite;
+  --xt-glow-anim: none;
+  --xt-star: #d9a441;
+  --xt-pine: #1f6b4a;
+  --xt-rail-bg: linear-gradient(180deg, #fffdf7 0%, #efe9da 100%);
+  --xt-l1: #c4222d; --xt-l2: #d9a441; --xt-l3: #1f6b4a; --xt-l4: #c4222d;
+  --xt-cable: linear-gradient(90deg, #7a5a3a, #2f7d4f, #7a5a3a, #2f7d4f, #7a5a3a);
+  --xt-garland-filter: drop-shadow(0 2px 3px rgba(40, 50, 40, .3));
+  --xt-nav-top: #fffdf7; --xt-nav-bot: #efe9da; --xt-edge: rgba(31, 107, 74, .2);
+  --xt-act-bg: linear-gradient(135deg, rgba(31, 107, 74, .14), rgba(196, 34, 45, .1));
+  --xt-act-line: rgba(31, 107, 74, .45); --xt-act-text: #1f6b4a;
+  --xt-btn: linear-gradient(135deg, #2f7d4f 0%, #1f6b4a 100%); --xt-on: #fff; --xt-btn-glow: rgba(31, 107, 74, .28);
+  --xt-title: #1f6b4a; --xt-tabs: #1f6b4a; --xt-focus: rgba(31, 107, 74, .16);
+  --xt-sel-bg: rgba(31, 107, 74, .22); --xt-sel-text: #263a2d;
+  --xt-scroll: rgba(31, 107, 74, .4); --xt-scroll-h: rgba(196, 34, 45, .55);
+  --xt-card-edge: rgba(150, 130, 95, .35); --xt-card-hover: rgba(31, 107, 74, .45);
+  --xt-card-shadow: 0 12px 28px -20px rgba(60, 50, 30, .4), inset 0 1px 0 #fff;
+}
+/* ---------- reglas comunes ---------- */
+@keyframes xt-fall { to { background-position: 0 300px; } }
+@keyframes xt-rise { from { background-position: 0 300px; } to { background-position: 0 0; } }
+
+/* fondo y copos (sin imagen propia) */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]):not([data-bg="image"]) body::before {
+  background: var(--xt-sky);
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]):not([data-bg="image"]) body::after {
+  opacity: .8;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background-image:
+    radial-gradient(2.4px 2.4px at 12% 20%, var(--xt-flake), transparent 60%),
+    radial-gradient(1.8px 1.8px at 34% 62%, var(--xt-flake), transparent 60%),
+    radial-gradient(2.8px 2.8px at 58% 12%, var(--xt-flake), transparent 60%),
+    radial-gradient(2px 2px at 76% 48%, var(--xt-flake), transparent 60%),
+    radial-gradient(2.6px 2.6px at 90% 78%, var(--xt-flake), transparent 60%),
+    radial-gradient(1.6px 1.6px at 22% 88%, var(--xt-flake), transparent 60%),
+    radial-gradient(2.2px 2.2px at 66% 90%, var(--xt-flake), transparent 60%);
+  background-size: 340px 300px;
+  animation: var(--xt-anim);
+}
+
+/* guirnalda con las luces de cada tema */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) #root::before {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  height: 14px;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 4px at 14px 8px, var(--xt-l1) 0 3px, transparent 4px),
+    radial-gradient(circle 4px at 44px 10px, var(--xt-l2) 0 3px, transparent 4px),
+    radial-gradient(circle 4px at 74px 8px, var(--xt-l3) 0 3px, transparent 4px),
+    radial-gradient(circle 4px at 104px 10px, var(--xt-l4) 0 3px, transparent 4px);
+  background-size: 120px 14px;
+  filter: var(--xt-garland-filter);
+  animation: xm-blink 2.4s ease-in-out infinite;
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) #root::after {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  z-index: 59;
+  pointer-events: none;
+  background: var(--xt-cable);
+  opacity: .8;
+}
+
+/* barra lateral, sección activa, barra superior */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail {
+  position: relative;
+  isolation: isolate;
+  background: var(--xt-rail-bg);
+  border-color: var(--xt-edge);
+}
+
+/* riel festivo: estrella en el logo, guirnalda vertical en el borde derecho y decoración propia de cada tema */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail .tn-logo {
+  position: relative;
+  background: var(--xt-btn);
+  color: var(--xt-on);
+  box-shadow: 0 6px 16px -6px var(--xt-btn-glow);
+}
+/* estrella de árbol encima del logo */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail .tn-logo::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: -13px;
+  width: 16px; height: 16px;
+  transform: translateX(-50%);
+  background: var(--xt-star);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 4px var(--xt-star));
+  pointer-events: none;
+}
+/* luces de la guirnalda que bajan por el borde derecho del riel */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  width: 6px;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 3px at 3px 10px, var(--xt-l1) 0 2px, transparent 3px),
+    radial-gradient(circle 3px at 3px 28px, var(--xt-l2) 0 2px, transparent 3px),
+    radial-gradient(circle 3px at 3px 46px, var(--xt-l3) 0 2px, transparent 3px),
+    radial-gradient(circle 3px at 3px 64px, var(--xt-l4) 0 2px, transparent 3px);
+  background-size: 6px 74px;
+  animation: xm-blink 2.4s ease-in-out infinite;
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail .tn-i.on {
+  background: var(--xt-act-bg);
+  box-shadow: inset 0 0 0 1px var(--xt-act-line);
+  color: var(--xt-act-text);
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .topbar { border-bottom-color: var(--xt-edge); }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) :is(.tb-title h1, .topbar h1) { color: var(--xt-title); }
+
+/* tarjetas, botón principal, pestañas, foco, selección, desplazamiento */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) :is(.card, .group-card, .bc, .mu-card, .row, .col, .sess, .wsp, .sx-kpi, .rm-card) {
+  border-color: var(--xt-card-edge);
+  box-shadow: var(--xt-card-shadow);
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) :is(.card, .group-card, .bc, .mu-card):hover { border-color: var(--xt-card-hover); }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .btn.primary,
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .btn.p {
+  background: var(--xt-btn);
+  color: var(--xt-on);
+  box-shadow: 0 8px 22px var(--xt-btn-glow);
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .btn.primary:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--xt-edge), 0 8px 22px var(--xt-btn-glow); }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) :is(.soc-tabs button.on, .pp-tabs button.on) { color: var(--xt-tabs); border-color: var(--xt-tabs); }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) :is(input, textarea, select):focus { border-color: var(--xt-tabs); box-shadow: 0 0 0 3px var(--xt-focus); }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) ::selection { background: var(--xt-sel-bg); color: var(--xt-sel-text); }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) ::-webkit-scrollbar-thumb { background: var(--xt-scroll); border-radius: 8px; }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) ::-webkit-scrollbar-thumb:hover { background: var(--xt-scroll-h); }
+
+/* sin movimiento: copos y luces quietos */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"])[data-motion="off"] body::after,
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"])[data-motion="off"] #root::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) body::after,
+  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) #root::before { animation: none !important; }
+}
+
+/* ---------- efectos ambientales ---------- */
+/* respiración suave del resplandor (trineo) o parpadeo de brasas (chimenea); cada tema elige el suyo */
+@keyframes xt-breathe { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+@keyframes xt-flicker { 0%, 100% { opacity: 1; } 20% { opacity: .82; } 45% { opacity: .95; } 70% { opacity: .8; } 85% { opacity: .98; } }
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]):not([data-bg="image"]) body::before {
+  animation: var(--xt-glow-anim);
+}
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"])[data-motion="off"] body::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) body::before,
+  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail::after { animation: none !important; }
+}
+
+/* cabaña: hilera de pinos al pie del riel, detrás de los controles */
+html[data-preset="navidadcabana"] .navrail::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 40px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle 14px at 13px 34px, var(--xt-pine) 13px, transparent 14px) 0 0 / 26px 34px repeat-x;
+  opacity: .35;
+}
+
+/* ---------- escenas decorativas ---------- */
+/* Un dibujo SVG (data:, permitido por la CSP) anclado a la esquina inferior derecha de cada tema:
+   árbol, muñeco de nieve, regalos, chimenea… Va en html::before porque body y #root ya están usados.
+   No captura el ratón y es discreto para no tapar la interfaz. */
+html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"])::before {
+  content: "";
+  position: fixed;
+  right: 10px; bottom: 0;
+  width: 260px; height: 110px;
+  z-index: 4;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: right bottom;
+  background-size: contain;
+  opacity: .8;
+}
+/* trineo (oscuro): árbol, muñeco de nieve y regalos sobre la nieve */
+html[data-preset="navidadtrineo"]::before {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 110'><ellipse cx='130' cy='111' rx='140' ry='8' fill='%23dbe8ff' opacity='.85'/><g transform='translate(50,104)'><rect x='-4' y='-8' width='8' height='10' fill='%235a3a22'/><polygon points='0,-58 18,-32 -18,-32' fill='%23247a4a'/><polygon points='0,-46 22,-18 -22,-18' fill='%231c6a3d'/><polygon points='0,-34 26,-6 -26,-6' fill='%23247a4a'/><polygon points='0,-68 2.6,-62 9,-61.5 4,-57 5.5,-51 0,-54.5 -5.5,-51 -4,-57 -9,-61.5 -2.6,-62' fill='%23ffd54a'/><circle cx='-8' cy='-14' r='2.6' fill='%23e5484d'/><circle cx='9' cy='-24' r='2.6' fill='%23ffd54a'/><circle cx='-4' cy='-38' r='2.4' fill='%2360a5fa'/></g><g transform='translate(140,104)' stroke='%2394a9c9'><circle cy='-14' r='14' fill='%23fff'/><circle cy='-36' r='10' fill='%23fff'/><circle cy='-53' r='7' fill='%23fff'/><rect x='-9' y='-47' width='18' height='3' fill='%23e5484d' stroke='none'/><polygon points='0,-53 12,-51 0,-50' fill='%23f97316' stroke='none'/><circle cx='-2.5' cy='-55' r='1' fill='%23222' stroke='none'/><circle cx='2.5' cy='-55' r='1' fill='%23222' stroke='none'/><rect x='-6' y='-68' width='12' height='8' fill='%23222' stroke='none'/><rect x='-9' y='-61' width='18' height='3' fill='%23222' stroke='none'/></g><g transform='translate(190,84)'><rect width='26' height='20' fill='%23e5484d'/><rect x='11' width='4' height='20' fill='%23ffd54a'/><circle cx='9' cy='-3' r='4' fill='%23ffd54a'/><circle cx='17' cy='-3' r='4' fill='%23ffd54a'/></g><g transform='translate(222,90)'><rect width='22' height='14' fill='%233b82f6'/><rect x='9' width='4' height='14' fill='%23fff'/><circle cx='7' cy='-3' r='3.5' fill='%23fff'/><circle cx='15' cy='-3' r='3.5' fill='%23fff'/></g></svg>");
+}
+/* papel de regalo (claro): montón de regalos y un árbol */
+html[data-preset="navidadregalo"]::before {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 110'><g transform='translate(40,104)'><rect x='-4' y='-8' width='8' height='10' fill='%235a3a22'/><polygon points='0,-58 18,-32 -18,-32' fill='%232f7d4f'/><polygon points='0,-46 22,-18 -22,-18' fill='%23256b42'/><polygon points='0,-34 26,-6 -26,-6' fill='%232f7d4f'/><polygon points='0,-68 2.6,-62 9,-61.5 4,-57 5.5,-51 0,-54.5 -5.5,-51 -4,-57 -9,-61.5 -2.6,-62' fill='%23f5b400'/><circle cx='-8' cy='-14' r='2.6' fill='%23e5484d'/><circle cx='9' cy='-24' r='2.6' fill='%23f5b400'/><circle cx='-4' cy='-38' r='2.4' fill='%233b82f6'/></g><g transform='translate(88,80)'><rect width='50' height='24' fill='%23e5484d'/><rect x='23' width='5' height='24' fill='%23f5c860'/><circle cx='20' cy='-3' r='5' fill='%23f5c860'/><circle cx='31' cy='-3' r='5' fill='%23f5c860'/></g><g transform='translate(144,86)'><rect width='40' height='18' fill='%232f7d4f'/><rect x='17' width='5' height='18' fill='%23fff' stroke='%23d9c7bd' stroke-width='.6'/><circle cx='15' cy='-3' r='4' fill='%23fff' stroke='%23d9c7bd' stroke-width='.6'/><circle cx='24' cy='-3' r='4' fill='%23fff' stroke='%23d9c7bd' stroke-width='.6'/></g><g transform='translate(100,58)'><rect width='30' height='22' fill='%23f5c860'/><rect x='12' width='5' height='22' fill='%23c4222d'/><circle cx='11' cy='-3' r='4' fill='%23c4222d'/><circle cx='19' cy='-3' r='4' fill='%23c4222d'/></g><g transform='translate(194,90)'><rect width='26' height='14' fill='%233b82f6'/><rect x='11' width='4' height='14' fill='%23fff'/><circle cx='9' cy='-3' r='3.5' fill='%23fff'/><circle cx='17' cy='-3' r='3.5' fill='%23fff'/></g><g transform='translate(226,94)'><rect width='20' height='10' fill='%23e5484d'/><rect x='8' width='4' height='10' fill='%23f5c860'/></g></svg>");
+}
+/* cabaña (claro): dos pinos, muñeco de nieve y un regalo sobre la nieve */
+html[data-preset="navidadcabana"]::before {
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 110'><ellipse cx='130' cy='111' rx='140' ry='8' fill='%23fff' stroke='%23d6ccb4'/><g transform='translate(36,104)'><rect x='-4' y='-8' width='8' height='10' fill='%235a3a22'/><polygon points='0,-58 18,-32 -18,-32' fill='%232f7d4f'/><polygon points='0,-46 22,-18 -22,-18' fill='%23256b42'/><polygon points='0,-34 26,-6 -26,-6' fill='%232f7d4f'/><polygon points='0,-68 2.6,-62 9,-61.5 4,-57 5.5,-51 0,-54.5 -5.5,-51 -4,-57 -9,-61.5 -2.6,-62' fill='%23f5b400'/><circle cx='-8' cy='-14' r='2.6' fill='%23e5484d'/><circle cx='9' cy='-24' r='2.6' fill='%23f5b400'/></g><g transform='translate(86,104) scale(.8)'><rect x='-4' y='-8' width='8' height='10' fill='%235a3a22'/><polygon points='0,-58 18,-32 -18,-32' fill='%231f6b4a'/><polygon points='0,-46 22,-18 -22,-18' fill='%23256b42'/><polygon points='0,-34 26,-6 -26,-6' fill='%231f6b4a'/><circle cx='-8' cy='-14' r='2.6' fill='%23e5484d'/><circle cx='9' cy='-24' r='2.6' fill='%23f5b400'/></g><g transform='translate(160,104)' stroke='%23b9c7d8'><circle cy='-14' r='14' fill='%23fff'/><circle cy='-36' r='10' fill='%23fff'/><circle cy='-53' r='7' fill='%23fff'/><rect x='-9' y='-47' width='18' height='3' fill='%23e5484d' stroke='none'/><polygon points='0,-53 12,-51 0,-50' fill='%23f97316' stroke='none'/><circle cx='-2.5' cy='-55' r='1' fill='%23222' stroke='none'/><circle cx='2.5' cy='-55' r='1' fill='%23222' stroke='none'/><rect x='-6' y='-68' width='12' height='8' fill='%232b3a2e' stroke='none'/><rect x='-9' y='-61' width='18' height='3' fill='%232b3a2e' stroke='none'/></g><g transform='translate(204,88)'><rect width='26' height='16' fill='%23c4222d'/><rect x='11' width='4' height='16' fill='%23f5c860'/><circle cx='9' cy='-3' r='4' fill='%23f5c860'/><circle cx='17' cy='-3' r='4' fill='%23f5c860'/></g></svg>");
+}
+
+/* trineo: estrella fugaz que cruza el cielo de vez en cuando */
+@keyframes xt-shoot {
+  0%, 82% { transform: translate(0, 0) rotate(-28deg); opacity: 0; }
+  86%     { opacity: 1; }
+  100%    { transform: translate(-520px, 250px) rotate(-28deg); opacity: 0; }
+}
+html[data-preset="navidadtrineo"]::after {
+  content: "";
+  position: fixed;
+  top: 60px; right: 12%;
+  width: 90px; height: 2px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(90deg, #fff, transparent);
+  border-radius: 2px;
+  filter: drop-shadow(0 0 4px #bcd4ff);
+  opacity: 0;
+  animation: xt-shoot 11s linear infinite;
+}
+
+/* sin movimiento: llamas y estrella fugaz quietas */
+html[data-motion="off"]:is([data-preset="navidadtrineo"])::after { animation: none !important; }
+html[data-motion="off"][data-preset="navidadtrineo"]::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-preset="navidadtrineo"])::after { animation: none !important; }
+  html[data-preset="navidadtrineo"]::after { display: none; }
+}
+

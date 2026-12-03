@@ -49,12 +49,12 @@ interface Prop {
   lit: boolean
 }
 /** Cuánto sobresale cada mueble por encima de su celda (pantallas, hojas, respaldo, copa), en celdas. */
-const RISE: Record<string, number> = { T: 0.85, U: 0.6, W: 0.85, V: 0.8, P: 0.9, F: 0.75, Y: 0.75, A: 1.3, Z: 0.55, p: 1.35, b: 1.1, u: 0.35, m: 0.3, n: 0.25, l: 0.5, i: 0.45, y: 0.1, o: 0.05, S: 0.4, B: 0.9, M: 0.25, K: 0.6, L: 1, X: 1.3, D: 0.85, I: 0.85, C: 0.5, H: 0.6, J: 0.3 }
+const RISE: Record<string, number> = { T: 0.85, U: 0.6, W: 0.85, V: 0.8, P: 0.9, F: 0.75, Y: 0.75, A: 1.3, Z: 0.55, p: 1.35, b: 1.1, u: 0.35, m: 0.3, n: 0.25, l: 0.5, i: 0.45, y: 0.1, o: 0.05, q: 0.05, S: 0.4, B: 0.9, M: 0.25, K: 0.6, L: 1, X: 1.3, D: 0.85, I: 0.85, C: 0.5, H: 0.6, J: 0.3, a: 1.6, c: 0.5, e: 0.7, g: 0.3, h: 0.3, s: 0.9 }
 /** Los que se unen en un solo sprite cuando hay varias celdas seguidas. */
 const MERGE = 'TUWSBMKCHJmD'
 const CHAIRS = 'CHJ'
 /** Piezas altas y simétricas (plantas, lámparas): solo se espejan, no se tumban a 90°. */
-const UPRIGHT = 'PFYAZpbuLXl'
+const UPRIGHT = 'PFYAZpbuLXlacegh' + 's'
 /** Piezas que se alargan: al girar 90° ocupan celdas hacia abajo. */
 export const STRETCH = 'SBMKm'
 
@@ -88,6 +88,7 @@ function props(l: PlazaLayout, seated: ReadonlySet<string>, lamps: ReadonlySet<s
       let on = false
       // encendido si hay alguien sentado al lado o si se encendió a mano (la propia celda del escritorio)
       for (let i = 0; i < n && !on; i++) for (const [dx, dy] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]] as const) on ||= seated.has(q % 2 === 1 ? `${x + dx},${y + i + dy}` : `${x + i + dx},${y + dy}`)
+      if (c === 'q') on = seated.has(`b:${x},${y}`)
       const desk = 'TUWVDI'.includes(c)
       const info = (i: number): ReturnType<typeof deskGet> => deskGet(c, q % 2 === 1 ? rc(x, y + i) : rc(x + i, y))
       const scr = desk ? ['', 'p', 'm', 'g', 'e'][info(0).d]! : ''
@@ -939,6 +940,133 @@ const Pot = ({ y = 26 }: { y?: number }): ReactNode => (
   </>
 )
 
+/** a: árbol de Navidad (luces que parpadean, guirnalda dorada, estrella y regalos al pie). */
+export function XmasTree(): ReactNode {
+  const bulbs: Array<[number, number, string]> = [[16, 40, '#ff5a5f'], [25, 54, '#ffd166'], [12, 68, '#6ea8ff'], [22, 74, '#ff9ff3'], [31, 86, '#ff5a5f'], [9, 88, '#ffd166'], [20, 24, '#6ea8ff']]
+  return (
+    <>
+      <ellipse cx="20" cy="101" rx="17" ry="3.5" fill="#000" opacity=".3" />
+      <rect x="17" y="90" width="6" height="11" rx="1.5" fill="#7a5230" stroke={OL} strokeWidth="1.6" />
+      <path d="M20 46 L37 92 Q20 97 3 92z" fill="#1f7a46" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M20 26 L34 68 Q20 73 6 68z" fill="#27934f" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M20 8 L30 44 Q20 48 10 44z" fill="#31ab5b" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M20 12 L12 42M20 30 L9 66M20 50 L7 90" stroke="#fff" strokeOpacity=".16" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d="M12 36Q20 42 28 34M9 62Q20 70 31 60M6 86Q20 95 34 85" stroke="#ffd166" strokeWidth="2" fill="none" strokeLinecap="round" />
+      {bulbs.map(([x, y, c], i) => (
+        <circle key={i} cx={x} cy={y} r="2.6" fill={c} stroke={OL} strokeWidth="1" className="xm-blink" style={{ animationDelay: `${(i % 4) * 0.35}s` }} />
+      ))}
+      <path d="M20 -1 L22.4 4.2 L28 4.8 L23.8 8.6 L25 14 L20 11.2 L15 14 L16.2 8.6 L12 4.8 L17.6 4.2z" transform="translate(0 2)" fill="#ffd54a" stroke={OL} strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="22" y="92" width="9" height="8" rx="1" fill="#e5484d" stroke={OL} strokeWidth="1.2" />
+      <path d="M26.5 92v8M22 96h9" stroke="#ffe08a" strokeWidth="1.4" />
+      <rect x="8" y="94" width="8" height="6" rx="1" fill="#4a8cff" stroke={OL} strokeWidth="1.2" />
+      <path d="M12 94v6" stroke="#fff" strokeWidth="1.2" />
+    </>
+  )
+}
+
+/** c: dos bastones de caramelo. */
+function CandyCanes(): ReactNode {
+  const cane = (d: string): ReactNode => (
+    <>
+      <path d={d} fill="none" stroke={OL} strokeWidth="7" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#fff" strokeWidth="4.6" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#e5484d" strokeWidth="4.6" strokeDasharray="4 4.5" />
+    </>
+  )
+  return (
+    <>
+      <ellipse cx="20" cy="57" rx="16" ry="3" fill="#000" opacity=".3" />
+      {cane('M10 56V26a7 7 0 0 1 14 0')}
+      {cane('M30 56V39a4.5 4.5 0 0 1 9 0')}
+      <path d="M10 36l-4 -3v7zM10 36l4 -3v7z" fill="#2a9d5c" stroke={OL} strokeWidth="1" strokeLinejoin="round" />
+      <circle cx="10" cy="36" r="1.8" fill="#e5484d" stroke={OL} strokeWidth=".8" />
+    </>
+  )
+}
+
+/** e: muñeco de nieve con bufanda y sombrero. */
+function Snowman(): ReactNode {
+  return (
+    <>
+      <ellipse cx="20" cy="66" rx="14" ry="3" fill="#000" opacity=".3" />
+      <path d="M8 40L2 33M32 40L38 33" stroke="#7a5230" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="20" cy="54" r="13" fill="#f4f8ff" stroke={OL} strokeWidth="2" />
+      <circle cx="20" cy="37" r="10" fill="#f4f8ff" stroke={OL} strokeWidth="2" />
+      <circle cx="20" cy="21" r="8" fill="#f4f8ff" stroke={OL} strokeWidth="2" />
+      <path d="M26 50a13 13 0 0 1-12 16 13 13 0 0 0 18-12z" fill="#bcd0ee" opacity=".6" />
+      <path d="M11 29h18l2 5H9z" fill="#e5484d" stroke={OL} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M25 33l2 9 4-1-2-8z" fill="#c62d3a" stroke={OL} strokeWidth="1.2" strokeLinejoin="round" />
+      <circle cx="17" cy="19" r="1.3" fill={OL} />
+      <circle cx="23" cy="19" r="1.3" fill={OL} />
+      <path d="M20 22l7 2-7 1.5z" fill="#ff9a3c" stroke={OL} strokeWidth=".8" strokeLinejoin="round" />
+      <circle cx="20" cy="43" r="1.4" fill={OL} />
+      <circle cx="20" cy="50" r="1.4" fill={OL} />
+      <circle cx="20" cy="57" r="1.4" fill={OL} />
+      <rect x="11" y="12" width="18" height="3.5" rx="1.5" fill="#25253a" stroke={OL} strokeWidth="1.2" />
+      <rect x="14" y="3" width="12" height="10" rx="1.5" fill="#25253a" stroke={OL} strokeWidth="1.2" />
+      <rect x="14" y="9" width="12" height="2.6" fill="#e5484d" />
+    </>
+  )
+}
+
+/** g: montoncito de regalos. */
+function Gifts(): ReactNode {
+  return (
+    <>
+      <ellipse cx="20" cy="50" rx="17" ry="3" fill="#000" opacity=".3" />
+      <rect x="5" y="32" width="21" height="17" rx="2" fill="#e5484d" stroke={OL} strokeWidth="1.8" />
+      <path d="M15.5 32v17M5 40h21" stroke="#ffe08a" strokeWidth="2.6" />
+      <rect x="22" y="39" width="14" height="10" rx="1.5" fill="#4a8cff" stroke={OL} strokeWidth="1.6" />
+      <path d="M29 39v10M22 44h14" stroke="#fff" strokeWidth="1.8" />
+      <rect x="10" y="23" width="12" height="9" rx="1.5" fill="#2a9d5c" stroke={OL} strokeWidth="1.6" />
+      <path d="M16 23v9" stroke="#ffe08a" strokeWidth="2" />
+      <path d="M16 23q-5 -6 -6 -1q1 3 6 1zM16 23q5 -6 6 -1q-1 3 -6 1z" fill="#ffe08a" stroke={OL} strokeWidth="1" strokeLinejoin="round" />
+    </>
+  )
+}
+
+/** h: ramita de muérdago colgada de una cinta (para ponerla junto a las puertas). */
+function Mistletoe(): ReactNode {
+  return (
+    <>
+      <path d="M20 0V16" stroke="#e5484d" strokeWidth="2" />
+      <path d="M20 14l-7 -4v8zM20 14l7 -4v8z" fill="#e5484d" stroke={OL} strokeWidth="1.2" strokeLinejoin="round" />
+      <circle cx="20" cy="14" r="2.2" fill="#c62d3a" stroke={OL} strokeWidth="1" />
+      {[-40, 0, 40].map((a) => (
+        <ellipse key={a} cx="20" cy="29" rx="4" ry="10" transform={`rotate(${a} 20 18)`} fill="#3cc06e" stroke={OL} strokeWidth="1.3" />
+      ))}
+      {[[16, 30], [24, 30], [20, 34]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="2.4" fill="#fff" stroke={OL} strokeWidth="1" />
+      ))}
+    </>
+  )
+}
+
+/** s: cascanueces, la figurita de soldado. */
+function Nutcracker(): ReactNode {
+  return (
+    <>
+      <ellipse cx="20" cy="75" rx="13" ry="3" fill="#000" opacity=".3" />
+      <rect x="9" y="70" width="22" height="5" rx="1.5" fill="#7a5230" stroke={OL} strokeWidth="1.5" />
+      <rect x="13" y="58" width="6" height="13" fill="#f4f1ea" stroke={OL} strokeWidth="1.3" />
+      <rect x="21" y="58" width="6" height="13" fill="#f4f1ea" stroke={OL} strokeWidth="1.3" />
+      <rect x="6" y="34" width="5" height="20" rx="2" fill="#c62d3a" stroke={OL} strokeWidth="1.4" />
+      <rect x="29" y="34" width="5" height="20" rx="2" fill="#c62d3a" stroke={OL} strokeWidth="1.4" />
+      <rect x="11" y="32" width="18" height="28" rx="3" fill="#c62d3a" stroke={OL} strokeWidth="1.8" />
+      <rect x="11" y="50" width="18" height="4" fill="#ffd166" stroke={OL} strokeWidth="1" />
+      <circle cx="20" cy="40" r="1.5" fill="#ffd166" />
+      <circle cx="20" cy="45" r="1.5" fill="#ffd166" />
+      <circle cx="20" cy="26" r="7" fill="#f2c9a0" stroke={OL} strokeWidth="1.6" />
+      <circle cx="17.5" cy="25" r="1.1" fill={OL} />
+      <circle cx="22.5" cy="25" r="1.1" fill={OL} />
+      <path d="M13 29q7 9 14 0q-2 8 -7 8t-7 -8z" fill="#fff" stroke={OL} strokeWidth="1.2" strokeLinejoin="round" />
+      <rect x="12" y="4" width="16" height="16" rx="2" fill="#c62d3a" stroke={OL} strokeWidth="1.6" />
+      <rect x="12" y="15" width="16" height="3.5" fill="#ffd166" stroke={OL} strokeWidth="1" />
+      <path d="M20 6l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#ffd166" />
+    </>
+  )
+}
+
 /** p: palmera alta de hojas arqueadas. */
 function Palm(): ReactNode {
   const R = RISE.p! * T
@@ -1062,6 +1190,20 @@ function Keyboard(): ReactNode {
         <path key={r} d={`M${8 + r} ${R + 22 + r * 3.2}h${24 - r * 2}`} stroke="#cfd5ea" strokeWidth="1.7" strokeDasharray="2.5 1.5" />
       ))}
     </>
+  )
+}
+
+/** q: cama de mascota (no bloquea el paso: la mascota se sube y duerme encima). */
+function PetBed(): ReactNode {
+  const R = RISE.q! * T
+  return (
+    // dibujada más arriba en la celda: el punto donde se echa la mascota (y+0,45) cae sobre el cojín
+    <g>
+      <ellipse cx="20" cy={R + 33} rx="17" ry="4" fill="rgba(0,0,0,.22)" />
+      <path d={`M3 ${R + 24}Q3 ${R + 14} 20 ${R + 14}T37 ${R + 24}Q37 ${R + 34} 20 ${R + 34}T3 ${R + 24}Z`} fill="#c98a5b" stroke={OL} strokeWidth="2" strokeLinejoin="round" />
+      <ellipse cx="20" cy={R + 24} rx="12" ry="6.5" fill="#f3d9b8" stroke={OL} strokeWidth="1.5" />
+      <ellipse cx="20" cy={R + 23} rx="6" ry="2.8" fill="var(--accent)" opacity=".55" />
+    </g>
   )
 }
 
@@ -1369,6 +1511,18 @@ function ArtBase({ p }: { p: Prop }): ReactNode {
       return <BareDesk n={p.n} scr={p.scr} on={p.on} mons={p.mons} />
     case 'I':
       return <VDesk v={p.v} mon={p.mons[0] ?? 0} acc={p.acc[0] ?? 0} on={p.on} />
+    case 'a':
+      return <XmasTree />
+    case 'c':
+      return <CandyCanes />
+    case 'e':
+      return <Snowman />
+    case 'g':
+      return <Gifts />
+    case 'h':
+      return <Mistletoe />
+    case 's':
+      return <Nutcracker />
     case 'p':
       return <Palm />
     case 'b':
@@ -1387,6 +1541,9 @@ function ArtBase({ p }: { p: Prop }): ReactNode {
       return <Keyboard />
     case 'o':
       return <Mousepad />
+    case 'q':
+      // ocupada: la mascota dibuja su propia cama debajo, así no se ven dos
+      return p.on ? null : <PetBed />
     case 'P':
       return <Monstera />
     case 'F':

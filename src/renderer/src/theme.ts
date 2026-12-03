@@ -151,6 +151,25 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#e9f2f8', panel: '#ffffff', panel2: '#dde9f2', line: '#c3d5e3', text: '#17322b', muted: '#52726a', user: '#fde1e3', code: '#e2edf4', over: '#f1f7fb' },
     ['#ff5a64', '#c4222d']
   ),
+  // temas navideños extra (reglas en styles/navidad-temas.css): dos oscuros y dos claros, cada uno con su barra lateral
+  navidadtrineo: mk(
+    '🌌 Trineo nocturno',
+    'dark',
+    { bg: '#07101f', panel: '#0d1a2d', panel2: '#13243c', line: '#23395b', text: '#eef4ff', muted: '#9db3d6', user: '#1c3260', code: '#050a14', over: '#101f36' },
+    ['#f5c860', '#b8862a']
+  ),
+  navidadregalo: mk(
+    '🎁 Papel de regalo',
+    'light',
+    { bg: '#fbf1ec', panel: '#ffffff', panel2: '#f6e4dc', line: '#e6c9bd', text: '#3b1a1d', muted: '#8c5a55', user: '#fbdcd6', code: '#f5e7df', over: '#fdf3ee' },
+    ['#e5484d', '#c4222d']
+  ),
+  navidadcabana: mk(
+    '🦌 Cabaña nevada',
+    'light',
+    { bg: '#f2efe6', panel: '#fffdf7', panel2: '#ebe5d6', line: '#d6ccb4', text: '#263a2d', muted: '#5f7262', user: '#dcebdb', code: '#e9e5d8', over: '#f7f3e9' },
+    ['#2f7d4f', '#1f6b4a']
+  ),
   medianoche: {
     label: 'Medianoche',
     base: 'dark',

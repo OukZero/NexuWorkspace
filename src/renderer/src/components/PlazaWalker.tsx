@@ -185,6 +185,25 @@ function OutfitFront({ L }: { L: Look }): ReactNode {
       )
     case 'rayas':
       return <path d="M21 50 h22 M21 56 h22 M21 62 h22" stroke="#5b73f0" strokeWidth="2.4" />
+    case 'jersey':
+      return (
+        <>
+          <path d="M25 43 q7 6 14 0" stroke="#f4f1ea" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+          <rect x="20" y="62" width="24" height="5" rx="2" fill="#f4f1ea" />
+          <path d="M32 47 l-4 6 h8z M32 51 l-5 7 h10z" fill="#2a9d5c" stroke={OL} strokeWidth=".7" strokeLinejoin="round" />
+          <circle cx="32" cy="46.5" r="1" fill="#ffd166" />
+          <g fill="#f4f1ea"><circle cx="24" cy="51" r="1" /><circle cx="40" cy="54" r="1" /><circle cx="23" cy="57" r="1" /><circle cx="41" cy="48" r="1" /></g>
+        </>
+      )
+    case 'santa':
+      return (
+        <>
+          <path d="M25 43 q7 6 14 0" stroke="#f4f1ea" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <rect x="30" y="46" width="4" height="22" rx="1.5" fill="#f4f1ea" />
+          <rect x="20" y="55" width="24" height="5" fill="#1d1d28" />
+          <rect x="28.5" y="54" width="7" height="7" rx="1" fill="#ffd166" stroke={OL} strokeWidth=".7" />
+        </>
+      )
     default:
       return null
   }
@@ -343,6 +362,25 @@ function Gear({ kind, color, view, L }: { kind: string | undefined; color?: stri
   switch (kind) {
     case 'halo':
       return <ellipse cx="32" cy="3.5" rx="11" ry="3" fill="none" stroke={color ?? '#ffd166'} strokeWidth="2.2" />
+    case 'gorroNavidad': {
+      const g = color ?? '#d6343b'
+      return (
+        <>
+          <path d="M15 22 Q14 5 31 5 Q44 5 49 17 L51 22z" fill={g} {...L.st} />
+          <rect x="12.5" y="19.5" width="39" height="6.5" rx="3.2" fill="#f4f1ea" {...L.st} />
+          <circle cx="50" cy="19" r="4.2" fill="#f4f1ea" {...L.st} />
+        </>
+      )
+    }
+    case 'astas': {
+      const g = color ?? '#8a5a3c'
+      return (
+        <g fill="none" stroke={g} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 12 q-4 -6 -2 -12 M19 6 q-4 -1 -6 -4" />
+          <path d="M44 12 q4 -6 2 -12 M45 6 q4 -1 6 -4" />
+        </g>
+      )
+    }
     case 'corona':
       return <path d="M22 12 l2 -9 l4.5 4.5 l3.5 -7 l3.5 7 l4.5 -4.5 l2 9z" fill={color ?? '#ffd166'} {...L.st} />
     case 'gorra': {

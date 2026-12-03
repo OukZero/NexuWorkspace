@@ -5,7 +5,8 @@
  *    K mostrador · L lámpara · plantas: P monstera, F helecho, Y cactus, A ficus, Z flores (bloquean el paso) ·
  *    sillas: C oficina, H gamer, J taburete (se pueden pisar) ·
  *    nuevos: p palmera, b bambú, u suculenta · m mesa redonda, n mesita · l lámpara de mesa · i impresora ·
- *    y teclado, o alfombrilla (se pisan) · en la pared: r reloj, j póster, f guirnalda.
+ *    y teclado, o alfombrilla (se pisan) · en la pared: r reloj, j póster, f guirnalda ·
+ *    Navidad: a árbol, e muñeco de nieve, s cascanueces (bloquean) · c bastones, g regalos, h muérdago (se pisan).
  *  - suelo (PLAZA_FLOOR): . moqueta · w madera · t baldosa · g césped · r alfombra. */
 export const PLAZA_COLS = 34
 export const PLAZA_ROWS = 22
@@ -269,7 +270,7 @@ export const PLAZA_ZONES = [
 ]
 
 /** Todo lo que cierra el paso; la puerta O solo en la fila 0 (en el tabique se cruza). */
-export const PLAZA_BLOCKERS = '#NQEGRrjfkTUWSBMKLPFYAZVXDIpbumnli'
+export const PLAZA_BLOCKERS = '#NQEGRrjfkTUWSBMKLPFYAZVXDIpbumnliaes'
 export const PLAZA_WALLS = '#NQEGROrjfk'
 
 const okRows = (rows: unknown, re: RegExp): rows is string[] => Array.isArray(rows) && rows.length === PLAZA_ROWS && rows.every((r) => typeof r === 'string' && r.length === PLAZA_COLS && re.test(r))
@@ -277,7 +278,7 @@ const okRows = (rows: unknown, re: RegExp): rows is string[] => Array.isArray(ro
 /** Valida un diseño guardado (tamaño, caracteres conocidos y pared del fondo) y lo aplica; si no vale, no toca nada. */
 export function applyPlazaLayout(l: unknown): PlazaLayout | null {
   const { obj, floor, rot } = (l ?? {}) as Partial<PlazaLayout>
-  if (!okRows(obj, /^[#NQEGROrjfkTUWPFYAZSBMKLCHJVXDIpbumnliyo.]+$/) || !okRows(floor, /^[.wtgr]+$/)) return null
+  if (!okRows(obj, /^[#NQEGROrjfkTUWPFYAZSBMKLCHJVXDIpbumnliyoqaceghs.]+$/) || !okRows(floor, /^[.wtgr]+$/)) return null
   if (!/^[#NQEGROrjfk]+$/.test(obj[0]!)) return null
   // sin `rot` válido se conservan las orientaciones actuales; las que ya no tienen silla debajo se limpian
   const keep = okRows(rot, new RegExp(`^[.udlrpmgeabcfhijknqstvwxA-T123${PLAZA_EXT_RE}]+$`)) ? rot : PLAZA_ROT

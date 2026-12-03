@@ -25,6 +25,7 @@ import './styles/home-fx.css'
 import './styles/fx.css'
 import './styles/ambient.css'
 import './styles/navidad.css'
+import './styles/navidad-temas.css'
 import './styles/diagramas.css'
 import { initFx } from './fx'
 
