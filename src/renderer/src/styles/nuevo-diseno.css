@@ -8,8 +8,8 @@
    ===================================================================== */
 
 :root {
-  --nd-r: 6px;
-  --nd-r-lg: 8px;
+  --nd-r: calc(6px * var(--rs, 1));
+  --nd-r-lg: calc(8px * var(--rs, 1)); /* escala con el ajuste de redondeo */
   --nd-cut: 14px;
   --nd-edge: rgba(255, 255, 255, .06);
   --r-card: var(--nd-r-lg);
@@ -174,7 +174,7 @@ html[data-preset="obsidiana"] {
   --pink: #ff7a9c;
   --grad: linear-gradient(135deg, #5b72e8 0%, #8fa4ff 100%);
   --glow: rgba(143, 164, 255, .35);
-  --r-card: 8px;
+  --r-card: calc(8px * var(--rs, 1));
   --ln: #262b3a;
   --ln2: #343b52;
   --gl: #11131b;

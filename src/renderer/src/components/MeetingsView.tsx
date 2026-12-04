@@ -139,6 +139,8 @@ function Recorder({ onStopped }: { onStopped: (m: Meeting) => void }): ReactNode
 
 /** Tareas que Claude propone de la reunión: se revisan, se edita el título y se crean solo las marcadas. */
 function Proposals({ m }: { m: Meeting }): ReactNode {
+  const db = useDB()
+  // las propuestas de tareas las redacta Claude: con Copilot solo se piden a mano y no hay acción disponible
   const ui = useUi()
   const list = m.proposals ?? []
   const [items, setItems] = useState(list.map((t) => ({ ...t, on: t.mine })))

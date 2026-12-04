@@ -2,7 +2,10 @@ import { app, desktopCapturer, safeStorage } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
-import { PET_KINDS, PET_MODES, PET_STATES } from '../../../shared/types'
+import { PET_HATS, PET_KINDS, PET_MODES, PET_NECKS, PET_STATES, PET_WEARS } from '../../../shared/types'
+
+/** Solo se aceptan prendas conocidas (lo que llega de otros clientes no es de fiar). */
+const okPart = (list: Array<[string, string]>, v: unknown): string | undefined => (typeof v === 'string' && v !== 'ninguno' && list.some(([id]) => id === v) ? v : undefined)
 import type { PresenceStatus, SocialMedia, SocialPeer, SocialPet, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
 import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
 import { api } from '../../api'
@@ -58,7 +61,8 @@ function sb(): SupabaseClient {
 function fail(message: string): Error {
   const m = message.toLowerCase()
   if (m.includes('invalid login')) return new Error('Correo o contraseña incorrectos.')
-  if (m.includes('email not confirmed')) return new Error('Confirma tu correo con el enlace que te enviamos y vuelve a entrar.')
+  if (m.includes('email not confirmed')) return new Error('Confirma tu correo con el código que te enviamos (botón «Tengo un código») y vuelve a entrar.')
+  if (m.includes('expired') || m.includes('otp') || m.includes('token has')) return new Error('El código no es válido o caducó. Pide uno nuevo.')
   if (m.includes('already registered')) return new Error('Ese correo ya tiene una cuenta. Inicia sesión.')
   if (m.includes('password should be')) return new Error('La contraseña es demasiado corta (mínimo 6 caracteres).')
   if (m.includes('rate limit')) return new Error('Demasiados intentos. Espera unos minutos.')
@@ -187,8 +191,25 @@ export function registerSocialIpc(): void {
     if (!n) throw new Error('Escribe tu nombre visible.')
     const { data, error } = await sb().auth.signUp({ email: email.trim(), password, options: { data: { name: n } } })
     if (error) throw fail(error.message)
-    // con la confirmación de correo activa no hay sesión hasta que abra el enlace
-    if (!data.session) throw new Error('Cuenta creada. Confirma tu correo con el enlace que te enviamos y luego inicia sesión.')
+    // con la confirmación de correo activa no hay sesión hasta que se escribe el código que llega al correo
+    if (!data.session) return { signedIn: false, email: email.trim(), pending: true }
+    return status()
+  })
+  // Confirmación y recuperación por código de 6 dígitos (plantillas con {{ .Token }}): una app de escritorio no tiene a dónde redirigir un enlace
+  api('social:verify', async (email, code) => {
+    const { error } = await sb().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' })
+    if (error) throw fail(error.message)
+    return status()
+  })
+  api('social:recover', async (email) => {
+    const { error } = await sb().auth.resetPasswordForEmail(email.trim())
+    if (error) throw fail(error.message)
+  })
+  api('social:resetPassword', async (email, code, password) => {
+    const v = await sb().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' })
+    if (v.error) throw fail(v.error.message)
+    const { error } = await sb().auth.updateUser({ password })
+    if (error) throw fail(error.message)
     return status()
   })
   api('social:signIn', async (email, password) => {
@@ -306,7 +327,7 @@ export function registerSocialIpc(): void {
     if (style && STYLES.includes(style)) meStyle = style
     // undefined = sin cambios; null = quitar la mascota
     if (pet === null) mePet = undefined
-    else if (pet && PET_KINDS.includes(pet.kind)) mePet = { kind: pet.kind, name: String(pet.name ?? '').trim().slice(0, 20), mode: PET_MODES.includes(pet.mode ?? '') ? pet.mode : 'sigue' }
+    else if (pet && PET_KINDS.includes(pet.kind)) mePet = { kind: pet.kind, name: String(pet.name ?? '').trim().slice(0, 20), mode: PET_MODES.includes(pet.mode ?? '') ? pet.mode : 'sigue', hat: okPart(PET_HATS, pet.hat), wear: okPart(PET_WEARS, pet.wear), neck: okPart(PET_NECKS, pet.neck) }
     if (room) await room.track(await mine())
   })
   api('social:claimRoom', async (n, at) => {

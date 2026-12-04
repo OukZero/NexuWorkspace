@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import fs from 'fs'
 import { dayKey } from '../shared/util'
+import { claudeOnly } from '../shared/provider'
 import type { DB } from '../shared/types'
 import { api } from './api'
 import * as auth from './auth'
@@ -66,7 +67,7 @@ export function registerIpc(): void {
   api('win:restore', () => showWin())
   api('mini:hide', () => hideMini())
   api('mini:resize', (w, h) => resizeMini(w, h))
-  api('claude:login', () => openLogin())
+  api('claude:login', () => (claudeOnly(getDb().settings), openLogin()))
   api('claude:open', (taskId) => {
     openClaude(findTask(taskId))
     if (activeEntry()?.taskId !== taskId) startTimer(taskId)
@@ -89,7 +90,7 @@ export function registerIpc(): void {
     if (!getDb().tasks.some((t) => t.id === taskId)) throw new Error('Tarea no encontrada')
     openPopout(taskId, convId, !!atCursor)
   })
-  api('window:skills', () => openSkills())
+  api('window:skills', () => (claudeOnly(getDb().settings), openSkills()))
   api('window:fullscreen', (on) => {
     const w = BrowserWindow.getFocusedWindow() ?? getMain()
     if (!w || w.isDestroyed()) return false

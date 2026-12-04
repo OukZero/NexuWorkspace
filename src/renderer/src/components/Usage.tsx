@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { fmtTokens } from '../../../shared/advice'
+import { NO_COPILOT, activeProvider } from '../../../shared/provider'
 import type { LimitWindow, UsageRecord } from '../../../shared/types'
 import { findTask, useDB } from '../store'
 import { useUi } from '../ui'
@@ -65,9 +66,33 @@ export function Limit({ label, w, plain }: { label: string; w?: LimitWindow; pla
   )
 }
 
+/** Copilot: las solicitudes premium del mes en curso (se reinician el 1.º a las 00:00 UTC). Solo cuenta lo hecho desde Nexu. */
+export function copilotMonth(usage: UsageRecord[]): {
+  used: number
+  turns: number
+  next: Date
+  models: Array<[string, { premium: number; turns: number; tokens: number }]>
+} {
+  const n = new Date()
+  const from = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)
+  const next = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1))
+  const rs = usage.filter((r) => r.provider === 'copilot' && r.ts >= from)
+  const byModel = new Map<string, { premium: number; turns: number; tokens: number }>()
+  for (const r of rs) {
+    const m = byModel.get(r.model || '(desconocido)') ?? { premium: 0, turns: 0, tokens: 0 }
+    m.premium += r.premium ?? 0
+    m.turns += 1
+    m.tokens += r.input + r.output + r.cacheCreate
+    byModel.set(r.model || '(desconocido)', m)
+  }
+  return { used: rs.reduce((a, r) => a + (r.premium ?? 0), 0), turns: rs.length, next, models: [...byModel.entries()].sort((a, b) => b[1].premium - a[1].premium) }
+}
+
 /** Botón ↻: consulta a Claude Code los límites actuales de la cuenta (no depende de que haya un chat abierto). */
 export function RefreshLimits(): ReactNode {
   const ui = useUi()
+  const db = useDB()
+  const lock = activeProvider(db.settings) === 'copilot' ? NO_COPILOT : undefined
   const [busy, setBusy] = useState(false)
   const refresh = async (): Promise<void> => {
     setBusy(true)
@@ -76,7 +101,7 @@ export function RefreshLimits(): ReactNode {
     if (ok) ui.toast('Límites actualizados')
   }
   return (
-    <button className="btn sm refresh-limits" disabled={busy} onClick={() => void refresh()} aria-label="Actualizar límites de la cuenta" title="Actualizar límites de la cuenta">
+    <button className="btn sm refresh-limits" disabled={busy || !!lock} onClick={() => void refresh()} aria-label="Actualizar límites de la cuenta" title={lock ?? 'Actualizar límites de la cuenta'}>
       <G n="reset" size={13} /> {busy ? 'Actualizando…' : 'Actualizar'}
     </button>
   )
@@ -110,23 +135,7 @@ export function Usage(): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db.usage])
 
-  // Copilot: las solicitudes premium se reinician cada mes (el 1.º a las 00:00 UTC)
-  const cop = useMemo(() => {
-    const n = new Date()
-    const from = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)
-    const next = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1))
-    const rs = db.usage.filter((r) => r.provider === 'copilot' && r.ts >= from)
-    const byModel = new Map<string, { premium: number; turns: number; tokens: number }>()
-    for (const r of rs) {
-      const m = byModel.get(r.model || '(desconocido)') ?? { premium: 0, turns: 0, tokens: 0 }
-      m.premium += r.premium ?? 0
-      m.turns += 1
-      m.tokens += r.input + r.output + r.cacheCreate
-      byModel.set(r.model || '(desconocido)', m)
-    }
-    return { used: rs.reduce((a, r) => a + (r.premium ?? 0), 0), turns: rs.length, next, models: [...byModel.entries()].sort((a, b) => b[1].premium - a[1].premium) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db.usage])
+  const cop = useMemo(() => copilotMonth(db.usage), [db.usage])
   const quota = db.settings.copilotQuota
   const left = quota > 0 ? Math.max(0, quota - cop.used) : null
   const copPct = quota > 0 ? Math.min(100, Math.round((cop.used / quota) * 100)) : 0

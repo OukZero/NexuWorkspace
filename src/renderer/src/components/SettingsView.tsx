@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import type { CommandPolicy, MiniFormat, OpenMode, Settings, SummaryMode, TerminalKind, TerminalMode } from '../../../shared/types'
+import type { CommandPolicy, MiniFormat, OpenMode, Provider, Settings, SummaryMode, TerminalKind, TerminalMode } from '../../../shared/types'
+import { NO_COPILOT, providerName } from '../../../shared/provider'
 import { useDB } from '../store'
 import { useUi } from '../ui'
 import { Select } from './Select'
@@ -222,6 +223,7 @@ export function SettingsView(): ReactNode {
       updateToken: (s.updateToken ?? '').trim(),
       autocompactTokens: Number(s.autocompactTokens) >= 100_000 ? Math.min(1_000_000, Math.round(Number(s.autocompactTokens))) : 0,
       defaultChatModel: (s.defaultChatModel || '').trim(),
+      defaultProvider: s.defaultProvider ?? 'claude',
       contextWarnTokens: Math.max(10_000, Number(s.contextWarnTokens) || 100_000),
       contextCriticalTokens: Math.max(20_000, Number(s.contextCriticalTokens) || 160_000),
       notifyOnDone: s.notifyOnDone,
@@ -256,7 +258,6 @@ export function SettingsView(): ReactNode {
 
   return (
     <>
-      <h1>Ajustes</h1>
       <div className="settings">
         <nav className="settings-nav" aria-label="Secciones de ajustes">
           <div className="settings-tabs">
@@ -312,7 +313,7 @@ export function SettingsView(): ReactNode {
                 />
               </div>
               <div style={wide}>
-                <label>Resumen automático de lo hecho en Claude (al pausar, detener o completar)</label>
+                <label>Resumen automático de lo hecho en {providerName(s.defaultProvider)} (al pausar, detener o completar)</label>
                 <Select
                   value={s.summaryMode}
                   onChange={(v) => set('summaryMode', v as SummaryMode)}
@@ -325,7 +326,7 @@ export function SettingsView(): ReactNode {
               </div>
               <div style={wide}>
                 <Toggle checked={s.notifyOnDone} onChange={(v) => set('notifyOnDone', v)}>
-                  Avisarme con una notificación cuando Claude termine (si la app no está en primer plano)
+                  Avisarme con una notificación cuando {providerName(s.defaultProvider)} termine (si la app no está en primer plano)
                 </Toggle>
               </div>
               <div style={wide}>
@@ -352,6 +353,20 @@ export function SettingsView(): ReactNode {
             >
             <div className="grid2">
               <div>
+                <label>Proveedor de las conversaciones nuevas</label>
+                <Select
+                  ariaLabel="Proveedor de las conversaciones nuevas"
+                  value={s.defaultProvider ?? 'claude'}
+                  onChange={(v) => set('defaultProvider', v as Provider)}
+                  options={[
+                    { value: 'claude', label: 'Claude Code' },
+                    { value: 'copilot', label: 'GitHub Copilot' },
+                    { value: 'gemini', label: 'Gemini (clave de API)' }
+                  ]}
+                />
+                <div className="meta">Solo afecta a las pestañas nuevas; las existentes mantienen su proveedor.</div>
+              </div>
+              <div>
                 <label>Comando de Claude (resumen IA y modo PowerShell)</label>
                 <input value={s.claudeCmd} onChange={(e) => set('claudeCmd', e.target.value)} />
               </div>
@@ -367,6 +382,7 @@ export function SettingsView(): ReactNode {
               <div>
                 <label>Solicitudes premium mensuales de Copilot (0 = sin definir)</label>
                 <input type="number" min={0} step={50} value={s.copilotQuota} onChange={(e) => set('copilotQuota', e.target.valueAsNumber || 0)} />
+                <div className="meta">Pon las solicitudes que incluye tu plan. Solo se cuentan las hechas desde esta app; el resto, en la cuenta de GitHub.</div>
               </div>
               <div>
                 <label>Modelos de Copilot en el selector (uno por línea)</label>
@@ -378,7 +394,7 @@ export function SettingsView(): ReactNode {
             <Card icon="datos" title="Reuniones" sub="Transcripción en tu equipo">
             <div className="grid2">
               <div style={wide} className="meta">
-                La voz se transcribe localmente con whisper.cpp, que viene integrado en la app: el audio no sale de tu equipo. Solo el texto se envía a Claude para redactar el resumen. La primera transcripción descarga el modelo (ggml-small, ~465 MB). Los dos campos siguientes son opcionales: déjalos vacíos para usar lo integrado.
+                La voz se transcribe localmente con whisper.cpp, que viene integrado en la app: el audio no sale de tu equipo. Solo el texto se envía a {providerName(s.defaultProvider)} para redactar el resumen. La primera transcripción descarga el modelo (ggml-small, ~465 MB). Los dos campos siguientes son opcionales: déjalos vacíos para usar lo integrado.
               </div>
               <MeetingsStorageSettings s={s} set={set} />
               <div>
@@ -476,7 +492,7 @@ export function SettingsView(): ReactNode {
                 <div className="meta" style={{ marginBottom: 8 }}>
                   Capacidades extra de Claude publicadas por Anthropic (documentos, diseño, pruebas…). Se administran en una ventana aparte.
                 </div>
-                <button className="btn" onClick={() => void window.api.call('window:skills')}>
+                <button className="btn" disabled={(s.defaultProvider ?? 'claude') === 'copilot'} title={(s.defaultProvider ?? 'claude') === 'copilot' ? NO_COPILOT : undefined} onClick={() => void window.api.call('window:skills')}>
                   Abrir catálogo de skills
                 </button>
               </div>

@@ -51,6 +51,7 @@ function Row({ f, dir, side, selected, onSelect, actions }: { f: GitFile; dir: s
 export function GitView({ taskId }: { taskId: string }): ReactNode {
   const db = useDB()
   const ui = useUi()
+  // redacción de commits y PR por IA: con Copilot queda bloqueada (acción manual de Claude)
   const slotR = useTaskSlot()
   const slotL = useTaskSlotLeft()
   const task = findTask(db, taskId)
@@ -306,7 +307,7 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
             <button
               className="btn sm"
               disabled={!!busy}
-              title="Redacta título y descripción del PR a partir de los commits y el diff"
+              title={'Redacta título y descripción del PR a partir de los commits y el diff'}
               onClick={() => void act('descripción', () => window.api.call('git:prText', dir, taskId).then(setPrDraft), 'Descripción lista: cópiala al PR')}
             >
               {busy === 'descripción' ? '✦ Redactando…' : '✦ Descripción del PR'}
@@ -549,8 +550,8 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
                   !staged.length && !changes.length
                     ? 'No hay cambios que describir'
                     : staged.length
-                      ? 'Claude redacta el mensaje a partir de los cambios preparados'
-                      : 'Nada preparado: Claude describirá todos los cambios (puedes prepararlos después)'
+                      ? 'Se redacta el mensaje a partir de los cambios preparados'
+                      : 'Nada preparado: se describirán todos los cambios (puedes prepararlos después)'
                 }
                 onClick={() =>
                   void act(
@@ -560,7 +561,7 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
                   )
                 }
               >
-                {busy === 'redactando' ? '✦ Redactando…' : '✦ Generar con Claude'}
+                {busy === 'redactando' ? '✦ Redactando…' : '✦ Generar con IA'}
               </button>
               <span className="grow" />
               <button className="btn sm primary" disabled={!!busy || !staged.length || !msg.trim()} title="Ctrl+Enter" onClick={commit}>

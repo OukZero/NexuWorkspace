@@ -19,7 +19,7 @@
   /* degradado del acento: más oscuro que el acento para que el texto blanco se lea (AA) */
   --grad: linear-gradient(135deg, color-mix(in srgb, var(--accent) 58%, #12123a), color-mix(in srgb, var(--accent) 38%, #6a22c8) 55%, color-mix(in srgb, var(--accent) 22%, #c23a86));
   --glow: color-mix(in srgb, var(--accent) 45%, transparent);
-  --r-card: 22px;
+  --r-card: calc(22px * var(--rs, 1));
 }
 html[data-theme="light"] {
   --gl: color-mix(in srgb, var(--panel) 72%, transparent);
@@ -151,7 +151,7 @@ html .topbar .now + .ib { margin-left: 0; }
 .subbar { display: flex; align-items: center; gap: 10px; padding: 0 24px 10px 16px; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
 .subbar-sp { flex: 1; }
 html .subbar .tabs { display: flex; align-items: center; gap: 4px; padding: 0; background: none; border: 0; overflow-x: auto; min-width: 0; flex: 0 1 auto; }
-html .subbar .tab { border: 1px solid transparent; border-radius: 11px; padding: 5px 11px; margin: 0; font-size: 12.5px; max-width: 220px; color: var(--muted); background: none; }
+html .subbar .tab { border: 1px solid transparent; border-radius: calc(11px * var(--rs, 1)); padding: 5px 11px; margin: 0; font-size: 12.5px; max-width: 220px; color: var(--muted); background: none; }
 html .subbar .tab:hover { background: var(--gl2); color: var(--text); }
 html .subbar .tab.active { background: var(--gl); border-color: var(--ln2); color: var(--text); padding-bottom: 5px; margin-bottom: 0; backdrop-filter: blur(12px); }
 html .subbar .tab.panel { display: none; }
@@ -1332,7 +1332,7 @@ html .wsp-h .wsp-sel.task { color: #d4bfff; border-color: color-mix(in srgb, var
 .sessp .ph b { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
 .sessp .ss { padding: 0; }
 .sessp .sl { padding: 8px 6px 4px; font-size: 10.5px; letter-spacing: .12em; font-weight: 650; color: var(--dim, var(--muted)); }
-.sessp .sess { padding: 11px 30px 11px 12px; border-radius: 12px; border: 1px solid transparent; }
+.sessp .sess { padding: 11px 30px 11px 12px; border-radius: calc(12px * var(--rs, 1)); border: 1px solid transparent; }
 .sessp .sess:hover { background: var(--panel2); }
 .sessp .sess.on { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .sessp .sess b { font-size: 13px; }
@@ -1355,10 +1355,10 @@ html .ch-title b { font-size: 14px; font-weight: 650; }
 .chat-head > .ib:hover { background: var(--raised); color: var(--text); }
 /* burbujas: ocupan hasta el 78 % del ancho, con quién habla y la hora arriba en pequeño */
 html .chatpane .msgs { padding: 6px 6px 0; gap: 14px; }
-html .chatpane .msg { max-width: 78%; padding: 12px 15px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); box-shadow: none; line-height: 1.6; }
+html .chatpane .msg { max-width: 78%; padding: 12px 15px; border-radius: calc(14px * var(--rs, 1)); background: var(--panel2); border: 1px solid var(--line); box-shadow: none; line-height: 1.6; }
 html .chatpane .msg.user { align-self: flex-end; background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
 html .chatpane .msg.user :not(pre) > code { background: var(--raised); color: #c9bfff; }
-html .chatpane .msg.assistant { align-self: flex-start; max-width: 78%; padding: 12px 15px; background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+html .chatpane .msg.assistant { align-self: flex-start; max-width: 78%; padding: 12px 15px; background: var(--panel2); border: 1px solid var(--line); border-radius: calc(14px * var(--rs, 1)); box-shadow: none; }
 html .chatpane .msg.system { align-self: stretch; max-width: 100%; }
 .chatpane .mhead { gap: 8px; margin: 0 0 6px; padding: 0; border: 0; font-size: 11.5px; color: var(--dim, var(--muted)); }
 .chatpane .mav { width: auto; height: auto; border: 0; border-radius: 0; background: none; color: #c9a4ff; }
@@ -1375,7 +1375,7 @@ html .chatpane .ch-av.me { color: var(--muted); background: var(--raised); borde
 /* compositor neutro */
 html .chatpane .suggest { padding: 0 6px; margin-top: 6px; gap: 6px; }
 html .chatpane .suggest button { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel); color: var(--muted); font-size: 11.5px; font-weight: 500; }
-html .chatpane .composer.cbox { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line2); border-radius: 16px; background: var(--panel); backdrop-filter: none; }
+html .chatpane .composer.cbox { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line2); border-radius: calc(16px * var(--rs, 1)); background: var(--panel); backdrop-filter: none; }
 html .chatpane .composer.cbox textarea { padding: 0; min-height: 40px; border-radius: 0; }
 html .chatpane .cfoot { margin-top: 10px; padding: 0; gap: 8px; border: 0; border-radius: 0; background: none; }
 html .chatpane .cfoot .mini-sel, html .chatpane .cfoot .sel { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line2); background: var(--panel); color: var(--muted); font-size: 11.5px; font-weight: 500; }
@@ -1519,7 +1519,7 @@ html .chatpane .composer-hint { padding: 6px 6px 0; }
 /* Pestañas de las tareas abiertas: solo se ven dentro de «Chats» */
 html .subbar { gap: 10px; padding: 0 24px 12px 16px; }
 html .subbar .tabs { gap: 6px; padding: 2px 0; }
-html .subbar .tab { display: inline-flex; align-items: center; gap: 8px; max-width: 240px; padding: 6px 8px 6px 12px; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); font-size: 12.5px; font-weight: 550; backdrop-filter: none; }
+html .subbar .tab { display: inline-flex; align-items: center; gap: 8px; max-width: 240px; padding: 6px 8px 6px 12px; margin: 0; border: 1px solid var(--line); border-radius: calc(10px * var(--rs, 1)); background: var(--panel); color: var(--muted); font-size: 12.5px; font-weight: 550; backdrop-filter: none; }
 html .subbar .tab:hover { color: var(--text); background: var(--panel2); border-color: var(--line2); }
 html .subbar .tab.active { padding-bottom: 6px; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 html .subbar .tab.drop { border-color: var(--accent); }
@@ -1683,7 +1683,7 @@ html:is([data-preset="shutoki"], [data-preset="nexoclaro"]) {
   /* tonos más oscuros que los del icono para que el texto blanco sobre el degradado cumpla AA */
   --grad: linear-gradient(135deg, #0e7490 0%, #3b63e0 55%, #6d3fe0 100%);
   --glow: rgba(34, 211, 238, .38);
-  --r-card: 24px;
+  --r-card: calc(24px * var(--rs, 1));
   --g1: rgba(34, 211, 238, .16);
   --g2: rgba(139, 92, 246, .14);
   --g3: rgba(34, 211, 238, .06);
@@ -1764,6 +1764,10 @@ html[data-preset="nexoclaro"] .bc { border-color: var(--line); box-shadow: 0 1px
 /* enfoque */
 .hm-focus { text-align: center; }
 .hm-focus .eyebrow { text-align: left; }
+/* selector de la tarea en foco, a la derecha del rótulo */
+.hm-focus-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hm-focus-h .eyebrow { min-width: 0; }
+.hm-pick { max-width: 58%; min-width: 0; font-size: 12px; }
 .hm-ring { display: grid; place-items: center; margin: 14px 0 8px; }
 .hm-ring .tring b { font: 600 38px var(--mono, ui-monospace, 'Cascadia Code', Consolas, monospace); letter-spacing: -.02em; }
 .hm-ring .tring small { font-size: 12.5px; margin-top: 2px; }
@@ -1972,3 +1976,43 @@ html .topnav .ib .bd { position: absolute; top: 7px; right: 8px; width: 8px; hei
 .files-side, .files-main { min-height: 0; }
 .files-tree { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .code-host .cm-scroller { overflow: auto; }
+
+/* Funciones solo de Claude con Copilot activo: atenuadas, en gris y con candado (llevan el tooltip «No es posible utilizar…»). */
+button[title^="No es posible utilizar"], [role="menuitem"][title^="No es posible utilizar"] { opacity: .42 !important; filter: grayscale(1); cursor: not-allowed !important; box-shadow: none !important; }
+button[title^="No es posible utilizar"]::after, [role="menuitem"][title^="No es posible utilizar"]::after { content: "🔒"; font-size: .78em; margin-left: 6px; filter: none; opacity: 1; }
+.tn-i[title^="No es posible utilizar"]::after, .navrail button[title^="No es posible utilizar"]::after { margin-left: 3px; font-size: .65em; }
+
+/* Editar tarea: cabecera con ✕, secciones plegables y pie fijo */
+.tm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; position: sticky; top: 0; z-index: 2; margin: 0 0 10px; padding: 0 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.tm-head h2 { margin: 0; flex: 1 1 auto; white-space: nowrap; }
+.tm-x { flex: 0 0 auto; margin-left: auto; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 14px; cursor: pointer; line-height: 1; }
+.tm-x:hover { color: var(--text, #fff); background: rgba(255,255,255,.08); }
+.tm-sec { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px 12px; }
+.tm-sec > summary { cursor: pointer; padding: 10px 0; font-weight: 600; font-size: 13px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.tm-sec > summary::-webkit-details-marker { display: none; }
+.tm-sec > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.tm-sec[open] > summary::before { transform: rotate(90deg); }
+.dialog .foot { position: sticky; bottom: -22px; margin: 14px -22px -22px; padding: 12px 22px; background: var(--panel); border-top: 1px solid var(--line); }
+/* Riel: separador fino entre grupos del menú */
+.tn-items .tn-gsep { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 4px; background: var(--ln2, var(--line)); align-self: center; }
+.navrail .tn-items .tn-gsep { display: none; }
+/* Título de cada grupo en el riel; plegado, queda solo una línea */
+.tn-glabel { display: none; }
+.navrail .tn-items .tn-glabel { display: block; flex: 0 0 auto; margin: 12px 14px 4px; padding-top: 10px; border-top: 1px solid var(--ln2, var(--line)); font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.navrail .tn-items .tn-glabel:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
+.navrail[data-folded="true"] .tn-items .tn-glabel { font-size: 0; height: 0; padding: 0; margin: 8px 18px; }
+.navrail[data-folded="true"] .tn-items .tn-glabel:first-child { margin: 0; border-top: 0; }
+
+/* Panel de perfil y configuración: cabecera, accesos rápidos y secciones plegables */
+.pm-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px 4px; }
+.pm-quick button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s; }
+.pm-quick button > span, .pm-quick button > svg { font-size: 17px; line-height: 1; color: var(--accent); }
+.pm-quick button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel2)); }
+.pm-quick button:active { transform: scale(.97); }
+.pmenu .pm-sec { padding: 0; }
+.pmenu .pm-sec > summary { display: flex; align-items: center; justify-content: space-between; padding: 12px 2px; cursor: pointer; list-style: none; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); user-select: none; }
+.pmenu .pm-sec > summary::-webkit-details-marker { display: none; }
+.pmenu .pm-sec > summary::after { content: '▸'; font-size: 11px; transition: transform .15s; }
+.pmenu .pm-sec[open] > summary::after { transform: rotate(90deg); }
+.pmenu .pm-sec > summary:hover { color: var(--text); }
+.pmenu .pm-in { padding: 0 0 14px; }

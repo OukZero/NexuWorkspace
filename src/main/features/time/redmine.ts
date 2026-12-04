@@ -47,8 +47,8 @@ export function shortComment(notes: string[]): string {
   if (!clean.length) return ''
   const full = clean.join(' · ')
   if (full.length <= COMMENT_MAX) return full
-  const per = Math.max(20, Math.floor(COMMENT_MAX / clean.length) - 3)
-  const cut = (s: string): string => (s.length <= per ? s : s.slice(0, per - 3).replace(/\s+\S*$/, '') + '...')
+  // notas enteras (nada de recortar cada una a 3 palabras): se muestran las primeras que quepan y el resto va en « +N más»
+  const cut = (s: string): string => (s.length <= COMMENT_MAX - 14 ? s : s.slice(0, COMMENT_MAX - 17).replace(/\s+\S*$/, '') + '...')
   const RESERVE = 14 // espacio para « · +N más»
   let out = ''
   let shown = 0

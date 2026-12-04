@@ -6,6 +6,11 @@ import path from 'path'
 import { spawn } from 'child_process'
 import type { ChatMessage, SummaryMode } from '../../../shared/types'
 import { clip } from '../../../shared/util'
+import { activeProvider } from '../../../shared/provider'
+import { getDb, commit } from '../../db'
+import { childEnv } from '../../childEnv'
+import { copilotDeny } from '../../permissions'
+import { buildInvocation, readUsage, type CopilotEvent } from './copilot'
 
 const projectsDir = (): string => path.join(os.homedir(), '.claude', 'projects')
 const encodeFolder = (f: string): string => f.replace(/[^a-zA-Z0-9]/g, '-')
@@ -117,6 +122,81 @@ function toolLine(name: string, input: Record<string, unknown>): string {
   return `${TOOL_LABEL[name] ?? name}${target ? ' ' + clip(target.replace(/\\/g, '/').split('/').slice(-2).join('/'), 60) : ''}`
 }
 
+/** Modelos de Claude («haiku», «sonnet»…) → su equivalente de Anthropic en Copilot. Otros nombres se pasan tal cual. */
+function copilotModel(model: string | null): string | undefined {
+  const map: Record<string, string> = { haiku: 'claude-haiku-5.5', sonnet: 'claude-sonnet-5.5', opus: 'claude-opus-5.5' }
+  return model ? (map[model] ?? (model.startsWith('claude-') ? model : undefined)) : undefined
+}
+
+/** Llamada de una sola respuesta con la CLI de Copilot (solo lectura, sin herramientas de escritura). Registra las solicitudes premium. */
+function askCopilot(prompt: string, timeoutMs: number, model: string | null, readDir?: string, run?: AskRun): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (run?.signal?.aborted) return reject(new Error('Cancelado'))
+    const db = getDb()
+    const m = copilotModel(model)
+    const inv = buildInvocation({
+      cmd: db.settings.copilotCmd.trim() || 'copilot',
+      prompt,
+      sessionId: null,
+      model: m,
+      allow: [],
+      deny: [...copilotDeny(), 'write', 'shell'],
+      addDirs: [run?.cwd, readDir].filter((d): d is string => !!d),
+      images: []
+    })
+    const child = spawn(inv.file, inv.argv, { cwd: run?.cwd ?? os.tmpdir(), windowsHide: true, env: childEnv() })
+    let buf = ''
+    let err = ''
+    let delta = ''
+    let final = ''
+    let finished = false
+    const end = (fn: () => void): void => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      run?.signal?.removeEventListener('abort', onAbort)
+      fn()
+    }
+    const timer = setTimeout(() => {
+      killTree(child)
+      end(() => reject(new Error('timeout')))
+    }, timeoutMs)
+    const onAbort = (): void => {
+      killTree(child)
+      end(() => reject(new Error('Cancelado')))
+    }
+    run?.signal?.addEventListener('abort', onAbort)
+    const onLine = (line: string): void => {
+      try {
+        const ev = JSON.parse(line) as CopilotEvent
+        if (ev.type === 'assistant.message_delta') delta += ev.data?.deltaContent ?? ''
+        else if (ev.type === 'assistant.message' && ev.data?.content?.trim()) final = ev.data.content.trim()
+      } catch {
+        /* línea que no es JSON */
+      }
+    }
+    child.stdout.on('data', (b: Buffer) => {
+      buf += b
+      const lines = buf.split('\n')
+      buf = lines.pop() ?? ''
+      lines.forEach(onLine)
+    })
+    child.stderr.on('data', (b: Buffer) => (err += b))
+    child.on('error', (e) => end(() => reject(e)))
+    child.on('close', (code) => {
+      if (buf.trim()) onLine(buf)
+      const u = readUsage(inv.usageFile)
+      if (u) {
+        db.usage.push({ ts: Date.now(), taskId: '', model: u.currentModel ?? m ?? '', input: u.tokenDetails?.input?.tokenCount ?? 0, output: u.tokenDetails?.output?.tokenCount ?? 0, cacheRead: u.tokenDetails?.cache_read?.tokenCount ?? 0, cacheCreate: u.tokenDetails?.cache_write?.tokenCount ?? 0, costUsd: 0, provider: 'copilot', premium: u.totalPremiumRequestCost ?? 0 })
+        commit()
+      }
+      const text = (final || delta).trim()
+      end(() => (text && !code ? resolve(text) : reject(new Error(err.trim() || 'Copilot no devolvió respuesta'))))
+    })
+    child.stdin.end()
+  })
+}
+
 export function askClaude(prompt: string, cmd: string, timeoutMs = 120000, model: string | null = 'haiku', edit?: { cwd: string; qa?: boolean }, readDir?: string, run?: AskRun): Promise<string> {
   return new Promise((resolve, reject) => {
     if (run?.signal?.aborted) return reject(new Error('Cancelado'))
@@ -188,8 +268,10 @@ function aiSummary(text: string, cmd: string): Promise<string> {
 export async function summarizeNotes(notes: string[], claudeCmd: string): Promise<string> {
   const list = [...new Set(notes.map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean))]
   const prompt =
-    'Escribe en español UNA sola frase corta (máx. 200 caracteres) que resuma el trabajo realizado según estas notas de tiempo de una misma tarea. ' +
-    'Tono neutro, apto para un comentario de imputación de horas. Responde SOLO con la frase, sin comillas ni viñetas.\n\n' +
+    'Escribe en español UN solo comentario preciso (una o dos frases, máx. 220 caracteres) para imputar horas, según estas notas de una misma tarea. ' +
+    'Di concretamente QUÉ se cambió o arregló (funcionalidad, pantalla o módulo), en pasado y tono neutro. ' +
+    'No enumeres las notas ni las mezcles en una lista: unifica lo que sea del mismo cambio y descarta repeticiones o ruido. ' +
+    'Sin frases genéricas como «trabajo en la tarea». Responde SOLO con el comentario, sin comillas ni viñetas.\n\n' +
     list.map((n) => '- ' + clip(n, 300)).join('\n')
   return clip((await askClaude(prompt, claudeCmd)).replace(/\s+/g, ' ').trim(), 240)
 }

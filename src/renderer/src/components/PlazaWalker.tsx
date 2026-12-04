@@ -76,18 +76,30 @@ function LegRect({ x, fill, L }: { x: number; fill: string; L: Look }): ReactNod
   )
 }
 
+/** Pierna de perfil articulada: muslo + espinilla con pivote en la rodilla (sentado, el muslo va hacia delante y la espinilla cae). */
+function SideLeg({ side, fill, L }: { side: 'l' | 'r'; fill: string; L: Look }): ReactNode {
+  const x = 27.5
+  const thigh = <rect x={x} y="66" width="9" height="13" rx="4" fill={fill} {...L.st} />
+  const shin = (
+    <g className="shin" style={{ transformBox: 'view-box', transformOrigin: `${x + 4.5}px 77px` }}>
+      <rect x={x} y="74" width="9" height="14" rx="4" fill={L.short ? L.skin : fill} {...L.st} />
+      {!L.short && <rect x={x + 1} y="75" width="7" height="6" fill={fill} />}
+      <Shoe x={26} w={12} toe={5} L={L} />
+    </g>
+  )
+  return (
+    <g className={`leg ${side}`}>
+      {L.short ? <>{shin}{thigh}</> : <>{thigh}{shin}</>}
+    </g>
+  )
+}
+
 function Legs({ view, L }: { view: View; L: Look }): ReactNode {
   if (view === 's')
     return (
       <>
-        <g className="leg l">
-          <LegRect x={27.5} fill={L.pants2} L={L} />
-          <Shoe x={26} w={12} toe={5} L={L} />
-        </g>
-        <g className="leg r">
-          <LegRect x={27.5} fill={L.pants} L={L} />
-          <Shoe x={26} w={12} toe={5} L={L} />
-        </g>
+        <SideLeg side="l" fill={L.pants2} L={L} />
+        <SideLeg side="r" fill={L.pants} L={L} />
       </>
     )
   return (
@@ -108,8 +120,13 @@ function Arm({ x, side, L, dim }: { x: number; side: 'l' | 'r'; L: Look; dim?: b
   const sleeve = dim ? L.o2 : L.o1
   return (
     <g className={`arm av-arm ${side}`}>
-      <rect x={x} y="48" width="8" height="19" rx="4" fill={sleeve} {...L.st} />
-      <circle cx={x + 4} cy="69" r="4" fill={L.skin} {...L.st} />
+      <rect x={x} y="48" width="8" height="13" rx="4" fill={sleeve} {...L.st} />
+      {/* antebrazo con su propio pivote en el codo: sentado se dobla hacia el teclado o el regazo */}
+      <g className="fore" style={{ transformBox: 'view-box', transformOrigin: `${x + 4}px 57px` }}>
+        <rect x={x} y="53" width="8" height="14" rx="4" fill={sleeve} {...L.st} />
+        <rect x={x + 1} y="54" width="6" height="8" fill={sleeve} />
+        <circle cx={x + 4} cy="69" r="4" fill={L.skin} {...L.st} />
+      </g>
     </g>
   )
 }

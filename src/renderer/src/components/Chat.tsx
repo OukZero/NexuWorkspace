@@ -106,11 +106,11 @@ function UserText({ text }: { text: string }): ReactNode {
 /** `slot`: en un panel del Espacio, el lugar de su cabecera donde van los controles del chat; `extraMenu`: opciones que el panel suma al menú «⋯». */
 export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string; embedded?: boolean; slot?: HTMLElement | null; extraMenu?: MenuItem[] }): ReactNode {
   const db = useDB()
+  // resúmenes y notas por IA: con Copilot no hay one-shot de Claude; quedan bloqueados con su tooltip
   const ui = useUi()
   const lay = useLayout()
   const taskSlot = useTaskSlot()
   const convs = useConvsPane()
-  const [cfgOpen, setCfgOpen] = useState(false)
   const chat = db.chats[convId]
   const taskId = chat?.taskId ?? ''
   const task = findTask(db, taskId)
@@ -428,7 +428,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
             { label: 'Aislar en una copia propia', icon: '⎇', hint: chat?.worktree ? 'Ya trabaja en una copia aislada' : chat?.sessionId || messages.length ? 'Solo en conversaciones nuevas, sin mensajes' : 'Rama y carpeta propias: varias conversaciones a la vez sin pisarse', disabled: !!chat?.worktree || !!chat?.sessionId || messages.length > 0 || running, onSelect: () => void isolate() },
             { label: 'Revisar código de la rama', icon: '🔍', hint: 'Revisión con IA y simulación, solo lectura', disabled: reviewing, onSelect: () => void review() },
             { label: 'Guardar nota de sesión', icon: '🗒', hint: 'Lo hecho, decidido y pendiente, para retomar después', disabled: noting || running, onSelect: () => void saveNote() },
-            { label: 'Abrir en Claude Desktop', icon: '🖥', hint: 'Sesión nueva con el prompt de la tarea', onSelect: () => void desktop() },
+            { label: 'Abrir en Claude Desktop', icon: '🖥', hint: provider === 'claude' ? 'Sesión nueva con el prompt de la tarea' : `No es posible utilizar esta funcionalidad con ${ai} por defecto`, disabled: provider !== 'claude', onSelect: () => void desktop() },
             { label: 'Continuar en terminal', icon: '⏎', hint: 'Retoma esta conversación con claude --resume', onSelect: () => void continueInTerminal() },
             { kind: 'sep' },
             { label: 'Reiniciar conversación', icon: '↺', danger: true, onSelect: () => void reset() }
@@ -669,9 +669,18 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               onKeyDown={onKey}
               onPaste={onPaste}
             />
-            {cfgOpen && (
-              <div className="cfg-row">
+            <div className="cfoot">
+              <button className="ib clip" title="Adjuntar archivos o fotos (también puedes pegar o arrastrar)" aria-label="Adjuntar" onClick={() => void pickFiles()}>
+                <G n="files" size={16} />
+              </button>
+              <button className={`cfg-btn${agentsOpen || agentTo ? ' on' : ''}`} title="Ver agentes del equipo y dirigirles el mensaje" aria-expanded={agentsOpen} onClick={() => setAgentsOpen((o) => !o)}>
+                🤖 {agentTo ? <span className="ag-chip" style={{ ['--c' as string]: agentTo.color }}>→ {agentTo.name}</span> : 'Agentes'}
+              </button>
+              {agentsOpen && <AgentsPanel value={agentTo?.id ?? ''} onPick={(a) => { setAgentTo(a); setAgentsOpen(false) }} onClose={() => setAgentsOpen(false)} />}
+              {chat?.kind !== 'design' && <ContextBar taskId={taskId} kinds={ctxKinds} onChange={setCtxKinds} terminalText={terminalText} />}
+            <div className="cfg-row inline">
                 {chat?.kind !== 'design' && (
+                  <label className="cfg-field"><span>Proveedor</span>
                   <Select
                     className="mini-sel"
                     ariaLabel="Proveedor"
@@ -685,9 +694,11 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                       { value: 'gemini', label: 'Gemini (clave de API)' }
                     ]}
                   />
+                  </label>
                 )}
-                <ProfileSelect convId={convId} />
+                <label className="cfg-field"><span>Perfil</span><ProfileSelect convId={convId} /></label>
                 {chat?.kind !== 'review' && (
+                  <label className="cfg-field"><span>Modo</span>
                   <Select
                     className="mini-sel mode-sel"
                     ariaLabel="Modo"
@@ -701,37 +712,22 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                       { value: 'ask', label: '🔐 Ask' }
                     ]}
                   />
+                  </label>
                 )}
-              </div>
-            )}
-            <div className="cfoot">
-              <button className="ib clip" title="Adjuntar archivos o fotos (también puedes pegar o arrastrar)" aria-label="Adjuntar" onClick={() => void pickFiles()}>
-                <G n="files" size={16} />
-              </button>
-              <button className={`cfg-btn${agentsOpen || agentTo ? ' on' : ''}`} title="Ver agentes del equipo y dirigirles el mensaje" aria-expanded={agentsOpen} onClick={() => setAgentsOpen((o) => !o)}>
-                🤖 {agentTo ? <span className="ag-chip" style={{ ['--c' as string]: agentTo.color }}>→ {agentTo.name}</span> : 'Agentes'}
-              </button>
-              {agentsOpen && <AgentsPanel value={agentTo?.id ?? ''} onPick={(a) => { setAgentTo(a); setAgentsOpen(false) }} onClose={() => setAgentsOpen(false)} />}
-              {chat?.kind !== 'design' && <ContextBar taskId={taskId} kinds={ctxKinds} onChange={setCtxKinds} terminalText={terminalText} />}
-              <button
-                className={`cfg-btn${cfgOpen ? ' on' : ''}`}
-                title="Proveedor, perfil y modo de esta conversación"
-                aria-expanded={cfgOpen}
-                onClick={() => setCfgOpen((o) => !o)}
-              >
-                {ai} · {chat?.mode === 'agent' ? 'Agent' : chat?.mode === 'ask' ? 'Ask' : 'Según Ajustes'} <G n="more" size={13} />
-              </button>
-              <Select
-                className="mini-sel"
-                ariaLabel="Modelo"
-                disabled={running}
-                value={chat?.model ?? ''}
-                onChange={(v) => void ui.run('chat:config', convId, { model: v })}
-                options={modelOptions}
-                menuMinWidth={220}
-                searchable
-                creatable
-              />
+                <label className="cfg-field"><span>Modelo</span>
+                  <Select
+                    className="mini-sel"
+                    ariaLabel="Modelo"
+                    disabled={running}
+                    value={chat?.model ?? ''}
+                    onChange={(v) => void ui.run('chat:config', convId, { model: v })}
+                    options={modelOptions}
+                    menuMinWidth={220}
+                    searchable
+                    creatable
+                  />
+                </label>
+            </div>
               <span className="cfoot-sp" />
               {running && <span className="cfoot-run">{ai} está respondiendo…</span>}
               <button

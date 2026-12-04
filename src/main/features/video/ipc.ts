@@ -5,6 +5,7 @@ import { app, net, protocol, shell } from 'electron'
 import { pathToFileURL } from 'url'
 import { api } from '../../api'
 import { broadcast, getDb } from '../../db'
+import { claudeOnly } from '../../../shared/provider'
 import { notify } from '../../notify'
 import { askClaude } from '../ai/summary'
 import type { VideoLogin, VideoProject, VideoStep } from '../../../shared/types'
@@ -103,6 +104,7 @@ async function withRun<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
 export function registerVideoIpc(): void {
   api('video:script', (input) =>
     withRun(async (signal) => {
+      claudeOnly(getDb().settings) // el guion lo escribe Claude
       const url = checkUrl(input.url)
       const goal = input.goal.trim()
       if (!goal) throw new Error('Describe la funcionalidad que quieres mostrar.')
