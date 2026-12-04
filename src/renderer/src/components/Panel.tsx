@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { GitCommit, LimitWindow, Task } from '../../../shared/types'
+import { activeProvider, providerName } from '../../../shared/provider'
 import { workFolder } from '../../../shared/util'
 import { usePomodoro } from '../pomodoro'
 import { activeEntry, findTask, msToday, taskMs, useDB, useNow } from '../store'
@@ -12,10 +13,14 @@ import { DayTimeline } from './DayTimeline'
 import { meetingMs, useCalendar } from '../calendar'
 import { G } from './glyphs'
 import { Arc, weekPace } from './Gauges'
-import { RefreshLimits } from './Usage'
+import { RefreshLimits, copilotMonth } from './Usage'
 import { DEFAULT_LAYOUT, HomeGrid, WIDGETS, loadLayout, newWidget, saveLayout, settle } from './HomeGrid'
 import type { WItem, WType } from './HomeGrid'
 import { ChartWidget } from './HomeWidgets'
+import { Select } from './Select'
+
+/** Tarea elegida a mano para «Enfoque ahora» (vacía = automática). Es una preferencia de esta pantalla, como el diseño de los widgets. */
+const FOCUS_KEY = 'shutoki.focusTask'
 
 const h1 = (ms: number): string => (ms / 3600000).toFixed(2).replace('.', ',')
 const pctOf = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 100)
@@ -56,6 +61,13 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
   const [layout, setLayout] = useState<WItem[]>(loadLayout)
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [pinned, setPinned] = useState<string>(() => {
+    try {
+      return localStorage.getItem(FOCUS_KEY) ?? ''
+    } catch {
+      return ''
+    }
+  })
 
   useEffect(() => {
     input.current?.focus({ preventScroll: true })
@@ -63,7 +75,21 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
 
   const work = db.tasks.filter(isWorkTask)
   const run = activeEntry(db)
-  const focus: Task | undefined = findTask(db, run?.taskId ?? db.paused) ?? work.find((t) => t.status === 'doing') ?? work.find((t) => t.status === 'today')
+  const pinnedTask = pinned ? work.find((t) => t.id === pinned && t.status !== 'done') : undefined
+  const focus: Task | undefined = pinnedTask ?? findTask(db, run?.taskId ?? db.paused) ?? work.find((t) => t.status === 'doing') ?? work.find((t) => t.status === 'today')
+  const pickFocus = (id: string): void => {
+    setPinned(id)
+    try {
+      if (id) localStorage.setItem(FOCUS_KEY, id)
+      else localStorage.removeItem(FOCUS_KEY)
+    } catch {
+      /* sin almacenamiento: la elección dura lo que la pantalla */
+    }
+  }
+  const focusOptions = [
+    { value: '', label: 'Automática (en marcha o la primera de hoy)' },
+    ...work.filter((t) => t.status !== 'done').map((t) => ({ value: t.id, label: workFolder(t, db.groups) ? t.title : `${t.title} · sin carpeta` }))
+  ]
   const isRunning = !!run && run.taskId === focus?.id
   const todayKey = dayKey(new Date())
   const todays = work.filter((t) => t.status === 'today' || t.status === 'doing' || (t.status === 'done' && t.doneAt && dayKey(new Date(t.doneAt)) === todayKey))
@@ -221,7 +247,12 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
 
   const focusEl = (
         <section className="bc hm-focus">
-          <div className="eyebrow">Enfoque ahora</div>
+          <div className="hm-focus-h">
+            <div className="eyebrow">Enfoque ahora</div>
+            {focusOptions.length > 1 && (
+              <Select className="hm-pick" ariaLabel="Tarea en foco" title="Elige la tarea en la que te enfocas. No hace falta que tenga carpeta." value={pinned} options={focusOptions} searchable onChange={pickFocus} />
+            )}
+          </div>
           {focus ? (
             <>
               <div className="hm-ring">
@@ -244,6 +275,7 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
                     {baseName(folder)}
                   </span>
                 )}
+                {!folder && <span className="tag">sin carpeta</span>}
                 {focus.project && focus.project !== baseName(folder) && <span className="tag">{focus.project}</span>}
                 {focus.client && <span className="tag">{focus.client}</span>}
               </div>
@@ -263,10 +295,10 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
                 <button className="btn" disabled={!run} onClick={() => void ui.run('timer:stop')}>
                   <G n="stop" size={14} /> Detener
                 </button>
-                <button className="btn" onClick={() => ui.openTerminal(focus.id)}>
+                <button className="btn" disabled={!folder} title={folder ? undefined : 'Asigna una carpeta a la tarea para abrir la terminal'} onClick={() => ui.openTerminal(focus.id)}>
                   <G n="terminal" size={15} /> Terminal
                 </button>
-                <button className="btn" onClick={() => void ui.run('vscode:open', focus.folder)}>
+                <button className="btn" disabled={!folder} title={folder ? undefined : 'Asigna una carpeta a la tarea para abrir el código'} onClick={() => void ui.run('vscode:open', folder)}>
                   <G n="code" size={15} /> Código
                 </button>
               </div>
@@ -360,19 +392,50 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
         </div>
   )
 
+  // Con Copilot la tarjeta muestra las solicitudes premium del mes (no hay límites de ventana que consultar)
+  const provider = activeProvider(db.settings)
+  const copilot = provider === 'copilot'
+  const cop = copilot ? copilotMonth(db.usage) : null
+  const copQuota = db.settings.copilotQuota
+  const copLeft = cop && copQuota > 0 ? Math.max(0, copQuota - cop.used) : null
+  const copPct = cop && copQuota > 0 ? Math.min(100, Math.round((cop.used / copQuota) * 100)) : 0
+
   const aiEl = (
         <section className="bc hm-ai">
           <div className="card-h">
-            <span className="eyebrow">Uso de la IA</span>
-            <span className="upd">{db.limits ? new Date(db.limits.updatedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
-            <RefreshLimits />
+            <span className="eyebrow">Uso de la IA · {providerName(provider)}</span>
+            {!copilot && <span className="upd">{db.limits ? new Date(db.limits.updatedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : ''}</span>}
+            {!copilot && <RefreshLimits />}
           </div>
-          <div className="hm-gauges">
-            <Arc label="Sesión · 5 h" w={db.limits?.fiveHour} />
-            <Arc label="Semana · 7 d" w={db.limits?.sevenDay} />
-          </div>
-          {!db.limits && <div className="meta">Aparece tras la primera respuesta de Claude. Copilot no informa estos límites.</div>}
-          {pace && (
+          {cop ? (
+            <>
+              <div className="hm-cop">
+                <b>
+                  {cop.used}
+                  {copQuota > 0 ? ` / ${copQuota}` : ''}
+                </b>{' '}
+                <span className="meta">solicitudes premium este mes</span>
+                {copQuota > 0 && (
+                  <div className="ctx-bar big">
+                    <i style={{ width: `${copPct}%` }} />
+                  </div>
+                )}
+                <div className="meta">
+                  {copQuota > 0 ? `Quedan ${copLeft} · ` : 'Sin cuota configurada (Ajustes › IA) · '}se reinician el {cop.next.toLocaleDateString('es', { day: 'numeric', month: 'short' })}
+                </div>
+              </div>
+              <div className="meta">Solo cuenta lo hecho desde Nexu; el resto está en tu cuenta de GitHub.</div>
+            </>
+          ) : (
+            <>
+              <div className="hm-gauges">
+                <Arc label="Sesión · 5 h" w={db.limits?.fiveHour} />
+                <Arc label="Semana · 7 d" w={db.limits?.sevenDay} />
+              </div>
+              {!db.limits && <div className="meta">Aparece tras la primera respuesta de Claude.</div>}
+            </>
+          )}
+          {pace && !copilot && (
             <div className={`pace${pace.pct >= 100 ? ' over' : ''}`}>
               Cerrarás la semana en <b>{Math.min(pace.pct, 999)} %</b>
               {pace.pct >= 100 ? ' · conviene bajar el ritmo o usar Haiku' : ''}

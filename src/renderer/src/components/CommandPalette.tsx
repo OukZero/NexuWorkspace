@@ -11,12 +11,15 @@ import { toggleFullscreen } from '../fullscreen'
 import { requestNote, useNotes } from '../notes'
 import { requestWeb } from '../webTabs'
 import { runLaunch } from './LaunchButton'
+import { NO_COPILOT, activeProvider } from '../../../shared/provider'
 
 interface Item {
   id: string
   group: string
   label: string
   hint?: string
+  /** motivo por el que la acción no está disponible con el proveedor activo */
+  locked?: string
   run: () => void
 }
 
@@ -55,6 +58,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }): ReactNode 
       onClose()
       fn()
     }
+    // acciones que dependen de Claude Code: con Copilot quedan bloqueadas
+    const noCopilot = activeProvider(db.settings) === 'copilot' ? NO_COPILOT : undefined
     const out: Item[] = [
       { id: 'a-new', group: 'Acciones', label: 'Nueva tarea', hint: 'Crear una tarea detallada', run: go(() => ui.editTask({})) },
       { id: 'a-help', group: 'Acciones', label: 'Ver atajos de teclado', hint: 'Ctrl+/', run: go(ui.openHelp) },
@@ -63,7 +68,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }): ReactNode 
       { id: 'a-look', group: 'Acciones', label: 'Personalizar apariencia…', hint: 'Temas, colores, tipografía, menú', run: go(() => { showSettingsTab('apariencia'); ui.go('settings') }) },
       ...savedLayouts().map((p) => ({ id: 'l-' + p.id, group: 'Acciones', label: `Disposición: ${p.name}`, hint: 'Paneles, terminal y modo foco', run: go(() => applyPreset(p)) })),
       { id: 'a-full', group: 'Acciones', label: 'Pantalla completa', hint: 'F11', run: go(() => void toggleFullscreen()) },
-      { id: 'a-skills', group: 'Acciones', label: 'Abrir catálogo de skills', run: go(() => void window.api.call('window:skills')) },
+      { id: 'a-skills', group: 'Acciones', label: 'Abrir catálogo de skills', locked: noCopilot, run: go(() => void window.api.call('window:skills')) },
       { id: 'a-assist', group: 'Acciones', label: 'Asistente: pídele algo con texto', hint: 'Ctrl+J', run: go(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true }))) },
       { id: 'a-note', group: 'Acciones', label: 'Nueva nota', run: go(() => { requestNote({ newForTask: '' }); ui.go('notes') }) },
       { id: 'a-wsp', group: 'Acciones', label: 'Abrir WhatsApp', run: go(() => ui.go('whatsapp')) },
@@ -114,7 +119,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }): ReactNode 
       setIdx((i) => Math.max(0, i - 1))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      shown[idx]?.run()
+      if (!shown[idx]?.locked) shown[idx]?.run()
     }
   }
 
@@ -129,7 +134,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }): ReactNode 
           return (
             <div key={it.id}>
               {head}
-              <button className={`pitem ${i === idx ? 'on' : ''}`} role="option" aria-selected={i === idx} onMouseEnter={() => setIdx(i)} onClick={it.run}>
+              <button className={`pitem ${i === idx ? 'on' : ''}`} role="option" aria-selected={i === idx} disabled={!!it.locked} title={it.locked} onMouseEnter={() => setIdx(i)} onClick={it.run}>
                 <span>{it.label}</span>
                 {it.hint && <small>{it.hint}</small>}
               </button>

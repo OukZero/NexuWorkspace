@@ -15,39 +15,63 @@ function ago(iso: string): string {
 
 /** Acceso al apartado social (cuenta propia en Supabase, distinta del acceso a la app). */
 function SocialLogin({ onDone }: { onDone: (s: SocialStatus) => void }): ReactNode {
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  // in: entrar · up: registro · code: código de confirmación · forgot: pedir código de recuperación · reset: código + contraseña nueva
+  const [mode, setMode] = useState<'in' | 'up' | 'code' | 'forgot' | 'reset'>('in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+
+  const go = (m: typeof mode, text = ''): void => { setMode(m); setMsg(text); setCode('') }
 
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
     setBusy(true)
     setMsg('')
     try {
-      onDone(mode === 'in' ? await window.api.call('social:signIn', email, password) : await window.api.call('social:signUp', email, password, name))
+      if (mode === 'in') onDone(await window.api.call('social:signIn', email, password))
+      else if (mode === 'up') {
+        const s = await window.api.call('social:signUp', email, password, name)
+        if (s.pending) go('code', 'Te enviamos un código al correo. Escríbelo aquí para activar la cuenta.')
+        else onDone(s)
+      } else if (mode === 'code') onDone(await window.api.call('social:verify', email, code))
+      else if (mode === 'forgot') {
+        await window.api.call('social:recover', email)
+        go('reset', 'Si el correo tiene cuenta, te enviamos un código. Escríbelo con tu contraseña nueva.')
+      } else onDone(await window.api.call('social:resetPassword', email, code, password))
     } catch (err) {
       setMsg((err as Error).message)
     }
     setBusy(false)
   }
 
+  const title = { in: 'Entra al apartado social', up: 'Crea tu cuenta social', code: 'Confirma tu correo', forgot: 'Recupera tu contraseña', reset: 'Elige una contraseña nueva' }[mode]
+  const cta = { in: 'Entrar', up: 'Crear cuenta', code: 'Confirmar', forgot: 'Enviar código', reset: 'Cambiar contraseña' }[mode]
+  const needsPass = mode === 'in' || mode === 'up' || mode === 'reset'
+  const needsCode = mode === 'code' || mode === 'reset'
+
   return (
     <form className="soc-login" onSubmit={(e) => void submit(e)}>
-      <h3>{mode === 'in' ? 'Entra al apartado social' : 'Crea tu cuenta social'}</h3>
-      <p className="soc-hint">Es una cuenta aparte del acceso a la app: la usan tus compañeros para verte y leerte.</p>
+      <h3>{title}</h3>
+      {mode === 'in' || mode === 'up' ? <p className="soc-hint">Es una cuenta aparte del acceso a la app: la usan tus compañeros para verte y leerte.</p> : null}
       {mode === 'up' && <input placeholder="Nombre visible" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required />}
       <input type="email" placeholder="Correo" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-      <input type="password" placeholder="Contraseña (mín. 6)" value={password} minLength={6} onChange={(e) => setPassword(e.target.value)} required autoComplete={mode === 'in' ? 'current-password' : 'new-password'} />
+      {needsCode && <input placeholder="Código del correo" value={code} inputMode="numeric" maxLength={10} onChange={(e) => setCode(e.target.value)} required autoComplete="one-time-code" />}
+      {needsPass && <input type="password" placeholder={mode === 'reset' ? 'Contraseña nueva (mín. 6)' : 'Contraseña (mín. 6)'} value={password} minLength={6} onChange={(e) => setPassword(e.target.value)} required autoComplete={mode === 'in' ? 'current-password' : 'new-password'} />}
       {msg && <div className="soc-msg">{msg}</div>}
       <button className="btn primary" disabled={busy}>
-        {busy ? 'Un momento…' : mode === 'in' ? 'Entrar' : 'Crear cuenta'}
+        {busy ? 'Un momento…' : cta}
       </button>
-      <button type="button" className="soc-link" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setMsg('') }}>
-        {mode === 'in' ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Entra'}
-      </button>
+      {mode === 'in' && <button type="button" className="soc-link" onClick={() => go('forgot')}>¿Olvidaste tu contraseña?</button>}
+      {mode === 'in' && <button type="button" className="soc-link" onClick={() => go('code')}>Tengo un código de confirmación</button>}
+      {(mode === 'in' || mode === 'up') && (
+        <button type="button" className="soc-link" onClick={() => go(mode === 'in' ? 'up' : 'in')}>
+          {mode === 'in' ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Entra'}
+        </button>
+      )}
+      {(mode === 'code' || mode === 'forgot' || mode === 'reset') && <button type="button" className="soc-link" onClick={() => go('in')}>Volver a entrar</button>}
     </form>
   )
 }

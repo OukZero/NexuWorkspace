@@ -76,6 +76,20 @@ function ClassicAvatar({ c, size = 150, live }: { c: TeamCharacter; size?: numbe
   return <CharFigure c={c} size={size} live={live} />
 }
 
+/** Cuadrícula de miniaturas (como el catálogo del editor de mapa): cada tarjeta dibuja al personaje con esa opción. `zoom` acerca la cámara a la cabeza (pelo, accesorios). */
+function ThumbGrid<T extends string>({ list, cur, on, base, key2, zoom }: { list: Array<[T, string]>; cur: T; on: (v: T) => void; base: TeamCharacter; key2: keyof TeamCharacter; zoom?: boolean }): ReactNode {
+  return (
+    <div className="tm-thumbs" role="listbox">
+      {list.map(([v, l]) => (
+        <button key={v} type="button" role="option" aria-selected={cur === v} className={`tm-thumb ${cur === v ? 'on' : ''}`} onClick={() => on(v)} title={l}>
+          <span className={`tm-th-art ${zoom ? 'zoom' : ''}`}><Avatar c={{ ...base, [key2]: v }} size={zoom ? 100 : 84} /></span>
+          <span className="tm-th-name">{l}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 const optsRow = <T extends string>(list: Array<[T, string]>, cur: T, on: (v: T) => void): ReactNode => (
   <div className="tm-opts">{list.map(([v, l]) => <button key={v} className={cur === v ? 'on' : ''} onClick={() => on(v)}>{l}</button>)}</div>
 )
@@ -97,7 +111,7 @@ const swatchRow = (list: string[], cur: string | undefined, on: (v: string) => v
 }
 
 /** Editor del personaje del usuario (vista previa, nombre, pestañas Cara/Pelo/Ropa). Lo usan el diálogo del Equipo y Apariencia. */
-export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; onChange: (p: Partial<TeamCharacter>) => void }): ReactNode {
+export function CharacterEditor({ char: ch, onChange, wide }: { char: TeamCharacter; onChange: (p: Partial<TeamCharacter>) => void; wide?: boolean }): ReactNode {
   const [tab, setTab] = useState<'cara' | 'pelo' | 'ropa'>('cara')
   const typing = useTyping()
   const field = (label: string, body: ReactNode): ReactNode => <div className="tm-field"><span className="tm-lbl">{label}</span>{body}</div>
@@ -111,8 +125,10 @@ export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; o
   }
   return (
     <>
+      <div className="tm-split">
+      <div className="tm-pane">
       <div className="tm-head">
-        <div className="tm-stage"><Avatar c={ch} size={92} live={typing ? 'type' : 'idle'} /></div>
+        <div className="tm-stage"><Avatar c={ch} size={wide ? 150 : 92} live={typing ? 'type' : 'idle'} /></div>
         <div className="tm-id">
           <div className="eyebrow">Tu personaje</div>
           <input className="tm-name" value={ch.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Nombre del personaje" />
@@ -120,6 +136,8 @@ export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; o
           <button className="btn sm tm-rand" onClick={random}>🎲 Aleatorio</button>
         </div>
       </div>
+      </div>
+      <div className="tm-main">
       {/* por pestañas: con tantas opciones, una sola columna se volvía interminable */}
       <div className="tm-subtabs" role="tablist">
         {(['cara', 'pelo', 'ropa'] as const).map((k) => (
@@ -136,11 +154,11 @@ export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; o
         {field('Vello facial', optsRow(FACIAL, ch.facial ?? 'ninguno', (facial) => onChange({ facial })))}
       </>}
       {tab === 'pelo' && <>
-        {field('Peinado', optsRow(HAIR, ch.hair, (hair) => onChange({ hair })))}
+        {field('Peinado', <ThumbGrid list={HAIR} cur={ch.hair} on={(hair) => onChange({ hair })} base={{ ...ch, gear: 'ninguno', gear2: 'ninguno' }} key2="hair" zoom />)}
         {field('Color de pelo', swatchRow(HAIR_COLORS, ch.hairColor ?? HAIR_COLOR, (hairColor) => onChange({ hairColor }), 'Pelo'))}
       </>}
       {tab === 'ropa' && <>
-        {field('Ropa', optsRow(OUTFIT, ch.outfit, (outfit) => onChange({ outfit })))}
+        {field('Ropa', <ThumbGrid list={OUTFIT} cur={ch.outfit} on={(outfit) => onChange({ outfit })} base={{ ...ch, gear: 'ninguno', gear2: 'ninguno' }} key2="outfit" />)}
         {field('Color de ropa', swatchRow(OUTFIT_COLORS, ch.outfitColor ?? OUTFIT_COLOR[ch.outfit], (outfitColor) => onChange({ outfitColor }), 'Ropa'))}
         {field('Pantalón', optsRow(PANTS, ch.pants ?? 'largo', (pants) => onChange({ pants })))}
         {field('Color del pantalón', swatchRow(PANTS_COLORS, ch.pantsColor ?? PANTS_COLORS[0]!, (pantsColor) => onChange({ pantsColor }), 'Pantalón'))}
@@ -148,11 +166,13 @@ export function CharacterEditor({ char: ch, onChange }: { char: TeamCharacter; o
         {field('Color del calzado', swatchRow(SHOE_COLORS, ch.shoesColor ?? ((ch.shoes ?? 'zapatillas') === 'zapatillas' ? SHOE_COLORS[0]! : SHOE_COLORS[1]!), (shoesColor) => onChange({ shoesColor }), 'Calzado'))}
         {field('Cinturón', optsRow(BELT, ch.belt ?? 'ninguno', (belt) => onChange({ belt })))}
         {(ch.belt ?? 'ninguno') !== 'ninguno' && field('Color del cinturón', swatchRow(BELT_COLORS, ch.beltColor ?? BELT_COLORS[0]!, (beltColor) => onChange({ beltColor }), 'Cinturón'))}
-        {field('Accesorio', optsRow(GEAR, ch.gear === 'barba' ? 'ninguno' : ch.gear, (gear) => onChange({ gear, gearColor: undefined })))}
+        {field('Accesorio', <ThumbGrid list={GEAR} cur={ch.gear === 'barba' ? 'ninguno' : ch.gear} on={(gear) => onChange({ gear, gearColor: undefined })} base={{ ...ch, gear2: 'ninguno', gear: 'ninguno' }} key2="gear" zoom />)}
         {ch.gear !== 'ninguno' && ch.gear !== 'barba' && GEAR_COLOR[ch.gear] && field('Color del accesorio', swatchRow(GEAR_COLORS, ch.gearColor ?? GEAR_COLOR[ch.gear]!, (gearColor) => onChange({ gearColor }), 'Accesorio'))}
-        {field('Segundo accesorio', optsRow(GEAR, ch.gear2 ?? 'ninguno', (gear2) => onChange({ gear2, gear2Color: undefined })))}
+        {field('Segundo accesorio', <ThumbGrid list={GEAR} cur={ch.gear2 ?? 'ninguno'} on={(gear2) => onChange({ gear2, gear2Color: undefined })} base={{ ...ch, gear: 'ninguno' }} key2="gear2" zoom />)}
         {ch.gear2 && ch.gear2 !== 'ninguno' && ch.gear2 !== 'barba' && GEAR_COLOR[ch.gear2] && field('Color del 2.º accesorio', swatchRow(GEAR_COLORS, ch.gear2Color ?? GEAR_COLOR[ch.gear2]!, (gear2Color) => onChange({ gear2Color }), '2.º accesorio'))}
       </>}
+      </div>
+      </div>
     </>
   )
 }

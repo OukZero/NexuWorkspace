@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DiagramType } from '../../../shared/types'
+import { useDB } from '../store'
 import { isVisual, normalizeModel, starterModel } from '../diagramModel'
 import type { VisualType } from '../diagramModel'
 import { DiagramCanvas } from './DiagramCanvas'
@@ -34,6 +35,8 @@ interface Props {
 
 /** Pizarra de diagramas de la llamada: el mismo editor del módulo Diagramas, sincronizado en directo entre quienes están en la sala. */
 export function PlazaBoard({ remote, onClose }: Props): ReactNode {
+  const db = useDB()
+  // el diagrama por texto lo genera Claude (una llamada bajo demanda): con Copilot queda bloqueado
   const [type, setType] = useState<VisualType>('flow')
   const [code, setCode] = useState(() => starterModel('flow'))
   const [rev, setRev] = useState(0)

@@ -125,6 +125,7 @@ export type TaskMode = 'chat' | 'design' | 'git' | 'files'
 
 /** Modos de la tarea: Chat, Diseño, Git y Archivos. */
 export function ModeSeg({ mode, onMode, designing }: { mode: TaskMode; onMode(m: TaskMode): void; designing?: boolean }): ReactNode {
+  const db = useDB()
   return (
     <div className="seg grad modeseg">
       <button className={mode === 'chat' ? 'on' : ''} onClick={() => onMode('chat')}>

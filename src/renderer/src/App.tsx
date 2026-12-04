@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { IpcChannels, Task } from '../../shared/types'
 import { workFolder } from '../../shared/util'
+import { NO_COPILOT, activeProvider } from '../../shared/provider'
+import { CLAUDE_ONLY_VIEWS } from './navDefs'
+import { EmptyState } from './components/EmptyState'
 import { AddEntryModal } from './components/AddEntryModal'
 import { ChatView } from './components/Chat'
 import { DiffModal } from './components/DiffModal'
@@ -553,6 +556,8 @@ export function App(): ReactNode {
   const Registered = view === 'social' ? undefined : VIEWS[view]
   let content: ReactNode
   if (view === 'social') content = null
+  else if (Registered && CLAUDE_ONLY_VIEWS.includes(view) && activeProvider(db.settings) === 'copilot')
+    content = <EmptyState kind="tasks" title="Módulo bloqueado" text={NO_COPILOT} />
   else if (Registered) content = <Registered />
   else if (view === 'chat') {
     content =

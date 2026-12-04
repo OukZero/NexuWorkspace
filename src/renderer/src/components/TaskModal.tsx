@@ -126,7 +126,12 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
 
   return (
     <div className="dialog">
-      <h2>{isNew ? 'Nueva tarea' : 'Editar tarea'}</h2>
+      <div className="tm-head">
+        <h2>{isNew ? 'Nueva tarea' : 'Editar tarea'}</h2>
+        <button className="tm-x" type="button" title="Cerrar sin guardar (Esc)" aria-label="Cerrar" onClick={ui.closeModal}>
+          ✕
+        </button>
+      </div>
       {isNew && taskTemplatesOf(db.settings).length > 0 && (
         <div className="tt-pick" role="group" aria-label="Tarea tipo">
           <span className="meta">Tipo:</span>
@@ -139,10 +144,44 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
       )}
       <label>Título</label>
       <input value={title} autoFocus onChange={(e) => setTitle(e.target.value)} />
-      <label>Descripción / contexto para Claude</label>
+      <label>Descripción / contexto para la IA</label>
       <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+      <div className="grid2">
+        <div>
+          <label>Prioridad</label>
+          <Select value={priority} onChange={(v) => setPriority(v as Priority)} options={Object.entries(PRIO).map(([k, v]) => ({ value: k, label: v }))} />
+        </div>
+        <div>
+          <label>Estado</label>
+          <Select value={status} onChange={(v) => setStatus(v as Status)} options={Object.entries(STATUS).map(([k, v]) => ({ value: k, label: v }))} />
+        </div>
+        <div>
+          <label>Estimación (horas)</label>
+          <input type="number" step="0.25" value={est} onChange={(e) => setEst(e.target.value)} />
+        </div>
+        <div>
+          <label>Repetir</label>
+          <Select value={recType} onChange={(v) => setRecType(v as RecurrenceType)} options={REC.map(([k, v]) => ({ value: k, label: v }))} />
+        </div>
+      </div>
+      {recType === 'weekly' && (
+        <div className="days" style={{ marginTop: 8 }}>
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+            <label key={d}>
+              <input
+                type="checkbox"
+                checked={days.includes(d)}
+                onChange={(e) => setDays((p) => (e.target.checked ? [...p, d] : p.filter((x) => x !== d)))}
+              />
+              {DOW[d]}
+            </label>
+          ))}
+        </div>
+      )}
+      <details className="tm-sec" open={subtasks.length > 0 || !!notes}>
+        <summary>Subtareas, notas y etiquetas</summary>
       <label>
-        Subtareas {subtasks.length > 0 && `(${subtasks.filter((s) => s.done).length}/${subtasks.length})`} · las pendientes se le pasan a Claude en el prompt
+        Subtareas {subtasks.length > 0 && `(${subtasks.filter((s) => s.done).length}/${subtasks.length})`} · las pendientes se le pasan a la IA en el prompt
       </label>
       <div className="subtasks">
         {subtasks.map((s) => (
@@ -176,6 +215,9 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
       <textarea style={{ minHeight: 70 }} value={notes} placeholder="Apuntes rápidos, enlaces, decisiones…" onChange={(e) => setNotes(e.target.value)} />
       <label>Etiquetas (separadas por coma)</label>
       <input value={tags} placeholder="urgente, bug, cliente-x" onChange={(e) => setTags(e.target.value)} />
+      </details>
+      <details className="tm-sec" open={!!(client || project || rmProject || rmIssue || folder)}>
+        <summary>Cliente, Redmine y carpeta</summary>
       {(!isNew || t.workDone) && (
         <>
           <label>Lo realizado (resumen del trabajo hecho)</label>
@@ -231,9 +273,12 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
           Elegir…
         </button>
       </div>
+      </details>
+      <details className="tm-sec" open={launch.length > 0 || groupIds.length > 0}>
+        <summary>Entorno y grupos de carpetas</summary>
       <label>Entorno de la tarea · se abre de un clic con el botón «Lanzar» (carpeta, navegador, Postman, base de datos…)</label>
       <LaunchEditor items={launch} onChange={setLaunch} />
-      <label>Grupos de carpetas con acceso para Claude{!folder.trim() && ' · sin carpeta propia, se trabaja en la primera carpeta con permiso de escritura del grupo'}</label>
+      <label>Grupos de carpetas con acceso para la IA{!folder.trim() && ' · sin carpeta propia, se trabaja en la primera carpeta con permiso de escritura del grupo'}</label>
       {db.groups.length ? (
         <div className="days" style={{ flexWrap: 'wrap' }}>
           {db.groups.map((g) => (
@@ -250,47 +295,16 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
       ) : (
         <div className="meta">Aún no hay grupos. Créalos en la sección «Carpetas».</div>
       )}
-      <div className="grid2">
-        <div>
-          <label>Prioridad</label>
-          <Select value={priority} onChange={(v) => setPriority(v as Priority)} options={Object.entries(PRIO).map(([k, v]) => ({ value: k, label: v }))} />
-        </div>
-        <div>
-          <label>Estado</label>
-          <Select value={status} onChange={(v) => setStatus(v as Status)} options={Object.entries(STATUS).map(([k, v]) => ({ value: k, label: v }))} />
-        </div>
-        <div>
-          <label>Estimación (horas)</label>
-          <input type="number" step="0.25" value={est} onChange={(e) => setEst(e.target.value)} />
-        </div>
-        <div>
-          <label>Repetir</label>
-          <Select value={recType} onChange={(v) => setRecType(v as RecurrenceType)} options={REC.map(([k, v]) => ({ value: k, label: v }))} />
-        </div>
-      </div>
-      {recType === 'weekly' && (
-        <div className="days" style={{ marginTop: 8 }}>
-          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-            <label key={d}>
-              <input
-                type="checkbox"
-                checked={days.includes(d)}
-                onChange={(e) => setDays((p) => (e.target.checked ? [...p, d] : p.filter((x) => x !== d)))}
-              />
-              {DOW[d]}
-            </label>
-          ))}
-        </div>
-      )}
+      </details>
       {(t.log ?? []).length > 0 && (
-        <>
-          <label>Historial de lo hecho (resúmenes de Claude)</label>
+        <details className="tm-sec">
+          <summary>Historial de lo hecho ({(t.log ?? []).length})</summary>
           {[...(t.log ?? [])].reverse().map((l, i) => (
             <div key={i} className="commit" style={{ marginBottom: 6 }}>
               {new Date(l.ts).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {l.text}
             </div>
           ))}
-        </>
+        </details>
       )}
       <div className="foot">
         {!isNew && (

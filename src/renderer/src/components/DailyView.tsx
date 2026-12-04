@@ -164,8 +164,8 @@ export function DailyView(): ReactNode {
         <button className="btn primary" onClick={() => void copy()}>
           Copiar
         </button>
-        <button className="btn" disabled={busy || !text.trim()} title="Claude lo reescribe de forma breve y clara, sin inventar nada" onClick={() => void polish()}>
-          {busy ? 'Redactando…' : '✦ Redactar con Claude'}
+        <button className="btn" disabled={busy || !text.trim()} title={'Se reescribe de forma breve y clara, sin inventar nada'} onClick={() => void polish()}>
+          {busy ? 'Redactando…' : '✦ Redactar con IA'}
         </button>
         {prev !== null && (
           <button

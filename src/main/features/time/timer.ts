@@ -2,6 +2,7 @@ import type { Entry } from '../../../shared/types'
 import { commit, getDb, uid } from '../../db'
 import { effectiveTask } from '../tasks/groups'
 import { summarize } from '../ai/summary'
+import { autoAiAllowed } from '../../../shared/provider'
 
 export const activeEntry = (): Entry | undefined => getDb().entries.find((e) => !e.end)
 
@@ -21,7 +22,9 @@ function queueSummary(entryId: string): void {
       const t = e && db.tasks.find((x) => x.id === e.taskId)
       const folder = t ? effectiveTask(t).folder : ''
       if (!e || !e.end || !t || !folder || e.end - e.start < 120000) return
-      const r = await summarize({ folder, from: e.start, to: e.end, mode: db.settings.summaryMode, claudeCmd: db.settings.claudeCmd })
+      // con Copilot el resumen automático es local (sin llamadas a la IA)
+      const mode = autoAiAllowed(db.settings) ? db.settings.summaryMode : db.settings.summaryMode === 'off' ? 'off' : 'local'
+      const r = await summarize({ folder, from: e.start, to: e.end, mode, claudeCmd: db.settings.claudeCmd })
       if (!r) return
       if (!e.note) e.note = r.text
       ;(t.log = t.log || []).push({ ts: e.end, entryId, text: r.text, mode: r.mode })

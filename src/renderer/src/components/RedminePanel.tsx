@@ -27,6 +27,11 @@ export function RedminePanel({ day }: { day: string }): ReactNode {
     if (text) await saveLine(l, { comment: text })
   }
 
+  /** Un comentario preciso para cada línea (una llamada por línea, solo cuando se pulsa). */
+  const aiFillAll = async (): Promise<void> => {
+    for (const l of lines.filter((x) => x.project && x.issue)) await aiFill(l)
+  }
+
   useEffect(() => {
     let live = true
     void window.api.call('redmine:lines', day).then((l) => live && setLines(l))
@@ -73,6 +78,11 @@ export function RedminePanel({ day }: { day: string }): ReactNode {
           {day !== dayKey(new Date()) && <span className="imp-past"> · día pasado</span>}
         </span>
         {!connected && <span className="chip bad">Sin conexión</span>}
+        {lines.length > 0 && (
+          <button className="btn sm" disabled={!!aiBusy} title="Redacta con IA un único comentario preciso por línea" onClick={() => void aiFillAll()}>
+            {aiBusy ? 'Redactando…' : '✨ Redactar comentarios con IA'}
+          </button>
+        )}
       </div>
       {lines.length ? (
         <>
@@ -131,8 +141,8 @@ export function RedminePanel({ day }: { day: string }): ReactNode {
                         <div className="imp-f imp-wide">
                           <span className="imp-cbar">
                             Comentario (lo que se enviará)
-                            <button className="link" disabled={aiBusy === l.key} title="Claude redacta una frase con las notas de esta tarea" onClick={() => void aiFill(l)}>
-                              {aiBusy === l.key ? 'Generando…' : '✨ Generar con Claude'}
+                            <button className="link" disabled={aiBusy === l.key} title={'Se redacta una frase con las notas de esta tarea'} onClick={() => void aiFill(l)}>
+                              {aiBusy === l.key ? 'Generando…' : '✨ Generar con IA'}
                             </button>
                           </span>
                           <textarea

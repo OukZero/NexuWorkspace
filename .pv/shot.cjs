@@ -1,0 +1,11 @@
+const { app, BrowserWindow } = require('electron')
+const fs = require('fs'), path = require('path')
+process.on('uncaughtException', (e) => { fs.writeFileSync(path.join(__dirname, 'err.txt'), String(e && e.stack)); process.exit(2) })
+app.whenReady().then(async () => {
+  const w = new BrowserWindow({ width: 1000, height: 2600, show: false })
+  await w.loadFile(path.join(__dirname, 'out.html'))
+  await new Promise(r => setTimeout(r, 500)); await w.webContents.executeJavaScript('window.scrollTo(0,99999)'); await new Promise(r => setTimeout(r, 200))
+  const img = await w.webContents.capturePage()
+  fs.writeFileSync(path.join(__dirname, 'out.png'), img.toPNG())
+  app.quit()
+})

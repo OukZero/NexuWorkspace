@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import {
   ACCENTS,
@@ -30,7 +30,8 @@ import { TimerBar } from './TimerBar'
 import { NotificationBell } from './NotificationBell'
 import { CommandsBell } from './CommandsBell'
 import { showSettingsTab } from './SettingsView'
-import { NAV_GROUPS } from '../navDefs'
+import { CLAUDE_ONLY_VIEWS, NAV_GROUPS } from '../navDefs'
+import { NO_COPILOT, activeProvider } from '../../../shared/provider'
 import { BackgroundPicker } from './BackgroundPicker'
 import { G, type GlyphName } from './glyphs'
 
@@ -46,7 +47,23 @@ function initials(n: string): string {
   return (p.length ? p[0][0] + (p[1]?.[0] || '') : '?').toUpperCase()
 }
 
-function Profile({ wide }: { wide?: boolean }): ReactNode {
+/** Fecha y hora al pie del riel desplegado; se refresca cada 15 s (sin llamadas externas). */
+function RailClock(): ReactNode {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15_000)
+    return () => clearInterval(t)
+  }, [])
+  const date = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
+  return (
+    <div className="rail-clock" aria-label="Fecha y hora">
+      <b>{now.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}</b>
+      <span>{date}</span>
+    </div>
+  )
+}
+
+function Profile({ wide, rail }: { wide?: boolean; rail?: boolean }): ReactNode {
   const ui = useUi()
   const [open, setOpen] = useState(false)
   const [name, setNameState] = useState(getName())
@@ -60,18 +77,33 @@ function Profile({ wide }: { wide?: boolean }): ReactNode {
     setPresetState(k)
   }
 
-  const section = (title: string, children: ReactNode): ReactNode => (
-    <section className="pm-sec">
-      <h5>{title}</h5>
-      {children}
-    </section>
+  // Secciones plegables: solo «Tema» viene abierta para que el panel no obligue a desplazarse
+  const section = (title: string, children: ReactNode, open = false): ReactNode => (
+    <details className="pm-sec" open={open}>
+      <summary>{title}</summary>
+      <div className="pm-in">{children}</div>
+    </details>
   )
+  const openSettings = (tab?: Parameters<typeof showSettingsTab>[0]): void => {
+    setOpen(false)
+    if (tab) showSettingsTab(tab)
+    ui.go('settings')
+  }
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button className={wide ? 'wide-user' : 'rail-av'} data-tip={wide ? undefined : name.trim() || 'Perfil y apariencia'} title={wide ? 'Perfil y apariencia' : undefined} aria-label="Perfil y apariencia">
-          {wide ? (
+        <button className={wide ? 'wide-user' : rail ? 'rail-av rail-set' : 'rail-av'} data-tip={wide ? undefined : 'Configuración'} title={wide ? 'Perfil y apariencia' : undefined} aria-label="Configuración, perfil y apariencia">
+          {rail ? (
+            <>
+              <span className="rs-av">{initials(name)}</span>
+              <span className="rs-txt tn-t">
+                <b>{name.trim() || 'Tu nombre'}</b>
+                <small>Configuración</small>
+              </span>
+              <span className="rs-gear tn-t"><G n="settings" size={16} /></span>
+            </>
+          ) : wide ? (
             <>
               <span className="wide-av">{initials(name)}</span>
               <span className="wide-who">
@@ -94,12 +126,27 @@ function Profile({ wide }: { wide?: boolean }): ReactNode {
                 value={name}
                 placeholder="Ej. Marti"
                 maxLength={30}
+                aria-label="Tu nombre"
                 onChange={(e) => {
                   setNameState(e.target.value)
                   setName(e.target.value.trim())
                 }}
               />
             </div>
+          </div>
+          <div className="pm-quick">
+            <button onClick={toggleDayNight} title="Alternar claro / oscuro">
+              <span aria-hidden>◐</span>
+              Claro / oscuro
+            </button>
+            <button onClick={() => openSettings()} title="Abrir todos los ajustes">
+              <G n="settings" size={16} />
+              Ajustes
+            </button>
+            <button onClick={() => openSettings('apariencia')} title="Temas, menú, esquinas y más">
+              <span aria-hidden>🎨</span>
+              Personalizar
+            </button>
           </div>
           <div className="pm-body">
             {section(
@@ -156,7 +203,8 @@ function Profile({ wide }: { wide?: boolean }): ReactNode {
                     />
                   ))}
                 </div>
-              </>
+              </>,
+              true
             )}
             {section('Fondo', <BackgroundPicker />)}
             {section(
@@ -197,30 +245,6 @@ function Profile({ wide }: { wide?: boolean }): ReactNode {
               </>
             )}
           </div>
-          <div className="pm-foot">
-            <button className="btn sm" onClick={toggleDayNight}>
-              ◐ Claro / oscuro
-            </button>
-            <button
-              className="btn sm"
-              onClick={() => {
-                setOpen(false)
-                ui.go('settings')
-              }}
-            >
-              ⚙ Ajustes
-            </button>
-            <button
-              className="btn sm"
-              onClick={() => {
-                setOpen(false)
-                showSettingsTab('apariencia')
-                ui.go('settings')
-              }}
-            >
-              🎨 Personalizar…
-            </button>
-          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -250,6 +274,7 @@ function useNavModel(): {
   pinned: { id: View; label: string; group: string }[]
   rest: { id: View; label: string; group: string }[]
   restBadge: number
+  lockTip: (v: string) => string | undefined
 } {
   const ui = useUi()
   const db = useDB()
@@ -281,18 +306,21 @@ function useNavModel(): {
     return { n: badges[v] ?? 0, need: false, dot: false }
   }
 
-  const all = navOrder(NAV_GROUPS.flatMap((g) => g.items.map(([id, , label]) => ({ id, label, group: g.title }))))
+  // Se ordena dentro de cada grupo y los grupos mantienen su posición, para que las separaciones no se mezclen
+  const all = NAV_GROUPS.flatMap((g) => navOrder(g.items.map(([id, , label]) => ({ id, label, group: g.title }))))
   const pinned = all.filter((x) => app.nav.pinned.includes(x.id))
   const rest = all.filter((x) => !app.nav.pinned.includes(x.id))
   const isOn = (v: string): boolean => ui.view === v || (v === 'chat' && ui.view === 'history')
   const restBadge = rest.reduce((n, x) => n + badgeOf(x.id).n, 0)
+  /** Con Copilot, las secciones de Claude quedan deshabilitadas con la explicación en el tooltip. */
+  const lockTip = (v: string): string | undefined => (activeProvider(db.settings) === 'copilot' && CLAUDE_ONLY_VIEWS.includes(v as View) ? NO_COPILOT : undefined)
 
-  return { ui, chatTip, closeApp, badgeOf, isOn, pinned, rest, restBadge }
+  return { ui, chatTip, closeApp, badgeOf, isOn, pinned, rest, restBadge, lockTip }
 }
 
 /** Riel lateral: logo, secciones fijadas, «+» con el resto y perfil. */
 export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
-  const { ui, chatTip, badgeOf, isOn, pinned, rest, restBadge } = useNavModel()
+  const { ui, chatTip, badgeOf, isOn, pinned, rest, restBadge, lockTip } = useNavModel()
   const [more, setMore] = useState(false)
   const app = useAppearance()
   // Plegado de la barra (solo lo muestra el tema Sorvo): se recuerda entre sesiones
@@ -353,14 +381,22 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
         </button>
       </div>
       <div className="tn-items">
-        {pinned.map(({ id: v, label }, i) => {
+        {pinned.map(({ id: v, label, group }, i) => {
           const b = badgeOf(v)
           return (
-            <button key={v} className={`tn-i${isOn(v) ? ' on' : ''}`} style={{ '--i': i } as CSSProperties} title={v === 'chat' ? chatTip(label) : label} aria-current={ui.view === v ? 'page' : undefined} onClick={() => ui.go(v)}>
+            <Fragment key={v}>
+            {(i === 0 || pinned[i - 1].group !== group) && (
+              <>
+                {i > 0 && <span className="tn-gsep" aria-hidden />}
+                <span className="tn-glabel" aria-hidden>{group}</span>
+              </>
+            )}
+            <button className={`tn-i${isOn(v) ? ' on' : ''}`} style={{ '--i': i } as CSSProperties} title={lockTip(v) ?? (v === 'chat' ? chatTip(label) : label)} disabled={!!lockTip(v)} aria-current={ui.view === v ? 'page' : undefined} onClick={() => ui.go(v)}>
               <G n={NAV_ICON[v] ?? 'today'} size={16} />
               <span className="tn-t">{label}</span>
               {b.n > 0 ? <span className={`tn-n${b.need ? ' need' : ''}`}>{b.n > 9 ? '9+' : b.n}</span> : b.dot ? <span className="tn-dot" aria-hidden /> : null}
             </button>
+            </Fragment>
           )
         })}
         {rest.length > 0 && (
@@ -368,6 +404,7 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
             <Popover.Trigger asChild>
               <button className={`tn-i tn-plus${rest.some((x) => isOn(x.id)) ? ' on' : ''}`} title="Más secciones" aria-label="Más secciones">
                 <G n="plus" size={16} />
+                <span className="tn-t">Más</span>
                 {restBadge > 0 && <span className="tn-dot" aria-hidden />}
               </button>
             </Popover.Trigger>
@@ -384,6 +421,8 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
                         return (
                           <button
                             key={v}
+                            title={lockTip(v)}
+                            disabled={!!lockTip(v)}
                             className={`tn-mi${isOn(v) ? ' on' : ''}`}
                             onClick={() => {
                               setMore(false)
@@ -410,7 +449,8 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
         <G n="chevron" size={16} />
         <span className="tn-t">Plegar menú</span>
       </button>
-      <Profile />
+      <RailClock />
+      <Profile rail />
     </nav>
   )
 }

@@ -1,5 +1,8 @@
 import type { View } from './ui'
 
+/** Secciones que dependen de Claude Code (agentes con edición, guion de vídeo): bloqueadas con Copilot. */
+export const CLAUDE_ONLY_VIEWS: View[] = ['team', 'videos']
+
 /** Secciones del menú lateral: [vista, icono, nombre]. Su orden y visibilidad se configuran en Apariencia. */
 export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, string]> }> = [
   {
@@ -21,17 +24,27 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
     ]
   },
   {
-    title: 'Herramientas',
+    title: 'Trabajo',
     items: [
       ['notes', '✎', 'Notas'],
       ['meetings', '●', 'Reuniones'],
-      ['team', '🧑‍💻', 'Equipo'],
-      ['videos', '🎬', 'Videos'],
       ['arch', '🏛', 'Arquitectura'],
       ['diagrams', '⬡', 'Diagramas'],
+      ['groups', '🗂', 'Carpetas']
+    ]
+  },
+  {
+    title: 'Agentes y vídeo',
+    items: [
+      ['team', '🧑‍💻', 'Equipo'],
+      ['videos', '🎬', 'Videos']
+    ]
+  },
+  {
+    title: 'Extras',
+    items: [
       ['web', '🌐', 'Navegador'],
       ['music', '♫', 'Música'],
-      ['groups', '🗂', 'Carpetas'],
       ['whatsapp', '💬', 'WhatsApp'],
       ['social', '👥', 'Social'],
       ['fintoc', '🏦', 'Fintoc']

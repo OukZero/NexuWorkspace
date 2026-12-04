@@ -759,7 +759,7 @@ tbody tr:first-child td { border-top: 0; }
 
 /* pestañas de tarea: más aire y esquinas suaves */
 .tabs { padding: 8px 14px 0; gap: 4px; }
-.tab { border-radius: 11px 11px 0 0; }
+.tab { border-radius: calc(11px * var(--rs, 1)) calc(11px * var(--rs, 1)) 0 0; }
 .tabs.sub { padding: 8px 14px; gap: 6px; }
 .tabs.sub .tab { border-radius: 999px; border: 1px solid transparent; padding: 4px 12px; }
 .tabs.sub .tab.active { background: var(--bg); border-color: var(--line); margin-bottom: 0; padding-bottom: 4px; }
@@ -1268,7 +1268,13 @@ html:not([data-theme="light"]) { --muted: #9298a3; }
 
 /* chat: arranques rápidos, fila de configuración plegable y ayuda de atajos legible */
 .quick-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
-.cfg-row { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 4px 2px; }
+.cfg-row { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 4px 6px; border-top: 1px solid var(--ln); margin-top: 6px; }
+/* variante en línea: una sola barra bajo el texto (adjuntar · agentes · contexto │ ajustes … enviar) */
+.cfg-row.inline { border-top: 0; margin: 0 0 0 4px; padding: 0 0 0 10px; border-left: 1px solid var(--ln); gap: 6px 10px; align-items: center; }
+.cfg-row.inline .cfg-field > span { font-size: 10px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.cfoot { row-gap: 8px; }
+.cfg-field { display: inline-flex; align-items: center; gap: 6px; }
+.cfg-field > span { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); opacity: .8; }
 .cfg-btn { border: 1px solid var(--ln); background: var(--gl); color: var(--muted); font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .cfg-btn:hover, .cfg-btn.on { color: var(--text); border-color: var(--ln2); }
 html .composer-hint { font-size: 11.5px; color: var(--muted); }
@@ -1483,13 +1489,28 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-peer[data-sit="1"] .plaza-av { transform: translate(calc(-50% + var(--ox, 0) * 100%), calc(-68% + var(--oy, 0) * 100%)); }
 .plaza-peer[data-sit="1"] .leg { transform: scaleY(.5); animation: none; }
 /* sentado de lado (sillón, silla junto a una mesa): los muslos salen hacia delante sobre el cojín en vez de colgar; la pierna lejana, algo más baja */
-.plaza-peer[data-sit="1"][data-dir="s"] .leg.r { transform: rotate(-90deg) scaleY(.62); }
-.plaza-peer[data-sit="1"][data-dir="s"] .leg.l { transform: rotate(-80deg) scaleY(.58); }
+.plaza-peer[data-sit="1"][data-dir="s"] .leg.r { transform: rotate(-88deg); }
+.plaza-peer[data-sit="1"][data-dir="s"] .leg.l { transform: rotate(-82deg); }
+/* rodilla: la espinilla cae (la lejana, algo recogida) en vez de seguir el muslo */
+.plaza-peer[data-sit="1"][data-dir="s"] .leg.r .shin { transform: rotate(92deg) scaleY(.9); }
+.plaza-peer[data-sit="1"][data-dir="s"] .leg.l .shin { transform: rotate(98deg) scaleY(.85); }
+.walker :is(.shin, .fore) { transition: transform .22s ease; }
+/* manos: en el regazo; al teclear suben al teclado y los antebrazos pulsan */
+.plaza-peer[data-sit="1"][data-dir="s"] .arm { transform: rotate(-22deg); }
+.plaza-peer[data-sit="1"][data-dir="s"] .arm .fore { transform: rotate(-84deg); }
 .plaza-peer[data-sit="1"] :is(.walker-top, .hd, .arm) { animation: none; }
 /* escribiendo en el ordenador: los brazos teclean alternos, la cabeza asiente y aparece un "···" que se va llenando */
 .plaza-peer[data-typing="1"] .arm.l { animation: plaza-type .22s ease-in-out infinite; }
 .plaza-peer[data-typing="1"] .arm.r { animation: plaza-type .22s ease-in-out -.11s infinite; }
 .plaza-peer[data-typing="1"] .hd { animation: plaza-read 2.4s ease-in-out infinite; }
+/* de perfil el brazo se queda adelantado y solo el antebrazo teclea, cada mano a su ritmo */
+.plaza-peer[data-typing="1"][data-dir="s"] .arm.l { animation: plaza-reach 1.3s ease-in-out infinite; }
+.plaza-peer[data-typing="1"][data-dir="s"] .arm.r { animation: plaza-reach 1.1s ease-in-out -.5s infinite; }
+.plaza-peer[data-typing="1"][data-dir="s"] .arm.l .fore { transform: none; animation: plaza-keys .24s ease-in-out infinite; }
+.plaza-peer[data-typing="1"][data-dir="s"] .arm.r .fore { transform: none; animation: plaza-keys .29s ease-in-out -.1s infinite; }
+@keyframes plaza-keys { 0%, 100% { transform: rotate(-50deg); } 50% { transform: rotate(-76deg); } }
+/* el brazo se desplaza un poco sobre el teclado entre pulsaciones */
+@keyframes plaza-reach { 0%, 100% { transform: rotate(-46deg); } 50% { transform: rotate(-38deg); } }
 .plaza-peer[data-typing="1"] .plaza-av::after { content: "···"; position: absolute; left: 82%; top: -4%; width: 2.4ch; overflow: hidden; white-space: nowrap; padding: .1cqw .5cqw; border-radius: 99px; font-size: clamp(10px, 1cqw, 15px); line-height: 1; letter-spacing: .08em; color: #fff; background: rgba(10, 6, 22, .72); animation: plaza-typing-dots 1.2s steps(4, end) infinite; pointer-events: none; }
 @keyframes plaza-type { 0%, 100% { transform: rotate(6deg) translateY(0); } 50% { transform: rotate(-6deg) translateY(4%); } }
 @keyframes plaza-read { 0%, 40%, 100% { rotate: 0deg; } 55%, 85% { rotate: 2deg; translate: 0 2%; } }
@@ -1507,7 +1528,7 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-zone { position: absolute; margin: .5cqw 0 0 .6cqw; padding: .15cqw .8cqw; border-radius: 99px; font-size: clamp(10px, .85cqw, 13px); color: rgba(255, 255, 255, .75); background: rgba(10, 6, 22, .55); backdrop-filter: blur(3px); pointer-events: none; z-index: 5; }
 .plaza-peer { position: absolute; width: 0; height: 0; pointer-events: none; transition: opacity .2s; will-change: left, top; }
 .plaza-peer::before { content: ""; position: absolute; left: 0; top: 0; width: 3.2cqw; height: 1cqw; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(0, 0, 0, .4); }
-.plaza-aura { position: absolute; left: 0; top: 0; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.plaza-aura { clip-path: var(--aura-clip, none); position: absolute; left: 0; top: 0; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
 .plaza-av { position: absolute; left: 0; top: 0; width: 3.8cqw; transform: translate(-50%, -96%); }
 .walker { position: relative; transform: scaleX(var(--face, 1)); transition: transform .14s ease-out; }
 .walker-top { position: relative; z-index: 1; transform: rotate(var(--lean, 0deg)); transform-origin: 50% 96%; transition: transform .12s ease-out; }
@@ -1528,6 +1549,13 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-peer[data-walk="1"][data-dir="s"] .leg.r { animation-name: plaza-swing; }
 .plaza-peer[data-walk="1"][data-dir="s"] .arm.l { animation-name: plaza-swing-arm; }
 .plaza-peer[data-walk="1"][data-dir="s"] .arm.r { animation-name: plaza-swing-arm; }
+/* al caminar de perfil la rodilla se dobla al adelantar la pierna y el codo cede algo con el vaivén */
+.plaza-peer[data-walk="1"][data-dir="s"] .leg.l .shin { animation: plaza-knee .52s ease-in-out infinite; }
+.plaza-peer[data-walk="1"][data-dir="s"] .leg.r .shin { animation: plaza-knee .52s ease-in-out infinite; }
+.plaza-peer[data-walk="1"][data-dir="s"] .arm.l .fore { animation: plaza-elbow .52s ease-in-out -.26s infinite; }
+.plaza-peer[data-walk="1"][data-dir="s"] .arm.r .fore { animation: plaza-elbow .52s ease-in-out infinite; }
+@keyframes plaza-knee { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(8deg); } 70% { transform: rotate(42deg); } }
+@keyframes plaza-elbow { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(-34deg); } }
 .plaza-peer[data-walk="1"]::before { animation: plaza-shade .26s ease-in-out infinite; }
 @keyframes plaza-bob { 0%, 100% { translate: 0 0; scale: 1.02 .98; } 50% { translate: 0 -2.5%; scale: .99 1.02; } }
 @keyframes plaza-head { 0%, 100% { rotate: -1.5deg; translate: 0 0; } 50% { rotate: 1.5deg; translate: 0 -1%; } }
@@ -1594,22 +1622,36 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-pet-body { position: relative; pointer-events: auto; cursor: pointer; font-size: clamp(14px, 1.7cqw, 26px); line-height: 1; }
 .plaza-pet-art { display: block; width: clamp(30px, 3.6cqw, 56px); height: auto; overflow: visible; }
 .plaza-petwrap[data-face="l"] .plaza-pet-art { transform: scaleX(-1); }
-.plaza-pet-art .pet-all { transform-origin: 50% 92%; }
-.plaza-pet-art .pet-leg { transform-box: fill-box; transform-origin: 50% 8%; }
-.plaza-pet-art .pet-tail { transform-box: fill-box; transform-origin: 90% 85%; }
-.plaza-pet-art .pet-head { transform-box: fill-box; transform-origin: 50% 75%; transition: transform .4s ease; }
+.plaza-pet-art .pet-all { transform-origin: 24px 36px; transform-box: view-box; }
+
+
+.plaza-pet-art .pet-head { transition: transform .4s ease; }
 .plaza-pet-art .pet-eye-z { display: none; }
+
+.plaza-pet-art .pet-eye { animation: pet-blink 4.5s steps(1, end) infinite; }
 /* andar: patas alternas y un balanceo; conejo, pollito y hámster van a saltitos, la tortuga despacio y el dragón flota */
-.plaza-petwrap[data-walk="1"] .pet-all { animation: pet-bob .28s ease-in-out infinite; }
-.plaza-petwrap[data-walk="1"] .pet-leg.a { animation: pet-step .28s ease-in-out infinite; }
-.plaza-petwrap[data-walk="1"] .pet-leg.b { animation: pet-step .28s ease-in-out -.14s infinite; }
+.plaza-petwrap[data-walk="1"] .pet-all { animation: pet-bob .28s steps(2, end) infinite; }
+.plaza-petwrap[data-walk="1"] .pet-leg.a { animation: pet-step .56s steps(6, end) infinite; }
+.plaza-petwrap[data-walk="1"] .pet-leg.b { animation: pet-step .56s steps(6, end) -.28s infinite; }
 .plaza-petwrap[data-walk="1"] .pet-tail { animation: pet-wag .3s ease-in-out infinite; }
 .plaza-petwrap[data-walk="1"][data-kind="🐰"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐥"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐹"] .pet-all { animation: pet-hop .34s ease-out infinite; }
-.plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-leg { animation-duration: .8s; }
+.plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-all, .plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-leg { animation-duration: 1s; }
+.plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-leg.a { animation: pet-step-s 1s steps(5, end) infinite; }
+.plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-leg.b { animation: pet-step-s 1s steps(5, end) -.5s infinite; }
+.plaza-petwrap[data-walk="1"][data-kind="🐢"] .pet-head { animation-duration: 1s; }
 .plaza-petwrap[data-walk="1"][data-kind="🐲"] .pet-all { animation: pet-float .9s ease-in-out infinite; }
 /* quieta: respira y mueve la cola; a los pocos segundos se sienta y luego se duerme */
-.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-all { animation: pet-breathe 3s ease-in-out infinite; }
-.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-tail { animation: pet-wag 1.8s ease-in-out infinite; }
+.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-torso { animation: pet-breathe 3s ease-in-out infinite; }
+.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-head { animation: pet-look 9s ease-in-out infinite; }
+.plaza-petwrap[data-walk="1"] .pet-head { animation: pet-nod .56s steps(2, end) infinite; }
+.plaza-pet-art .pet-ear { animation: pet-earflick 7s steps(1, end) infinite; }
+.plaza-petwrap[data-walk="1"] .pet-ear.flop { animation: pet-wag .28s ease-in-out infinite; }
+.plaza-petwrap[data-walk="1"] .pet-wing { animation: pet-flap .45s ease-in-out infinite; }
+.plaza-petwrap[data-walk="1"][data-kind="🐥"] .pet-wing { animation: pet-flutter .2s ease-in-out infinite; }
+.plaza-petwrap[data-walk="0"] .pet-wing { animation: pet-sway 3s ease-in-out infinite; }
+.plaza-petwrap[data-st="idle"][data-walk="0"] .pet-tail { animation: pet-wag 1.2s ease-in-out infinite; }
+.plaza-petwrap[data-st="idle"][data-walk="0"][data-kind="🐱"] .pet-tail, .plaza-petwrap[data-st="idle"][data-walk="0"][data-kind="🐭"] .pet-tail, .plaza-petwrap[data-st="idle"][data-walk="0"][data-kind="🐲"] .pet-tail { animation: pet-sway 2.8s ease-in-out infinite; }
+.plaza-petwrap[data-st="idle"][data-walk="0"][data-kind="🐢"] .pet-tail, .plaza-petwrap[data-st="idle"][data-walk="0"][data-kind="🐹"] .pet-tail, .plaza-petwrap[data-st="idle"][data-walk="0"][data-kind="🐰"] .pet-tail { animation: none; }
 .plaza-petwrap[data-st="sit"] .pet-all { transform: rotate(-15deg) translateY(1px); transform-origin: 28% 92%; }
 .plaza-petwrap[data-st="sit"] .pet-leg.b { opacity: .0; }
 .plaza-petwrap[data-st="sleep"] .pet-all { transform: translate(2px, 3px) scaleY(.86); animation: pet-snore 3.2s ease-in-out infinite; }
@@ -1624,14 +1666,22 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .plaza-petwrap[data-st="sleep"] .pet-eye-z { display: inline; }
 .plaza-petwrap[data-st="eat"] .pet-head { animation: pet-eat .36s ease-in-out infinite; }
 .plaza-petwrap[data-st="sleep"] .plaza-pet-body::after { content: '💤'; position: absolute; right: -.6cqw; top: -1.8cqw; font-size: clamp(10px, 1.1cqw, 16px); pointer-events: none; animation: pet-zzz 2.4s ease-in-out infinite; }
-@keyframes pet-bob { 50% { transform: translateY(-1.4px); } }
+@keyframes pet-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
 @keyframes pet-hop { 0%, 100% { transform: translateY(0) scale(1.04, .94); } 45% { transform: translateY(-5px) scale(.96, 1.06); } }
 @keyframes pet-float { 50% { transform: translateY(-3px); } }
-@keyframes pet-step { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
-@keyframes pet-wag { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
-@keyframes pet-breathe { 50% { transform: scaleY(1.03); } }
+@keyframes pet-step { 0% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } 100% { transform: rotate(-26deg); } }
+@keyframes pet-step-s { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+@keyframes pet-wag { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@keyframes pet-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+@keyframes pet-nod { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(1px, 1px) rotate(4deg); } }
+@keyframes pet-look { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 60% { transform: rotate(5deg) translateY(1px); } }
+@keyframes pet-earflick { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-12deg); } 96% { transform: rotate(5deg); } }
+@keyframes pet-flap { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(14deg); } }
+@keyframes pet-flutter { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-12deg) translateY(-1px); } }
+@keyframes pet-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.15); } }
+@keyframes pet-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.05); } }
 @keyframes pet-snore { 50% { transform: translateY(3px) scaleY(.9); } }
-@keyframes pet-eat { 50% { transform: translate(1.5px, 4px) rotate(22deg); } }
+@keyframes pet-eat { 50% { transform: translate(1px, 3px) rotate(20deg); } }
 @keyframes pet-zzz { 0% { opacity: 0; transform: translate(0, .6cqw) scale(.7); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(.8cqw, -1.2cqw) scale(1.1); } }
 .plaza-bedpick { position: absolute; inset: 0; z-index: 9; cursor: crosshair; }
 .plaza-bedmark { position: absolute; border: 2px dashed var(--accent, #7c8cff); border-radius: 8px; background: rgba(124, 140, 255, .18); animation: pet-bedmark 1.1s ease-in-out infinite; pointer-events: none; }
@@ -1935,3 +1985,24 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 .xm-flake { animation: xm-fall linear infinite; }
 @keyframes xm-fall { from { transform: translate(0, -.5px); } to { transform: translate(.8px, 22.5px); } }
 @media (prefers-reduced-motion: reduce) { .xm-blink, .xm-flake { animation: none; } }
+
+/* Armario de la mascota */
+.pet-wardrobe { display: flex; flex-direction: column; gap: 12px; padding: 10px; border: 1px solid var(--ln, rgba(255,255,255,.1)); border-radius: calc(14px * var(--rs, 1)); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.pw-top { display: flex; align-items: center; gap: 14px; }
+.pw-stage { flex: none; display: grid; place-items: center; width: 120px; height: 100px; border-radius: calc(12px * var(--rs, 1)); background: radial-gradient(ellipse at 50% 85%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%); }
+.pw-stage .plaza-pet-art { width: 96px; }
+.pw-acts { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.pw-xmas { padding: 8px 14px; font-size: 13px; font-weight: 600; border-radius: 99px; border: 1px solid #d6343b; background: linear-gradient(135deg, rgba(214,52,59,.3), rgba(47,191,138,.22)); color: inherit; cursor: pointer; }
+.pw-xmas.on { box-shadow: 0 0 0 2px var(--accent); }
+.pw-group { display: grid; gap: 6px; }
+.pw-lbl { font: 600 10.5px "IBM Plex Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pw-thumbs { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.pw-art { height: 56px; }
+.pw-art .plaza-pet-art { width: 52px; }
+.pet-wardrobe .tm-th-name { white-space: normal; text-align: center; line-height: 1.15; font-size: 10px; }
+
+/* Horas: la imputación es el foco (columna principal) */
+.hr-main > .hr-imp { margin-bottom: 16px; border-color: var(--accent); }
+.hr-main > .hr-imp .hr-imp-list { max-height: none; }
+.hr-main > .hr-imp .imp-wide textarea { min-height: 64px; font-size: 13px; }
+.hr-imp .card-h { gap: 10px; flex-wrap: wrap; }

@@ -1,8 +1,8 @@
 import { Fragment, memo, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { applyPlazaLayout, chairFacing, deskGet, deskRot, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, plazaPrivateRoom, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
+import { applyPlazaLayout, chairFacing, deskGet, deskRot, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
-import { PET_KINDS } from '../../../shared/types'
+import { PET_HATS, PET_KINDS, PET_NECKS, PET_WEARS, PET_XMAS } from '../../../shared/types'
 import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer, SocialPet } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
 import { hasPetArt, PetFigure } from './PlazaPet'
@@ -107,7 +107,9 @@ function beep(freqs: number[]): void {
 }
 
 /** La sala de reuniones es el recinto de la izquierda (hasta el tabique): ahí se hacen las llamadas. */
-const inMeetingRoom = (x: number, y: number): boolean => x < 9 && y >= 1 && y < PLAZA_ROOMS_Y
+/** Cada sala (despacho, reuniones, oficina) es estanca: dentro de una, el alcance de la voz y del chat acaba en sus paredes. */
+const sealedBetween = (ax: number, ay: number, bx: number, by: number): boolean => plazaLightZone(ax, ay) !== plazaLightZone(bx, by)
+const inMeetingRoom =(x: number, y: number): boolean => x < 9 && y >= 1 && y < PLAZA_ROOMS_Y
 /** Para empezar a oírse hay que estar a PLAZA_HEARING; para dejar de oírse, un poco más (así no parpadea en el borde). */
 const HEAR_OUT = PLAZA_HEARING + 1.5
 
@@ -244,6 +246,45 @@ function loadPet(): SocialPet | null {
 
 const PET_MODE_LABEL: Record<NonNullable<SocialPet['mode']>, string> = { sigue: '🚶 Me sigue', libre: '🐾 Libre', quieta: '🛑 Quieta' }
 
+/** Armario de la mascota: vista previa y miniaturas de gorro, ropa y cuello, más el conjunto navideño de un clic. */
+function PetWardrobe({ pet, onChange }: { pet: SocialPet; onChange: (p: SocialPet) => void }): ReactNode {
+  const groups: Array<{ key: 'hat' | 'wear' | 'neck'; title: string; list: Array<[string, string]> }> = [
+    { key: 'hat', title: 'Gorro y adornos', list: PET_HATS },
+    { key: 'wear', title: 'Ropa', list: PET_WEARS },
+    { key: 'neck', title: 'Cuello', list: PET_NECKS }
+  ]
+  const xmas = pet.hat === PET_XMAS.hat && pet.wear === PET_XMAS.wear && pet.neck === PET_XMAS.neck
+  return (
+    <div className="pet-wardrobe">
+      <div className="pw-top">
+        <span className="pw-stage"><PetFigure kind={pet.kind} look={pet} /></span>
+        <div className="pw-acts">
+          <button type="button" className={`pw-xmas ${xmas ? 'on' : ''}`} aria-pressed={xmas} onClick={() => onChange(xmas ? { ...pet, hat: undefined, wear: undefined, neck: undefined } : { ...pet, ...PET_XMAS })}>
+            🎄 Conjunto navideño
+          </button>
+          <button type="button" className="btn sm" onClick={() => onChange({ ...pet, hat: undefined, wear: undefined, neck: undefined })}>Quitar todo</button>
+        </div>
+      </div>
+      {groups.map((g) => (
+        <div key={g.key} className="pw-group">
+          <span className="pw-lbl">{g.title}</span>
+          <div className="tm-thumbs pw-thumbs" role="listbox">
+            {g.list.map(([id, label]) => {
+              const cur = pet[g.key] ?? 'ninguno'
+              return (
+                <button key={id} type="button" role="option" aria-selected={cur === id} className={`tm-thumb ${cur === id ? 'on' : ''}`} title={label} onClick={() => onChange({ ...pet, [g.key]: id === 'ninguno' ? undefined : id })}>
+                  <span className="tm-th-art pw-art"><PetFigure kind={pet.kind} look={{ [g.key]: id }} /></span>
+                  <span className="tm-th-name">{label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Crear o quitar tu mascota: animal, nombre y qué hace (seguirte, andar libre o quedarse quieta); «Llamar» la trae a tu lado. */
 function PetEditor({ pet, onChange, onCall }: { pet: SocialPet | null; onChange: (p: SocialPet | null) => void; onCall: () => void }): ReactNode {
   return (
@@ -268,6 +309,7 @@ function PetEditor({ pet, onChange, onCall }: { pet: SocialPet | null; onChange:
           </button>
         </div>
       )}
+      {pet && hasPetArt(pet.kind) && <PetWardrobe pet={pet} onChange={onChange} />}
       {pet && (
         <div className="pet-row">
           <input placeholder="Nombre de tu mascota" value={pet.name} maxLength={20} onChange={(e) => onChange({ ...pet, name: e.target.value })} />
@@ -670,6 +712,9 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   })
   const [roomsOpen, setRoomsOpen] = useState(false)
   const gotoRef = useRef<(r: number) => void>(() => undefined)
+  // la simulación de la mascota vive en un bucle: lee tu habitación desde un ref
+  const claimRef = useRef(claim)
+  claimRef.current = claim
   useEffect(() => {
     void window.api.call('social:claimRoom', claim?.room ?? null, claim?.at).catch(() => undefined)
   }, [claim])
@@ -843,7 +888,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
         const s = spots.current.get(p.id)
         const d = s ? Math.hypot(me.x - s.x, me.y - s.y) : Infinity
         // las salas privadas son estancas: ni se oye hacia fuera ni hacia dentro
-        const sealed = !!s && plazaPrivateRoom(me.x, me.y) !== plazaPrivateRoom(s.x, s.y)
+        const sealed = !!s && sealedBetween(me.x, me.y, s.x, s.y)
         const near = !sealed && d <= (inRange.has(p.id) ? HEAR_OUT : PLAZA_HEARING)
         if (near) inRange.add(p.id)
         else inRange.delete(p.id)
@@ -912,7 +957,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       // el mensaje solo llega a quien está dentro del radio de audición, salvo los dirigidos a todos
       if (!global && id !== myId && me && s && Math.hypot(me.x - s.x, me.y - s.y) > PLAZA_HEARING) return
       // las salas privadas son estancas también para el chat (salvo los mensajes a todos)
-      if (!global && id !== myId && me && s && plazaPrivateRoom(me.x, me.y) !== plazaPrivateRoom(s.x, s.y)) return
+      if (!global && id !== myId && me && s && sealedBetween(me.x, me.y, s.x, s.y)) return
       pushRef.current({ name: id === myId ? 'Tú' : (names.current.get(id) ?? 'Alguien'), text: t, attach, mine: id === myId, all: !!global })
       setBubbles((b) => ({ ...b, [id]: t || (attach?.kind === 'voice' ? '🎤 nota de voz' : '🖼 imagen') }))
       window.clearTimeout(timers.current[id])
@@ -941,7 +986,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       // suena para ti y para quien lo oiga cerca; solo si tienes los sonidos activados
       const me = spot.get(myId)
       const from = spot.get(id)
-      if (prefsRef.current.sound && (id === myId || (me && from && Math.hypot(me.x - from.x, me.y - from.y) <= PLAZA_HEARING))) emoteSound(emoji)
+      if (prefsRef.current.sound && (id === myId || (me && from && Math.hypot(me.x - from.x, me.y - from.y) <= PLAZA_HEARING && !sealedBetween(me.x, me.y, from.x, from.y)))) emoteSound(emoji)
       setEmotes((m) => ({ ...m, [id]: emoji }))
       window.clearTimeout(timers.current[`e${id}`])
       timers.current[`e${id}`] = window.setTimeout(() => setEmotes((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id))), 2800)
@@ -996,7 +1041,8 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       if (!best) return
       Object.assign(me, { x: best[0], y: best[1], vx: 0, vy: 0 })
       const ps = petSpots.get(myId)
-      if (ps && (petRef.current?.mode ?? 'sigue') === 'sigue') Object.assign(ps, { x: best[0] - (free(best[0] - 0.7, best[1]) ? 0.7 : 0), y: best[1], vx: 0, vy: 0, walking: false })
+      // con cama o habitación propia la mascota no te sigue: se queda en casa
+      if (ps && (petRef.current?.mode ?? 'sigue') === 'sigue' && !petRef.current?.bed && !claimRef.current) Object.assign(ps, { x: best[0] - (free(best[0] - 0.7, best[1]) ? 0.7 : 0), y: best[1], vx: 0, vy: 0, walking: false })
       dirty = true
     }
     // enciende o apaga a mano el ordenador más cercano (hasta 2 celdas); queda marcado en tu presencia
@@ -1173,6 +1219,10 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
           let act = petAct.current
           if (act && 'until' in act && act.until && now > act.until) act = petAct.current = null
           if (act?.k === 'bed' && !bed) act = petAct.current = null
+          // hogar: su cama asignada o, si no tiene, tu habitación; solo sale de ahí para ir a por la pelota. «Quieta» la deja donde está
+          const rcl = claimRef.current ? plazaLightRect(claimRef.current.room) : null
+          const roam = !bed && mode !== 'quieta' ? rcl : null
+          if (bed && mode !== 'quieta' && !act) act = petAct.current = { k: 'bed' }
           let gx = ps.x
           let gy = ps.y
           let sp = 0
@@ -1216,7 +1266,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             gx = bed.x
             gy = bed.y
             sp = 2.8
-          } else if (mode === 'sigue') {
+          } else if (mode === 'sigue' && !roam) {
             const d = Math.hypot(me.x - ps.x, me.y - ps.y)
             // va al lado hacia el que mira el dueño (detrás si camina): no se le pega encima
             if (me.vx > 0.5) ps.side = -1
@@ -1233,7 +1283,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
               // cuanto más lejos, más rápido corre (sin teletransportarse)
               sp = d > 4 ? Math.min(4.2 + (d - 4) * 0.4, 8) : 3.6
             }
-          } else if (mode === 'libre') {
+          } else if (mode === 'libre' || roam) {
             if (now >= ps.wait) {
               if (!ps.has) {
                 // tras descansar, a veces se va a echar una siesta a su cama
@@ -1242,8 +1292,8 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                   ps.wait = now + 500
                 } else {
                   for (let i = 0; i < 10 && !ps.has; i++) {
-                    const cx = 1 + Math.random() * (PLAZA_COLS - 2)
-                    const cy = 1 + Math.random() * (PLAZA_ROWS - 2)
+                    const cx = roam ? roam.x0 + 0.5 + Math.random() * (roam.x1 - roam.x0 - 1) : 1 + Math.random() * (PLAZA_COLS - 2)
+                    const cy = roam ? roam.y0 + 0.5 + Math.random() * (roam.y1 - roam.y0 - 1) : 1 + Math.random() * (PLAZA_ROWS - 2)
                     if (free(cx, cy) && !seatAt(cx, cy)) Object.assign(ps, { tx: cx, ty: cy, has: true })
                   }
                   if (!ps.has) ps.wait = now + 800
@@ -1282,7 +1332,20 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
           if (act?.k === 'bed' && bed && dist < 0.1) Object.assign(ps, { x: bed.x, y: bed.y, vx: 0, vy: 0 })
           const moved = Math.hypot(ps.vx, ps.vy) > 0.3 && Math.hypot(ps.x - ox, ps.y - oy) > 0.0005
           if (want > 0.5 && Math.hypot(ps.x - ox, ps.y - oy) < 0.001) {
-            if (mode === 'libre' && !act) Object.assign(ps, { has: false, wait: now + 500 }) // atascada: elige otro destino
+            if ((mode === 'libre' || roam) && !act) Object.assign(ps, { has: false, wait: now + 500 }) // atascada: elige otro destino
+            // de vuelta a casa (cama o habitación) y bloqueada tras una pared: aparece en su sitio
+            if (act?.k === 'bed' && bed && !act.until) {
+              if (!ps.stuck) ps.stuck = now + 3500
+              else if (now > ps.stuck) Object.assign(ps, { x: bed.x, y: bed.y, vx: 0, vy: 0, stuck: 0 })
+            }
+            if (roam && !act && (ps.x < roam.x0 || ps.x > roam.x1 || ps.y < roam.y0 || ps.y > roam.y1)) {
+              if (!ps.stuck) ps.stuck = now + 3500
+              else if (now > ps.stuck) {
+                const hx = (roam.x0 + roam.x1) / 2
+                const hy = (roam.y0 + roam.y1) / 2
+                Object.assign(ps, free(hx, hy) ? { x: hx, y: hy } : {}, { vx: 0, vy: 0, stuck: 0, has: false })
+              }
+            }
             // sigue y lleva más de 1,5 s bloqueada tras una pared (no hay rutas): se reúne a tu lado
             if (mode === 'sigue' && !act) {
               if (!ps.stuck) ps.stuck = now + 3500
@@ -1399,14 +1462,32 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
               while (plazaTile(cx, e + 1) === 'S' && PLAZA_ROT[e + 1]?.[cx] === m) e++
               z = (e + 1) * 10 + 1
             }
+          } else if (face === 'l' || face === 'r') {
+            // silla de lado: la silla se dibuja por delante (respaldo tras la espalda, asiento bajo los muslos) para que se vea que te sientas en ella
+            z = cy * 10 + 3
+            // la silla de perfil ya va fija; se sube al personaje y se adelanta un poco para que el respaldo quede justo en su espalda
+            // --oy/--ox van en alturas/anchos de avatar (alto ≈ 2 celdas, ancho ≈ 1,3): -0.10 sube ~0,2 celda, 0.04 adelanta ~0,05 celda
+            oy = -0.1
+            ox = face === 'l' ? -0.04 : 0.04
           } else if (face === 'u') z = cy * 10 + 3 // sobre el escritorio (cy*10) y tras el respaldo de la silla (cy*10+4)
           setVar(el, '--ox', String(ox))
           setVar(el, '--oy', String(oy))
           setData(el, 'sofa', sofa ? '1' : '0')
         }
         setStyle(el, 'zIndex', String(z))
+        if (id === myId) {
+          // el aura de voz se recorta a la sala donde estás (fuera de salas, círculo completo)
+          const zn = plazaLightZone(s.x, s.y)
+          let clip = 'none'
+          if (zn > 0) {
+            const r = plazaLightRect(zn)
+            const pc = (d: number): string => `${(Math.max(0, d) / (PLAZA_HEARING * 2)) * 100}%`
+            clip = `inset(${pc(PLAZA_HEARING - (s.y - r.y0))} ${pc(PLAZA_HEARING - (r.x1 - s.x))} ${pc(PLAZA_HEARING - (r.y1 - s.y))} ${pc(PLAZA_HEARING - (s.x - r.x0))})`
+          }
+          setVar(el, '--aura-clip', clip)
+        }
         // quien queda fuera de tu radio se atenúa: no lo oyes
-        setStyle(el, 'opacity', id === myId || !me || Math.hypot(me.x - s.x, me.y - s.y) <= PLAZA_HEARING ? '1' : '.5')
+        setStyle(el, 'opacity', id === myId || !me || (Math.hypot(me.x - s.x, me.y - s.y) <= PLAZA_HEARING && !sealedBetween(me.x, me.y, s.x, s.y)) ? '1' : '.5')
       }
       raf = requestAnimationFrame(loop)
     }
@@ -2113,7 +2194,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             <mask id="plaza-dm" maskUnits="userSpaceOnUse" x="0" y="0" width={PLAZA_COLS} height={PLAZA_ROWS}>
               {Array.from({ length: PLAZA_LIGHT_ZONES }, (_, i) => {
                 const z = plazaLightRect(i + 1)
-                return <rect key={i} x={z.x0} y={z.y0} width={z.x1 - z.x0} height={z.y1 - z.y0} fill="#fff" className="plaza-dm-zone" style={{ opacity: roomLit[i] ? 0 : 1 }} />
+                return <rect key={i} x={z.x0} y={z.y0} width={z.x1 - z.x0} height={z.y1 - z.y0} fill="#fff" className="plaza-dm-zone" style={{ opacity: roomLit[i] ? 0 : zoneLit[i] ? (myRoom === i + 1 ? 0.5 : 0.3) : 1 }} />
               })}
               {[...litLamps].map((k) => {
                 const [x, y] = k.split(',').map(Number)
@@ -2122,13 +2203,13 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                 if (!r || zi < 0 || roomLit[zi]) return null
                 return (
                   <g key={k} clipPath={`url(#plaza-zc${zi})`}>
-                    <circle cx={x! + 0.5} cy={y! + 0.5} r={r} fill="url(#plaza-hole)" />
+                    <circle cx={x! + 0.5} cy={y! + 0.5} r={r * 1.35} fill="url(#plaza-hole)" />
                   </g>
                 )
               })}
             </mask>
           </defs>
-          <rect width={PLAZA_COLS} height={PLAZA_ROWS} fill="rgba(6,8,30,.58)" mask="url(#plaza-dm)" />
+          <rect width={PLAZA_COLS} height={PLAZA_ROWS} fill="rgba(8,10,34,.46)" mask="url(#plaza-dm)" />
         </svg>
         {sameLayout(layout, DEFAULT_PLAZA_LAYOUT) && PLAZA_ZONES.map((z) => (
           <span key={z.name} className="plaza-zone" style={{ left: `${(z.x / PLAZA_COLS) * 100}%`, top: `${(z.y / PLAZA_ROWS) * 100}%` }}>
@@ -2185,7 +2266,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                     if (p.id === myId) setPetMenu((v) => !v)
                   }}
                 >
-                  {hasPetArt(p.pet.kind) ? <PetFigure kind={p.pet.kind} /> : p.pet.kind}
+                  {hasPetArt(p.pet.kind) ? <PetFigure kind={p.pet.kind} look={p.pet} /> : p.pet.kind}
                 </span>
                 {p.pet.name && <small>{p.pet.name}</small>}
               </span>
@@ -2375,7 +2456,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
               </section>
               <section className="lk-sec">
                 <h4>Personalización</h4>
-                <MyCharacterEditor />
+                <MyCharacterEditor wide />
               </section>
             </div>
           </div>

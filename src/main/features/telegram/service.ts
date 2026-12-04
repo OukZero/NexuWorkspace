@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import type { AppNotification, NotificationKind, PermissionChoice, PermissionRequest, TelegramStatus } from '../../../shared/types'
 import { cancel, createConversation, onPermissionRequest, permit, send as sendToChat } from '../ai/chat'
 import { commit, getDb } from '../../db'
+import { providerName } from '../../../shared/provider'
 
 /**
  * Bot de Telegram (etapa 1): la app consulta a Telegram desde este equipo (long-polling, no se abre ningún puerto),
@@ -273,7 +274,7 @@ async function command(token: string, chat: number, msg: NonNullable<Update['mes
   if (cmd === 'actual') {
     const cur = s.telegramConv ? getDb().chats[s.telegramConv] : undefined
     if (!cur) return void (await say(token, chat, 'No hay tarea elegida. Usa /tareas.'))
-    return void (await say(token, chat, `Hablas con «${taskOf(s.telegramConv!)}»${cur.running ? ' (Claude está respondiendo ahora)' : ''}.`))
+    return void (await say(token, chat, `Hablas con «${taskOf(s.telegramConv!)}»${cur.running ? ` (${providerName(cur.provider)} está respondiendo ahora)` : ''}.`))
   }
   if (cmd === 'cancelar') {
     const cur = s.telegramConv ? getDb().chats[s.telegramConv] : undefined
@@ -389,7 +390,7 @@ export function sendPermission(convId: string, req: PermissionRequest, taskTitle
   const row = [{ text: 'Permitir', callback_data: `p${n}:a` }, { text: 'Rechazar', callback_data: `p${n}:d` }]
   const rows: Array<Array<{ text: string; callback_data: string }>> = [row]
   if (req.rule) rows.push([{ text: clip(`Permitir siempre «${req.rule}»`, 60), callback_data: `p${n}:k` }])
-  void say(r.token, r.chat, `${ICON.permission} Claude pide permiso para ${what}\n${clip(taskTitle, 60)}\n\n${clip(req.target, 600)}`, { inline_keyboard: rows }).then((m) => remember(m, convId), () => undefined)
+  void say(r.token, r.chat, `${ICON.permission} ${providerName(getDb().chats[convId]?.provider)} pide permiso para ${what}\n${clip(taskTitle, 60)}\n\n${clip(req.target, 600)}`, { inline_keyboard: rows }).then((m) => remember(m, convId), () => undefined)
 }
 
 onPermissionRequest(sendPermission)

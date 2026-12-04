@@ -1,6 +1,7 @@
 import { api } from '../../api'
 import { commit, getDb } from '../../db'
 import { pad } from '../../../shared/util'
+import { NO_COPILOT, autoAiAllowed, claudeOnly } from '../../../shared/provider'
 import * as checks from '../dev/checks'
 import * as iso from '../dev/isolation'
 import { planAssistant, readAndAnswer } from './assistant'
@@ -120,7 +121,7 @@ export function registerAiIpc(): void {
     c.closed = true
     commit()
     // nota de sesión automática (en segundo plano: cerrar la pestaña no espera a la IA)
-    if (getDb().settings.autoSessionNotes !== false && !c.running && c.kind !== 'design' && c.kind !== 'diagram' && sessions.hasNewWork(c)) void sessions.createNote(convId).catch(() => undefined)
+    if (getDb().settings.autoSessionNotes !== false && autoAiAllowed(getDb().settings) && !c.running && c.kind !== 'design' && c.kind !== 'diagram' && sessions.hasNewWork(c)) void sessions.createNote(convId).catch(() => undefined)
   })
   api('chat:reopen', (convId) => {
     const c = getDb().chats[convId]
@@ -159,10 +160,12 @@ export function registerAiIpc(): void {
   })
 
   api('skills:list', () => skills.listSkills())
-  api('skills:install', (n) => skills.installSkill(n))
+  api('skills:install', (n) => (claudeOnly(getDb().settings), skills.installSkill(n)))
   api('skills:remove', (n) => skills.removeSkill(n))
-  api('skills:installRecommended', () => skills.installRecommended())
+  api('skills:installRecommended', () => (claudeOnly(getDb().settings), skills.installRecommended()))
   api('usage:refresh', async (): Promise<true> => {
+    // el sondeo de límites habla con Claude Code: con Copilot no existe
+    if (!autoAiAllowed(getDb().settings)) throw new Error(NO_COPILOT)
     await refreshLimits()
     return true
   })

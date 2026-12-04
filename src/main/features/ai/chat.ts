@@ -2,7 +2,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, app } from 'electron'
 import { ChildProcess, spawn } from 'child_process'
 import { attachRoot, trusted as trustedAttachments } from './attachments'
 import { designInstructions, mockupsDir, stageAssets, styleDir } from './mockups'
@@ -157,6 +157,9 @@ export function cheapestModel(provider: Provider): string {
   return list.find((m) => /mini|haiku|flash|nano/i.test(m)) ?? ''
 }
 
+/** Modelo de Anthropic que ofrece Copilot, usado por defecto en Diseño (se puede cambiar en el selector del chat). */
+const DESIGN_COPILOT_MODEL = 'claude-sonnet-5.5'
+
 const newChat = (taskId: string, title?: string): Chat => ({ taskId, createdAt: Date.now(), title, sessionId: null, messages: [], activity: [], running: false })
 
 /** Instrucciones extra solo para las conversaciones de la ventana Diagramas. */
@@ -168,14 +171,28 @@ function chatOf(convId: string): Chat {
   return c
 }
 
+/** Carpeta de trabajo de las tareas sin carpeta propia: vive en los datos de la app, no en un proyecto. */
+function scratchDir(): string {
+  const dir = path.join(app.getPath('userData'), 'espacio-sin-carpeta')
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
+
 /** Crea una conversación nueva (vacía) para la tarea y devuelve su id. */
 export function createConversation(taskId: string, kind?: 'design' | 'review' | 'diagram'): string {
   const db = getDb()
   if (!db.tasks.some((t) => t.id === taskId)) throw new Error('Tarea no encontrada')
   const n = Object.values(db.chats).filter((c) => c.taskId === taskId && (!c.kind || c.kind === 'review')).length + 1
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
-  const model = db.settings.defaultChatModel?.trim()
-  db.chats[id] = { ...newChat(taskId, kind === 'design' ? 'Diseño' : kind === 'review' ? 'Revisión' : kind === 'diagram' ? 'Diagrama' : `Conversación ${n}`), ...(kind ? { kind } : {}), ...(model && kind !== 'review' ? { model } : {}) }
+  // Diseño funciona con Claude o con Copilot (usando sus modelos de Anthropic), no con Gemini; el modelo de Claude («haiku», «sonnet»…) no sirve a Copilot ni a Gemini
+  const provider = kind === 'design' ? (db.settings.defaultProvider === 'copilot' ? 'copilot' : undefined) : db.settings.defaultProvider
+  const model = kind === 'design' && provider === 'copilot' ? DESIGN_COPILOT_MODEL : provider && provider !== 'claude' ? undefined : db.settings.defaultChatModel?.trim()
+  db.chats[id] = {
+    ...newChat(taskId, kind === 'design' ? 'Diseño' : kind === 'review' ? 'Revisión' : kind === 'diagram' ? 'Diagrama' : `Conversación ${n}`),
+    ...(kind ? { kind } : {}),
+    ...(model && kind !== 'review' ? { model } : {}),
+    ...(provider && provider !== 'claude' ? { provider } : {})
+  }
   commit()
   return id
 }
@@ -530,7 +547,7 @@ export function configure(convId: string, cfg: { provider?: Provider; model?: st
   if (chat.running) throw new Error('Espera a que termine la respuesta para cambiar el modelo.')
   if (cfg.provider && cfg.provider !== (chat.provider ?? 'claude')) {
     if (chat.sessionId) throw new Error('Esta conversación ya empezó con otro proveedor. Reiníciala o crea una nueva para cambiar.')
-    if (chat.kind === 'design' && cfg.provider !== 'claude') throw new Error('La pestaña Diseño solo funciona con Claude.')
+    if (chat.kind === 'design' && cfg.provider === 'gemini') throw new Error('La pestaña Diseño solo funciona con Claude o con GitHub Copilot.')
     chat.provider = cfg.provider
     chat.model = ''
   }
@@ -590,8 +607,10 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     chat.messages.push({ role: 'system', text: 'La copia aislada de esta conversación ya no existe; se trabaja en la carpeta original.', ts: Date.now() })
     delete chat.worktree
   }
-  const task = chat.worktree ? { ...eff, folder: chat.worktree.dir } : eff
-  if (!task.folder || !fs.existsSync(task.folder)) throw new Error('Asigna una carpeta de proyecto a la tarea, o un grupo de carpetas con permiso de escritura, para chatear.')
+  const base = chat.worktree ? { ...eff, folder: chat.worktree.dir } : eff
+  if (base.folder && !fs.existsSync(base.folder)) throw new Error('La carpeta del proyecto no existe: ' + base.folder)
+  // sin carpeta (tareas de soporte o configuración) la conversación trabaja en una carpeta propia de la app
+  const task = base.folder ? base : { ...base, folder: scratchDir() }
   const text = String(rawText || '').trim()
   const files = trustedAttachments(rawFiles)
   if (!text && !files.length) return
@@ -640,8 +659,15 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     }
     let prompt = files.length ? `${modelText || 'Revisa los archivos adjuntos.'}\n\nArchivos adjuntos (puedes leerlos con tus herramientas):\n${files.map((f) => `- ${f.path}`).join('\n')}` : modelText
     // Copilot no tiene system prompt adicional: la lista de carpetas del grupo va al inicio del primer mensaje (la sesión la conserva)
-    const note = chat.sessionId ? '' : [groupNote(task), prof?.instructions, dNote(chat, convId)].filter(Boolean).join('\n\n')
+    const design = chat.kind === 'design'
+    const designNote = design && !chat.sessionId ? fs.readFileSync(designInstructions(task.id, task.title), 'utf8') : ''
+    const note = chat.sessionId ? designNote : [groupNote(task), prof?.instructions, dNote(chat, convId), designNote].filter(Boolean).join('\n\n')
     if (note) prompt = `[Contexto de carpetas]\n${note}\n\n[Pedido]\n${prompt}`
+    // Diseño: las imágenes adjuntas se copian junto a los mockups, como con Claude
+    if (design && files.length) {
+      const assets = stageAssets(task.id, files)
+      if (assets.length) prompt += `\n\nImágenes disponibles para el mockup (úsalas en el HTML con <img src="…"> tal cual):\n${assets.map((a) => `- ${a}`).join('\n')}`
+    }
     const inv = buildInvocation({
       cmd: db.settings.copilotCmd.trim() || 'copilot',
       prompt,
@@ -649,7 +675,7 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
       model: useModel,
       allow: copilotAllow(chat.mode === 'agent'),
       deny: readOnly ? [...copilotDeny(), 'write'] : copilotDeny(),
-      addDirs: [...dirs.dirs, ...(files.length ? [attachRoot()] : [])],
+      addDirs: [...dirs.dirs, ...(files.length ? [attachRoot()] : []), ...(design ? [mockupsDir(task.id), styleDir()] : [])],
       images: files.filter((f) => f.image).map((f) => f.path)
     })
     chat.sessionId = inv.sessionId

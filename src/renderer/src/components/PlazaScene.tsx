@@ -816,14 +816,16 @@ function Lamp({ lit }: { lit: boolean }): ReactNode {
 /** Silla vista de perfil: el respaldo queda en el lado opuesto al que mira quien se sienta. */
 function SideChair({ face, color, tall }: { face: 'l' | 'r'; color: CSSProperties['fill']; tall?: boolean }): ReactNode {
   const R = RISE.C! * T
-  const top = tall ? R - 10 : R - 4
+  // de perfil la cadera de quien se sienta queda más abajo que el asiento de frente: se baja asiento y respaldo (patas y sombra no se mueven)
+  const d = 6
+  const top = (tall ? R - 10 : R - 4) + d
   return (
     <g transform={face === 'l' ? 'translate(40 0) scale(-1 1)' : undefined}>
       <ellipse cx="20" cy={R + 36} rx="12" ry="3.5" fill="#000" opacity=".3" />
       <path d={`M20 ${R + 28}l-9 7M20 ${R + 28}l9 7M20 ${R + 28}v8`} stroke={OL} strokeWidth="2" strokeLinecap="round" />
-      <rect x="18.5" y={R + 20} width="3" height="10" fill="#2a2f4a" />
-      <rect x="8" y={top} width="7" height={R + 22 - top} rx="3.5" style={{ fill: color }} stroke={OL} strokeWidth="2" />
-      <rect x="10" y={R + 16} width="22" height="7" rx="3" fill="#3a4064" stroke={OL} strokeWidth="2" />
+      <rect x="18.5" y={R + 20 + d} width="3" height={10 - d} fill="#2a2f4a" />
+      <rect x="2" y={top} width="8" height={R + 22 + d - top} rx="4" style={{ fill: color }} stroke={OL} strokeWidth="2" />
+      <rect x="4" y={R + 16 + d} width="28" height="7" rx="3" fill="#3a4064" stroke={OL} strokeWidth="2" />
     </g>
   )
 }
@@ -845,10 +847,9 @@ function Chair({ face }: { face: ChairFace }): ReactNode {
       <>
         {base}
         <rect x="9" y={R + 16} width="22" height="7" rx="3" fill="#2a2f4a" stroke={OL} strokeWidth="2" />
-        <rect x="8" y={R - 7} width="24" height="31" rx="8" style={{ fill: mix(55, '#1b1530') }} stroke={OL} strokeWidth="2" />
-        <rect x="26" y={R - 4} width="5" height="26" rx="2.5" fill={SH} />
-        <path d={`M20 ${R - 3}V${R + 18}`} stroke={OL} strokeOpacity=".4" strokeWidth="1.5" />
-        <rect x="12" y={R - 4} width="16" height="3" rx="1.5" fill="#fff" opacity=".25" />
+        <rect x="9" y={R + 5} width="22" height="19" rx="7" style={{ fill: mix(55, '#1b1530') }} stroke={OL} strokeWidth="2" />
+        <rect x="25" y={R + 7} width="5" height="14" rx="2.5" fill={SH} />
+        <rect x="12" y={R + 7} width="16" height="3" rx="1.5" fill="#fff" opacity=".25" />
       </>
     )
   // de frente: el respaldo queda detrás (asoma por arriba) y se ve el asiento delante

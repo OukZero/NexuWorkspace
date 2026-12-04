@@ -68,7 +68,7 @@ export function CharStylePicker(): ReactNode {
 }
 
 /** El mismo editor del Equipo, dentro de Apariencia: carga el equipo, cambia solo el personaje y guarda al instante. */
-export function MyCharacterEditor(): ReactNode {
+export function MyCharacterEditor({ wide }: { wide?: boolean } = {}): ReactNode {
   const [team, setTeam] = useState<AgentTeam | null>(null)
   useEffect(() => {
     void window.api.call('team:get').then(setTeam).catch(() => undefined)
@@ -79,7 +79,7 @@ export function MyCharacterEditor(): ReactNode {
     setTeam(next)
     void window.api.call('team:save', next).then(() => window.api.call('social:refresh')).catch(() => undefined) // si estás en la plaza, los demás ven el cambio al instante
   }
-  return <div className="tm-char tm-char-inline"><CharacterEditor char={team.character} onChange={change} /></div>
+  return <div className="tm-char tm-char-inline"><CharacterEditor char={team.character} onChange={change} wide={wide} /></div>
 }
 
 /** Personaje del equipo siempre visible en una esquina: reacciona al timer y a las tareas, mira al cursor y suelta frases breves (todas locales, sin llamar a la IA). */

@@ -617,6 +617,8 @@ export interface Settings {
   autocompactTokens: number
   /** Modelo de Claude de los chats nuevos («haiku», «sonnet», «opus»); vacío = el que use el CLI. */
   defaultChatModel?: string
+  /** Proveedor de las conversaciones nuevas (Claude, Copilot o Gemini); las existentes conservan el suyo. */
+  defaultProvider?: Provider
   /** Migración única que activó la compactación automática (los chats largos disparaban el consumo). */
   tokenSavingsApplied?: boolean
   /** Umbrales de contexto para las recomendaciones (en tokens). */
@@ -1127,6 +1129,8 @@ export interface SocialStatus {
   signedIn: boolean
   email?: string
   name?: string
+  /** cuenta creada pero sin confirmar: falta el código que llegó al correo */
+  pending?: boolean
   id?: string
 }
 /** Publicación del feed social. */
@@ -1147,7 +1151,17 @@ export interface SocialPet {
   mode?: 'sigue' | 'libre' | 'quieta'
   /** Celda de la cama (pieza `q` del mapa) que le has asignado: solo la usa tu cliente, que es quien simula la mascota. */
   bed?: { x: number; y: number }
+  /** Sombrero/gorro, ropa del cuerpo y complemento del cuello (ver PET_HATS, PET_WEARS y PET_NECKS). Los ven todos. */
+  hat?: string
+  wear?: string
+  neck?: string
 }
+/** Prendas de la mascota: id → etiqueta. */
+export const PET_HATS: Array<[string, string]> = [['ninguno', 'Sin gorro'], ['santa', '🎅 Gorro de Papá Noel'], ['astas', '🦌 Astas de reno'], ['fiesta', '🎉 Gorro de fiesta'], ['corona', '👑 Corona'], ['copa', '🎩 Sombrero de copa'], ['lazo', '🎀 Lazo'], ['aureola', '😇 Aureola']]
+export const PET_WEARS: Array<[string, string]> = [['ninguno', 'Sin ropa'], ['jersey', '🎄 Jersey navideño'], ['capa', '🦸 Capa'], ['chaleco', '🦺 Chaleco'], ['rayas', 'Camiseta de rayas']]
+export const PET_NECKS: Array<[string, string]> = [['ninguno', 'Nada'], ['bufanda', '🧣 Bufanda'], ['campana', '🔔 Collar con cascabel'], ['pajarita', '🎀 Pajarita'], ['guirnalda', '✨ Guirnalda']]
+/** Conjunto navideño completo de un clic. */
+export const PET_XMAS = { hat: 'santa', wear: 'jersey', neck: 'campana' }
 export const PET_MODES = ['sigue', 'libre', 'quieta']
 /** Qué hace la mascota ahora mismo (se emite con su posición para que los demás la vean igual). */
 export const PET_STATES = ['idle', 'sit', 'sleep', 'eat']
@@ -1300,6 +1314,9 @@ export interface IpcChannels {
   'social:status': { args: []; ret: SocialStatus }
   'social:signUp': { args: [string, string, string]; ret: SocialStatus } // correo, contraseña, nombre visible
   'social:signIn': { args: [string, string]; ret: SocialStatus }
+  'social:verify': { args: [string, string]; ret: SocialStatus } // correo, código de confirmación de la cuenta
+  'social:recover': { args: [string]; ret: void } // envía el código de recuperación al correo
+  'social:resetPassword': { args: [string, string, string]; ret: SocialStatus } // correo, código, contraseña nueva
   'social:signOut': { args: []; ret: SocialStatus }
   'social:feed': { args: []; ret: SocialPost[] }
   'social:post': { args: [string]; ret: SocialPost }

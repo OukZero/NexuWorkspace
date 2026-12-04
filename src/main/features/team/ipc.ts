@@ -8,6 +8,7 @@ import { broadcast, commit, getDb } from '../../db'
 import { notify } from '../../notify'
 import { effectiveTask } from '../tasks/groups'
 import { askClaude, type AskRun } from '../ai/summary'
+import { claudeOnly } from '../../../shared/provider'
 import { DEFAULT_ESTIMATE_TEMPLATES, detectLevel } from '../../../shared/estimateTemplates'
 import type { EstimateLevel } from '../../../shared/estimateTemplates'
 
@@ -106,7 +107,7 @@ export function registerTeamIpc(): void {
     }
     return true as const
   })
-  api('team:ask', (id, message, files, history, convDir) => askAgent(id, message, files, history, convDir))
+  api('team:ask', (id, message, files, history, convDir) => (claudeOnly(getDb().settings), askAgent(id, message, files, history, convDir)))
   const askAgent = async (id: string, message: string, files: Attachment[] | undefined, history?: string, convDir?: string): Promise<string> => {
     const team = getDb().agentTeam ?? DEFAULT_TEAM
     const a = team.agents.find((x) => x.id === id)
@@ -133,6 +134,7 @@ ${histBlock(history)}---\n${message || 'Revisa los archivos adjuntos.'}`
   }
   // QA bajo demanda (cuesta tokens, nunca automático): recibe el diff y prueba solo lo afectado con la app en modo de pruebas
   api('team:qa', async (dirArg) => {
+    claudeOnly(getDb().settings)
     const team = getDb().agentTeam ?? DEFAULT_TEAM
     const a = team.agents.find((x) => x.id === 'qa') ?? AGENT_TEMPLATES.find((x) => x.id === 'qa')
     if (!a) throw new Error('No hay un agente QA en el equipo.')
@@ -173,7 +175,7 @@ ${histBlock(history)}---\n${message || 'Revisa los archivos adjuntos.'}`
     for (const c of running) c.abort()
   })
   // el orquestador planifica (hasta 4 pasos), cada agente ejecuta su instrucción con lo anterior como contexto y al final se integra
-  api('team:orchestrate', (message, files, history, convDir) => tracked('El orquestador completó la solicitud.', (signal) => orchestrate(message, files, signal, history, convDir)))
+  api('team:orchestrate', (message, files, history, convDir) => tracked('El orquestador completó la solicitud.', (signal) => (claudeOnly(getDb().settings), orchestrate(message, files, signal, history, convDir))))
   const orchestrate = async (message: string, files: Attachment[] | undefined, signal: AbortSignal, history?: string, convDir?: string): Promise<TeamOrchestration> => {
     const team = getDb().agentTeam ?? DEFAULT_TEAM
     const boss = team.agents.find((x) => x.id === ORCHESTRATOR_ID)

@@ -44,15 +44,14 @@ export function NewTabModal({ onClose }: { onClose: () => void }): ReactNode {
           {tasks.map((t) => (
             <button
               key={t.id}
-              disabled={!workFolder(t, db.groups)}
-              title={workFolder(t, db.groups) || 'Asigna una carpeta (o un grupo con permiso de escritura) a la tarea para chatear'}
+              title={workFolder(t, db.groups) || 'Sin carpeta: la conversación trabaja en una carpeta propia de la app'}
               onClick={() => {
                 onClose()
                 ui.openChat(t.id)
               }}
             >
               {t.title}
-              <span className="meta"> {workFolder(t, db.groups) ? t.project : 'sin carpeta'}</span>
+              <span className="meta"> {workFolder(t, db.groups) ? t.project : 'sin carpeta (soporte)'}</span>
             </button>
           ))}
           {!tasks.length && <div className="meta">No hay tareas que coincidan.</div>}

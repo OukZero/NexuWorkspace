@@ -6,6 +6,7 @@ import { Readable } from 'stream'
 import { pipeline } from 'stream/promises'
 import type { Meeting, MeetingPatch, ModelStatus, MeetingStatus, MeetingTask, Priority } from '../../../shared/types'
 import { clip } from '../../../shared/util'
+import { autoAiAllowed } from '../../../shared/provider'
 import { getStatus, isSignedIn } from '../../auth'
 import { commit, dataPath, getDb, uid } from '../../db'
 import { trackChild } from '../../lifecycle'
@@ -490,6 +491,12 @@ async function run(id: string, mode: 'full' | 'summary'): Promise<void> {
       if (!getDb().settings.meetingKeepAudio) fs.rmSync(wavFile(id), { force: true })
     }
     if (!m.transcript.trim()) throw new Error('No se detectó voz en la grabación.')
+    // con Copilot la transcripción queda lista, pero el resumen y las tareas son manuales
+    if (!autoAiAllowed(getDb().settings)) {
+      patch(m, { status: 'done', error: undefined })
+      saveReadable(m)
+      return
+    }
     patch(m, { status: 'summarizing', error: undefined })
     const summary = await summarizeTranscript(m.title, m.transcript, getDb().settings.claudeCmd)
     patch(m, { summary, status: 'done', error: undefined })

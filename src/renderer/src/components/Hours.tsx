@@ -317,6 +317,8 @@ export function Hours(): ReactNode {
       </div>
       <div className="hr-grid">
       <div className="hr-main">
+      {/* foco principal: lo que se imputa, arriba y a todo el ancho; el borrador y los registros quedan debajo como apoyo */}
+      <RedminePanel day={day} />
       <section className="bc hr-draft">
         <div className="hr-draft-h">
           <div>
@@ -436,7 +438,6 @@ export function Hours(): ReactNode {
             <div className="empty">Aún no hay tiempo registrado este día.</div>
           )}
         </section>
-        <RedminePanel day={day} />
       <section className="bc hr-export">
         <div>
           <div className="eyebrow">Exportar a Excel</div>
