@@ -1,4 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
+import catSheet from '../assets/pets/cat.png'
+import dogSheet from '../assets/pets/dog.png'
+import dragonSheet from '../assets/pets/dragon.png'
+import parrotSheet from '../assets/pets/parrot.png'
 
 /** Prendas de la mascota (ids de PET_HATS/PET_WEARS/PET_NECKS). */
 export interface PetLook { hat?: string; wear?: string; neck?: string }
@@ -508,8 +512,24 @@ function neckNode(id: string, n: { x: number; y: number }): ReactNode {
   }
 }
 
+/** Hojas de sprites: columnas × filas y qué fila usa cada acción (d abajo, r derecha, u arriba, l izquierda, sit sentado, eat comiendo; fl = -1 voltea las poses fijas al mirar a la izquierda). */
+interface Sheet { src: string; nc: number; nr: number; d: number; r: number; u: number; l: number; sit: [number, number]; eat: number; fl: 1 | -1 }
+const SHEETS: Record<string, Sheet> = {
+  '🐶': { src: dogSheet, nc: 4, nr: 9, d: 0, r: 1, u: 2, l: 3, sit: [5, 3], eat: 8, fl: -1 },
+  '🐱': { src: catSheet, nc: 4, nr: 6, d: 0, r: 1, u: 2, l: 3, sit: [4, 3], eat: 5, fl: 1 },
+  '🐲': { src: dragonSheet, nc: 4, nr: 4, d: 0, r: 2, u: 3, l: 1, sit: [0, 0], eat: 0, fl: 1 }
+}
+
 /** Dibujo de la mascota (vista de perfil mirando a la derecha); `kind` es el emoji del animal. */
 export function PetFigure({ kind, look = {} }: { kind: string; look?: PetLook }): ReactNode {
+  // El perro usa una hoja de sprites real: solo cambia `background-position` por CSS (sin SVG ni JS por fotograma).
+  // La cotorra tiene su propia hoja (16 columnas = 4 direcciones × 4 fotogramas, 11 filas de acciones); todo se resuelve en CSS.
+  if (kind === '🦜') return <span className="plaza-pet-bird" style={{ backgroundImage: `url(${parrotSheet})` }} aria-hidden="true" />
+  const sh = SHEETS[kind]
+  if (sh) {
+    const v = { backgroundImage: `url(${sh.src})`, '--nc': sh.nc, '--nr': sh.nr, '--rd': sh.d, '--rr': sh.r, '--ru': sh.u, '--rl': sh.l, '--rs': sh.sit[0], '--cs': sh.sit[1], '--re': sh.eat, '--fl': sh.fl } as CSSProperties
+    return <span className="plaza-pet-sprite" style={v} aria-hidden="true" />
+  }
   const B = builtOf(kind)
   if (!B) return null
   const hat = known(look.hat) ? memo(`h:${kind}:${look.hat}`, () => hatNode(look.hat as string, B.a.h)) : null
@@ -530,4 +550,4 @@ export function PetFigure({ kind, look = {} }: { kind: string; look?: PetLook })
   )
 }
 
-export const hasPetArt = (kind: string): boolean => kind in QUADS || kind === '🐥' || kind === '🐢'
+export const hasPetArt = (kind: string): boolean => kind in QUADS || kind in SHEETS || kind === '🦜' || kind === '🐥' || kind === '🐢'

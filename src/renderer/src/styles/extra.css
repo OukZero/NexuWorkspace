@@ -1692,6 +1692,37 @@ html #view, html #view > * { min-width: 0; max-width: 100%; }
 @keyframes pet-bedmark { 50% { background: rgba(124, 140, 255, .36); } }
 .plaza-pet small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: .1cqw; padding: 0 .5cqw; border-radius: 99px; background: rgba(10, 6, 22, .65); color: #fff; font-size: clamp(8px, .65cqw, 11px); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .plaza-pet-art .pet-all, .plaza-pet-art .pet-leg, .plaza-pet-art .pet-tail, .plaza-pet-art .pet-head, .plaza-petwrap .plaza-pet-body::after, .plaza-bedmark { animation: none !important; } }
+/* Mascotas con hoja de sprites (perro, gato, dragón): las filas de cada hoja vienen en variables (ver SHEETS en PlazaPet.tsx).
+   Solo se anima al caminar (4 fotogramas con `steps`); en reposo es una imagen fija, así que no gasta CPU. */
+.plaza-pet-sprite { display: block; width: clamp(40px, 5cqw, 76px); aspect-ratio: 1; margin-bottom: -7%; background-repeat: no-repeat; background-size: calc(var(--nc) * 100%) calc(var(--nr) * 100%); image-rendering: pixelated; --r: var(--rr); --c: 0; background-position-x: calc(var(--c) * 100% / (var(--nc) - 1)); background-position-y: calc(var(--r) * 100% / (var(--nr) - 1)); }
+.plaza-petwrap[data-face="l"] .plaza-pet-sprite { --r: var(--rl); }
+.plaza-petwrap[data-walk="1"][data-dir="d"] .plaza-pet-sprite { --r: var(--rd); }
+.plaza-petwrap[data-walk="1"][data-dir="u"] .plaza-pet-sprite { --r: var(--ru); }
+.plaza-petwrap[data-walk="1"] .plaza-pet-sprite { animation: dog-walk .5s steps(4, jump-none) infinite; }
+.plaza-petwrap[data-walk="0"]:is([data-st="sit"], [data-st="sleep"]) .plaza-pet-sprite { --r: var(--rs); --c: var(--cs); }
+.plaza-petwrap[data-walk="0"][data-st="eat"] .plaza-pet-sprite { --r: var(--re); --c: 0; animation: dog-eat .7s steps(1, end) infinite; }
+.plaza-petwrap[data-walk="0"][data-face="l"]:is([data-st="sit"], [data-st="sleep"], [data-st="eat"]) .plaza-pet-sprite { transform: scaleX(var(--fl)); }
+@keyframes dog-walk { from { background-position-x: 0%; } to { background-position-x: 100%; } }
+@keyframes dog-eat { 0% { --c: 0; } 50% { --c: 2; } }
+@media (prefers-reduced-motion: reduce) { .plaza-pet-sprite { animation: none !important; } }
+/* Cotorra: hoja de 16 columnas (frontal 0-3 · derecha 4-7 · trasera 8-11 · izquierda 12-15) × 11 filas. Simple como el perro: quieta = un cuadro fijo; caminar y volar = ciclo de 4 cuadros con steps(). */
+.plaza-pet-bird { display: block; width: clamp(28px, 3.2cqw, 52px); aspect-ratio: 1; margin-bottom: -4%; background-repeat: no-repeat; background-size: 1600% 1100%; --row: 0; --g: 1; --a: .6s; background-position-x: calc(var(--g) * 400% / 15); background-position-y: calc(var(--row) * 10%); }
+.plaza-petwrap[data-face="l"] .plaza-pet-bird { --g: 3; }
+/* quieta: pose fija según el estado */
+.plaza-petwrap[data-walk="0"][data-st="sit"] .plaza-pet-bird { --row: 9; }
+.plaza-petwrap[data-walk="0"][data-st="sleep"] .plaza-pet-bird { --row: 5; }
+/* comer = picotear (solo existe mirando a la derecha; a la izquierda se voltea) */
+.plaza-petwrap[data-walk="0"][data-st="eat"] .plaza-pet-bird { --row: 10; --g: 1; animation: bird-cyc .8s steps(4, jump-none) infinite; }
+.plaza-petwrap[data-walk="0"][data-st="eat"][data-face="l"] .plaza-pet-bird { transform: scaleX(-1); }
+/* caminar */
+.plaza-petwrap[data-walk="1"] .plaza-pet-bird { --row: 3; animation: bird-cyc .6s steps(4, jump-none) infinite; }
+.plaza-petwrap[data-walk="1"][data-dir="d"] .plaza-pet-bird { --g: 0; }
+.plaza-petwrap[data-walk="1"][data-dir="u"] .plaza-pet-bird { --g: 2; }
+/* volar (y también al subir/bajar): mismo ciclo de alas a ambos lados (el de la derecha, volteado a la izquierda) para que sea idéntico y fluido */
+.plaza-petwrap[data-walk="1"]:is([data-fly="1"], [data-dir="d"], [data-dir="u"]) .plaza-pet-bird { --row: 8; --g: 1; animation: bird-cyc .5s steps(4, jump-none) infinite; }
+.plaza-petwrap[data-walk="1"]:is([data-fly="1"], [data-dir="d"], [data-dir="u"])[data-face="l"] .plaza-pet-bird { transform: scaleX(-1); }
+@keyframes bird-cyc { from { background-position-x: calc(var(--g) * 400% / 15); } to { background-position-x: calc((var(--g) * 4 + 3) * 100% / 15); } }
+@media (prefers-reduced-motion: reduce) { .plaza-pet-bird { animation: none !important; } }
 .plaza-pet-fx { position: absolute; top: -1.4cqw; font-size: clamp(12px, 1.3cqw, 20px); animation: plaza-pet-fx 1.4s ease-out forwards; pointer-events: none; }
 @keyframes plaza-pet-fx { from { opacity: 1; transform: translateY(0) scale(.7); } to { opacity: 0; transform: translateY(-1.6cqw) scale(1.2); } }
 .plaza-petmenu { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 3cqw)); display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 120px; border-radius: 10px; background: rgba(10, 6, 22, .92); border: 1px solid var(--ln, #333); pointer-events: auto; z-index: 5; }

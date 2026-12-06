@@ -1,0 +1,88 @@
+/* =====================================================================
+   Tema «Navidad de juguete» (navidadjuguete): decorado con los sprites de assets/xmas.
+   Solo decoración fija (pointer-events:none) sobre una paleta roja/verde/crema.
+   ===================================================================== */
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) body {
+  background:
+    radial-gradient(50% 40% at 90% -5%, rgba(255, 90, 100, .16), transparent 70%),
+    radial-gradient(50% 45% at -5% 105%, rgba(70, 190, 120, .16), transparent 70%),
+    var(--bg);
+}
+
+/* guirnalda superior: bolas y campanas se repiten a lo largo de la barra */
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) #root::before {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; top: 0;
+  height: 26px;
+  z-index: 60;
+  pointer-events: none;
+  background: url('../assets/xmas/ball.png') 0 0 / auto 22px repeat-x;
+  background-repeat: space no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
+  animation: xj-sway 5s ease-in-out infinite alternate;
+}
+@keyframes xj-sway {
+  from { transform: translateY(-1px); }
+  to { transform: translateY(2px); }
+}
+
+/* esquinas: regalos abajo a la derecha, árbol abajo a la izquierda */
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) #root::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: .9;
+  background:
+    url('../assets/xmas/gifts.png') right 14px bottom 10px / 74px auto no-repeat,
+    url('../assets/xmas/tree.png') left 70px bottom 6px / 64px auto no-repeat,
+    url('../assets/xmas/stocking.png') right 96px top 30px / 34px auto no-repeat,
+    url('../assets/xmas/wreath.png') right 18px top 34px / 60px auto no-repeat;
+}
+
+/* copos de los sprites en la barra lateral */
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) .navrail {
+  background:
+    url('../assets/xmas/flake.png') 8px 14px / 18px auto no-repeat,
+    url('../assets/xmas/candle.png') center bottom 10px / 26px auto no-repeat,
+    linear-gradient(180deg, #14382a 0%, #0c2219 100%);
+  border-right: 1px solid rgba(255, 90, 100, .35);
+}
+
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) ::selection { background: rgba(255, 90, 100, .4); }
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) .btn.primary,
+html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) .btn.p {
+  background: linear-gradient(135deg, #ff5a64, #c4222d);
+  color: #fff;
+  box-shadow: 0 6px 16px -8px rgba(196, 34, 45, .8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) #root::before { animation: none; }
+}
+
+/* variante clara: fondo crema, barra lateral verde pino se mantiene para que los sprites destaquen */
+html[data-preset="navidadjuguetec"] body {
+  background:
+    radial-gradient(50% 40% at 90% -5%, rgba(215, 50, 61, .12), transparent 70%),
+    radial-gradient(50% 45% at -5% 105%, rgba(47, 143, 91, .14), transparent 70%),
+    var(--bg);
+}
+html[data-preset="navidadjuguetec"] #root::before { filter: drop-shadow(0 2px 3px rgba(80, 40, 20, .25)); }
+html[data-preset="navidadjuguetec"] #root::after { opacity: 1; }
+html[data-preset="navidadjuguetec"] .navrail {
+  background:
+    url('../assets/xmas/flake.png') 8px 14px / 18px auto no-repeat,
+    url('../assets/xmas/candle.png') center bottom 10px / 26px auto no-repeat,
+    linear-gradient(180deg, #2f8f5b 0%, #1f6b46 100%);
+  border-right: 1px solid rgba(215, 50, 61, .4);
+  /* la barra es verde oscuro aunque el tema sea claro: sus textos e iconos deben ser claros */
+  --text: #fff8ea; --muted: #d6ecd9; --line: rgba(255, 248, 234, .3); --ln2: rgba(255, 248, 234, .3); --gl2: rgba(255, 255, 255, .16);
+  color: var(--text);
+}
+html[data-preset="navidadjuguetec"] .navrail .tn-i:hover { color: #fff; background: rgba(255, 255, 255, .16); }
+html[data-preset="navidadjuguetec"] .navrail .tn-i.on { color: #fff; background: linear-gradient(135deg, #e0404b, #b3202b); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .5); }
+html[data-preset="navidadjuguetec"] .navrail .tn-glabel { color: #f5dc9a; }
+html[data-preset="navidadjuguetec"] ::selection { background: rgba(215, 50, 61, .3); }

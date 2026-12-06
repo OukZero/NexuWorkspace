@@ -170,6 +170,19 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#f2efe6', panel: '#fffdf7', panel2: '#ebe5d6', line: '#d6ccb4', text: '#263a2d', muted: '#5f7262', user: '#dcebdb', code: '#e9e5d8', over: '#f7f3e9' },
     ['#2f7d4f', '#1f6b4a']
   ),
+  // decorado con los sprites de assets/xmas (reglas en styles/navidad-sprites.css)
+  navidadjuguete: mk(
+    '🎅 Navidad de juguete',
+    'dark',
+    { bg: '#0d2a1e', panel: '#14382a', panel2: '#1b4636', line: '#35684f', text: '#fff6e8', muted: '#b4d4c0', user: '#7a2230', code: '#09190f', over: '#17402f' },
+    ['#ff5a64', '#f5c860']
+  ),
+  navidadjuguetec: mk(
+    '🎄 Navidad de juguete claro',
+    'light',
+    { bg: '#fbf4e6', panel: '#fffdf8', panel2: '#f3e6cf', line: '#e2cfae', text: '#2a3b2f', muted: '#6b7a66', user: '#fbd9dc', code: '#f1e7d3', over: '#fff8ec' },
+    ['#d7323d', '#2f8f5b']
+  ),
   medianoche: {
     label: 'Medianoche',
     base: 'dark',
