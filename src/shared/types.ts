@@ -1166,7 +1166,7 @@ export const PET_MODES = ['sigue', 'libre', 'quieta']
 /** Qué hace la mascota ahora mismo (se emite con su posición para que los demás la vean igual). */
 export const PET_STATES = ['idle', 'sit', 'sleep', 'eat']
 /** Animales disponibles para crear una mascota. */
-export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲']
+export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲', '🦜']
 
 /** Persona conectada a la plaza social: su personaje y dónde está (x/y en celdas del mapa, ver plazaMap.ts). */
 export interface SocialPeer {

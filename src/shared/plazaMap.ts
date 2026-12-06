@@ -270,7 +270,7 @@ export const PLAZA_ZONES = [
 ]
 
 /** Todo lo que cierra el paso; la puerta O solo en la fila 0 (en el tabique se cruza). */
-export const PLAZA_BLOCKERS = '#NQEGRrjfkTUWSBMKLPFYAZVXDIpbumnliaes'
+export const PLAZA_BLOCKERS = '#NQEGRrjfkTUWSBMKLPFYAZVXDIpbumnliaesdvx'
 export const PLAZA_WALLS = '#NQEGROrjfk'
 
 const okRows = (rows: unknown, re: RegExp): rows is string[] => Array.isArray(rows) && rows.length === PLAZA_ROWS && rows.every((r) => typeof r === 'string' && r.length === PLAZA_COLS && re.test(r))

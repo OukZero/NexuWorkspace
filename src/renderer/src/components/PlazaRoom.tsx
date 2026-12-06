@@ -60,6 +60,8 @@ interface PetSpot {
   wait: number
   has: boolean
   walking: boolean
+  /** vuela (solo la cotorra la dibuja): se activa al ir deprisa y se suelta al frenar, con histéresis */
+  fly?: boolean
   sent: number
   /** idle · sit · sleep · eat (la propia lo decide aquí; la ajena lo recibe) */
   st: string
@@ -143,6 +145,7 @@ function petSound(kind: string): void {
       case '🐹': note(1500, 0, 0.05, 'square', 0.05); note(1700, 0.07, 0.05, 'square', 0.05); note(1900, 0.14, 0.05, 'square', 0.05); break
       case '🐭': note(2400, 0, 0.08, 'sine', 0.07, 3200); note(2700, 0.12, 0.1, 'sine', 0.07, 2100); break // iii iii
       case '🐢': note(160, 0, 0.3, 'sine', 0.14, 120); break
+      case '🦜': note(1500, 0, 0.08, 'square', 0.06, 2100); note(1900, 0.1, 0.08, 'square', 0.06, 1400); note(1700, 0.22, 0.1, 'square', 0.05, 2300); break // ¡cra cra!
       case '🐲': note(120, 0, 0.5, 'sawtooth', 0.12, 70); note(90, 0.05, 0.5, 'square', 0.06, 60); break
       default: note(880, 0, 0.1, 'sine', 0.1); note(1175, 0.1, 0.14, 'sine', 0.1)
     }
@@ -521,10 +524,14 @@ const PALETTE: Array<{ group: string; tools: Tool[] }> = [
     tools: [
       { layer: 'obj', ch: 'a', label: 'Árbol de Navidad' },
       { layer: 'obj', ch: 'e', label: 'Muñeco de nieve' },
-      { layer: 'obj', ch: 's', label: 'Cascanueces' },
+      { layer: 'obj', ch: 's', label: 'Reno' },
       { layer: 'obj', ch: 'c', label: 'Bastones de caramelo' },
       { layer: 'obj', ch: 'g', label: 'Regalos' },
-      { layer: 'obj', ch: 'h', label: 'Muérdago' }
+      { layer: 'obj', ch: 'h', label: 'Muérdago' },
+      { layer: 'obj', ch: 'd', label: 'Chimenea' },
+      { layer: 'obj', ch: 'v', label: 'Trineo' },
+      { layer: 'obj', ch: 'x', label: 'Casita de jengibre' },
+      { layer: 'obj', ch: 'z', label: 'Globo de nieve' }
     ]
   },
   {
@@ -1234,7 +1241,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             let tx = act.x
             let ty = act.y
             if (act.got) {
-              tx = me.x + ps.side * 0.9
+              tx = me.x + ps.side * 1.8
               ty = me.y + 0.1
               if (!free(tx, ty)) {
                 tx = me.x
@@ -1271,10 +1278,15 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             // va al lado hacia el que mira el dueño (detrás si camina): no se le pega encima
             if (me.vx > 0.5) ps.side = -1
             else if (me.vx < -0.5) ps.side = 1
-            if (!ps.has && d > 1.5) ps.has = true
+            if (!ps.has && d > 3.2) ps.has = true
             if (ps.has) {
-              gx = me.x + ps.side * 0.9
-              gy = me.y + 0.1
+              // guarda su distancia: se queda a ~2 celdas; si el sitio está ocupado prueba más cerca
+              gx = me.x + ps.side * 2.2
+              gy = me.y + 0.2
+              if (!free(gx, gy)) {
+                gx = me.x + ps.side * 1.5
+                gy = me.y + 0.1
+              }
               if (!free(gx, gy)) {
                 gx = me.x
                 gy = me.y
@@ -1391,6 +1403,12 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
           setSeated((prev) => new Set([...[...prev].filter((k) => !k.startsWith('b:')), ...keys]))
         }
         setData(pel, 'face', ps.face)
+        // cotorra: vuela al ir deprisa (histéresis para que no parpadee)
+        const spd = Math.hypot(ps.vx, ps.vy)
+        ps.fly = ps.walking && (ps.fly ? spd > 2.6 : spd > 3.6)
+        setData(pel, 'fly', ps.fly ? '1' : '0')
+        // dirección para la hoja de sprites del perro: d = hacia abajo, u = hacia arriba, s = de lado
+        if (ps.walking) setData(pel, 'dir', Math.abs(ps.vy) > Math.abs(ps.vx) * 1.3 && Math.abs(ps.vy) > 0.3 ? (ps.vy > 0 ? 'd' : 'u') : 's')
         pel.style.transform = `translate3d(${(ps.x / PLAZA_COLS) * w}px, ${(ps.y / PLAZA_ROWS) * h}px, 0) scale(${(0.92 + 0.16 * (ps.y / PLAZA_ROWS)).toFixed(3)})`
         setStyle(pel, 'zIndex', String(Math.round(ps.y * 10)))
         setStyle(pel, 'opacity', '1')
