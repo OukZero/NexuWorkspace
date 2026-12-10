@@ -1166,7 +1166,7 @@ export const PET_MODES = ['sigue', 'libre', 'quieta']
 /** Qué hace la mascota ahora mismo (se emite con su posición para que los demás la vean igual). */
 export const PET_STATES = ['idle', 'sit', 'sleep', 'eat']
 /** Animales disponibles para crear una mascota. */
-export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲', '🦜']
+export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲', '🦜', '⚡']
 
 /** Persona conectada a la plaza social: su personaje y dónde está (x/y en celdas del mapa, ver plazaMap.ts). */
 export interface SocialPeer {
@@ -1205,6 +1205,16 @@ export interface SocialMedia {
 export interface SocialRtc {
   id: string
   data: unknown
+}
+/** Mensaje del combate 1vs1 entre dos compañeros (solo lo recibe su destinatario). Ver shared/battle.ts. */
+export interface SocialBattle {
+  /** Quién lo envía. */
+  id: string
+  kind: 'invite' | 'accept' | 'decline' | 'pick' | 'cancel'
+  /** Identificador del combate. */
+  bid: string
+  /** invite: semilla del azar · accept/invite: animal y nombre de la mascota · pick: turno y acción. */
+  data?: unknown
 }
 export interface ScreenSource {
   id: string
@@ -1334,6 +1344,7 @@ export interface IpcChannels {
   'social:boardAi': { args: [string, string]; ret: string } // tipo de diagrama, descripción -> JSON del diagrama (una sola llamada a Haiku, solo bajo demanda)
   'social:media': { args: [SocialMedia]; ret: void } // qué medios tienes activos (visible para los demás)
   'social:rtc': { args: [string, unknown]; ret: void } // señalización WebRTC hacia un compañero
+  'social:battle': { args: [string, SocialBattle['kind'], string, unknown?]; ret: void } // destinatario, tipo, id del combate, datos (combate 1vs1)
   'social:screenSources': { args: []; ret: ScreenSource[] }
   'social:screenChoose': { args: [string | null]; ret: void } // la próxima captura de pantalla usará esta fuente
   'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[]; rot?: string[] } | null } // oficina compartida del equipo
@@ -1691,4 +1702,5 @@ export interface Api {
   onSocialBoard(cb: (m: SocialBoard) => void): Unsubscribe
   onSocialLayout(cb: (m: SocialLayout) => void): Unsubscribe
   onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
+  onSocialBattle(cb: (m: SocialBattle) => void): Unsubscribe
 }

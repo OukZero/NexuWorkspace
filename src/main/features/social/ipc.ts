@@ -268,6 +268,11 @@ export function registerSocialIpc(): void {
       const p = payload as { id?: string; to?: string; data?: unknown }
       if (p.to === meId && p.id) emit('social:rtc', { id: p.id, data: p.data })
     })
+    // combate 1vs1: solo lo recibe su destinatario
+    ch.on('broadcast', { event: 'battle' }, ({ payload }) => {
+      const p = payload as { id?: string; to?: string }
+      if (p.to === meId && p.id && p.id !== meId) emit('social:battle', payload)
+    })
     ch.on('broadcast', { event: 'emote' }, ({ payload }) => emit('social:emote', payload))
     ch.on('broadcast', { event: 'board' }, ({ payload }) => {
       if ((payload as { id?: string }).id !== meId) emit('social:board', payload)
@@ -371,6 +376,13 @@ export function registerSocialIpc(): void {
   api('social:rtc', async (to, data) => {
     const id = await requireUser()
     if (room && to) await room.send({ type: 'broadcast', event: 'rtc', payload: { id, to, data } })
+  })
+  api('social:battle', async (to, kind, bid, data) => {
+    const id = await requireUser()
+    if (!room || !to || !['invite', 'accept', 'decline', 'pick', 'cancel'].includes(kind)) return
+    // lo que llega de otros clientes no es de fiar: el combate es pequeño, se recorta lo que no cabe
+    if (JSON.stringify(data ?? null).length > 400) throw new Error('Mensaje de combate no válido.')
+    await room.send({ type: 'broadcast', event: 'battle', payload: { id, to, kind, bid: String(bid).slice(0, 40), data } })
   })
   api('social:screenSources', async () => {
     await requireUser()

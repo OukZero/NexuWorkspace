@@ -5,7 +5,7 @@ import type { PlazaLayout } from '../../../shared/plazaMap'
 import { PET_HATS, PET_KINDS, PET_NECKS, PET_WEARS, PET_XMAS } from '../../../shared/types'
 import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer, SocialPet } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
-import { hasPetArt, PetFigure } from './PlazaPet'
+import { hasPetArt, hasPetWardrobe, PetFigure } from './PlazaPet'
 import { IconChat, IconBell, IconBellOff, IconBulb, IconSliders, IconCam, IconCamOff, IconChevron, IconCheck, IconPencil, IconUndo, IconUser, IconDockBottom, IconDockSide, IconFit, IconGear, IconHelp, IconImage, IconMic, IconMicOff, IconMinus, IconPlus, IconSend, IconSmile, IconStop, IconX } from './icons'
 import { CloseX, DeviceDialog, EscapeKey, PlazaCall, RemoteAudio, useEscape, VideoEl } from './PlazaCall'
 import type { CallMember, Devices } from './PlazaCall'
@@ -15,6 +15,7 @@ import { PlazaWalker } from './PlazaWalker'
 import { useAppearance } from '../theme'
 import { CharStylePicker, MyCharacterEditor } from './Companion'
 import { PlazaXmas } from './PlazaXmas'
+import { PlazaDuel } from './PlazaDuel'
 import { imageToDataUrl, recordVoice } from '../plazaMedia'
 import type { Recording } from '../plazaMedia'
 
@@ -146,6 +147,7 @@ function petSound(kind: string): void {
       case '🐭': note(2400, 0, 0.08, 'sine', 0.07, 3200); note(2700, 0.12, 0.1, 'sine', 0.07, 2100); break // iii iii
       case '🐢': note(160, 0, 0.3, 'sine', 0.14, 120); break
       case '🦜': note(1500, 0, 0.08, 'square', 0.06, 2100); note(1900, 0.1, 0.08, 'square', 0.06, 1400); note(1700, 0.22, 0.1, 'square', 0.05, 2300); break // ¡cra cra!
+      case '⚡': note(1900, 0, 0.07, 'square', 0.06, 2600); note(2300, 0.09, 0.09, 'square', 0.06, 1700); break // ¡pika!
       case '🐲': note(120, 0, 0.5, 'sawtooth', 0.12, 70); note(90, 0.05, 0.5, 'square', 0.06, 60); break
       default: note(880, 0, 0.1, 'sine', 0.1); note(1175, 0.1, 0.14, 'sine', 0.1)
     }
@@ -312,7 +314,7 @@ function PetEditor({ pet, onChange, onCall }: { pet: SocialPet | null; onChange:
           </button>
         </div>
       )}
-      {pet && hasPetArt(pet.kind) && <PetWardrobe pet={pet} onChange={onChange} />}
+      {pet && hasPetWardrobe(pet.kind) && <PetWardrobe pet={pet} onChange={onChange} />}
       {pet && (
         <div className="pet-row">
           <input placeholder="Nombre de tu mascota" value={pet.name} maxLength={20} onChange={(e) => onChange({ ...pet, name: e.target.value })} />
@@ -750,6 +752,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   const [dock, setDock] = useState<'side' | 'bottom'>(() => (localStorage.getItem('plaza-chat-dock') === 'bottom' ? 'bottom' : 'side'))
   const [helpOpen, setHelpOpen] = useState(false)
   const [hudOpen, setHudOpen] = useState(false)
+  const [duelOpen, setDuelOpen] = useState(false)
   const [palTab, setPalTab] = useState('Escritorios y pantallas')
   const [statusOpen, setStatusOpen] = useState(false)
   const [emoOpen, setEmoOpen] = useState(false)
@@ -1226,10 +1229,10 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
           let act = petAct.current
           if (act && 'until' in act && act.until && now > act.until) act = petAct.current = null
           if (act?.k === 'bed' && !bed) act = petAct.current = null
-          // hogar: su cama asignada o, si no tiene, tu habitación; solo sale de ahí para ir a por la pelota. «Quieta» la deja donde está
+          // hogar: su cama asignada o, si no tiene, tu habitación; solo sale de ahí para ir a por la pelota. Solo en modo libre: «sigue» te sigue siempre y «quieta» la deja donde está
           const rcl = claimRef.current ? plazaLightRect(claimRef.current.room) : null
-          const roam = !bed && mode !== 'quieta' ? rcl : null
-          if (bed && mode !== 'quieta' && !act) act = petAct.current = { k: 'bed' }
+          const roam = !bed && mode === 'libre' ? rcl : null
+          if (bed && mode === 'libre' && !act) act = petAct.current = { k: 'bed' }
           let gx = ps.x
           let gy = ps.y
           let sp = 0
@@ -2557,6 +2560,11 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                   </button>
                 </>
               )}
+              {!editing && (
+                <button role="menuitem" onClick={() => { setDuelOpen(true); setHudOpen(false) }} title="Combate 1vs1 por turnos con los 151 Pokémon">
+                  <span className="hud-emo">⚔️</span> Desafiar a un compañero
+                </button>
+              )}
               <button role="menuitem" className={editing ? 'accent' : ''} onClick={() => { setEditing((v) => !v); setHudOpen(false) }}>
                 {editing ? <><IconCheck /> Terminar edición</> : <><IconPencil /> Editar oficina</>}
               </button>
@@ -2806,6 +2814,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
           </>
         )}
       </aside>
+      <PlazaDuel open={duelOpen} onClose={() => setDuelOpen(false)} myId={myId} peers={peers} pet={pet} />
     </div>
   )
 }

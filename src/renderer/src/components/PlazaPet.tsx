@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import catSheet from '../assets/pets/cat.png'
 import dogSheet from '../assets/pets/dog.png'
 import dragonSheet from '../assets/pets/dragon.png'
+import pikachuSheet from '../assets/pets/pikachu.png'
 import parrotSheet from '../assets/pets/parrot.png'
 
 /** Prendas de la mascota (ids de PET_HATS/PET_WEARS/PET_NECKS). */
@@ -525,6 +526,8 @@ export function PetFigure({ kind, look = {} }: { kind: string; look?: PetLook })
   // El perro usa una hoja de sprites real: solo cambia `background-position` por CSS (sin SVG ni JS por fotograma).
   // La cotorra tiene su propia hoja (16 columnas = 4 direcciones × 4 fotogramas, 11 filas de acciones); todo se resuelve en CSS.
   if (kind === '🦜') return <span className="plaza-pet-bird" style={{ backgroundImage: `url(${parrotSheet})` }} aria-hidden="true" />
+  // Pikachu: hoja 5×4 (reposo, caminar, correr, dormir); el CSS elige fila y ciclo
+  if (kind === '⚡') return <span className="plaza-pet-pika" style={{ backgroundImage: `url(${pikachuSheet})` }} aria-hidden="true" />
   const sh = SHEETS[kind]
   if (sh) {
     const v = { backgroundImage: `url(${sh.src})`, '--nc': sh.nc, '--nr': sh.nr, '--rd': sh.d, '--rr': sh.r, '--ru': sh.u, '--rl': sh.l, '--rs': sh.sit[0], '--cs': sh.sit[1], '--re': sh.eat, '--fl': sh.fl } as CSSProperties
@@ -550,4 +553,6 @@ export function PetFigure({ kind, look = {} }: { kind: string; look?: PetLook })
   )
 }
 
-export const hasPetArt = (kind: string): boolean => kind in QUADS || kind in SHEETS || kind === '🦜' || kind === '🐥' || kind === '🐢'
+export const hasPetArt = (kind: string): boolean => kind in QUADS || kind in SHEETS || kind === '🦜' || kind === '⚡' || kind === '🐥' || kind === '🐢'
+/** El armario solo sirve para las mascotas dibujadas en SVG; las de hoja de sprites (perro, gato, dragón, cotorra) no se personalizan. */
+export const hasPetWardrobe = (kind: string): boolean => hasPetArt(kind) && !(kind in SHEETS) && kind !== '🦜' && kind !== '⚡'
