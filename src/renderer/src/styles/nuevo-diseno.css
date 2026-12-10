@@ -102,8 +102,11 @@ h1, h2, h3, .tb-title h1, .card-h h2, .bc h2 { font-family: 'Sora', 'IBM Plex Sa
 .navrail :where(button) { width: auto; margin-bottom: 0; }
 .navrail .tn-logo { margin-bottom: 10px; }
 .navrail .tn-items {
-  flex-direction: column; align-items: center; gap: 4px; margin: 0; overflow: visible; flex: 0 1 auto;
+  flex-direction: column; align-items: center; gap: 4px; margin: 0; flex: 0 1 auto; min-height: 0;
+  /* en pantallas bajas (portátil) el menú hace scroll en vez de cortarse */
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
 }
+.navrail > :not(.tn-items):not(.nr-sp) { flex-shrink: 0; }
 .navrail .tn-i {
   width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: var(--nd-r);
 }
