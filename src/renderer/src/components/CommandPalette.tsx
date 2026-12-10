@@ -37,6 +37,7 @@ const VIEWS: Array<[View, string]> = [
   ['meetings', 'Reuniones (grabar y resumir)'],
   ['arch', 'Arquitectura (diseñar con Claude)'],
   ['videos', 'Videos de funcionalidades'],
+  ['learn', 'Aprender (cursos de UI/UX, sistemas y AWS)'],
   ['diagrams', 'Diagramas (BPMN, flujo, UML, ER)'],
   ['web', 'Web (pestañas y sitios guardados)'],
   ['music', 'Música (Spotify)'],
