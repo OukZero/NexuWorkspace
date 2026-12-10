@@ -23,6 +23,7 @@ export const PANEL_LABEL: Record<string, string> = {
   team: 'Equipo',
   arch: 'Arquitectura',
   diagrams: 'Diagramas',
+  learn: 'Aprender',
   whatsapp: 'WhatsApp',
   settings: 'Ajustes'
 }

@@ -1079,6 +1079,14 @@ export interface ArchDoc {
   updatedAt: number
 }
 
+/** Progreso de una lección de «Aprender»; el temario está en `shared/courses.ts`. */
+export interface LessonState {
+  /** lección redactada por la IA (se guarda para no volver a pagarla) */
+  text?: string
+  generatedAt?: number
+  done?: boolean
+}
+
 /** Tipos de diagrama: los cinco primeros se dibujan con Mermaid (texto); BPMN usa un modelador gráfico (XML). */
 export type DiagramType = 'flow' | 'sequence' | 'class' | 'state' | 'er' | 'bpmn'
 
@@ -1097,6 +1105,8 @@ export interface Diagram {
 export interface DB {
   diagrams?: Diagram[]
   architectures?: ArchDoc[]
+  /** Progreso en «Aprender», por id de lección. */
+  learning?: Record<string, LessonState>
   designStyle?: DesignStyle
   tasks: Task[]
   entries: Entry[]
@@ -1432,6 +1442,9 @@ export interface IpcChannels {
   'arch:delete': { args: [string]; ret: ArchDoc[] }
   /** step: 'start' | 'options' | 'compare' | 'decide' | 'adr' | 'free'. Devuelve el documento con la respuesta añadida. */
   'arch:ask': { args: [string, string, string?]; ret: ArchDoc }
+  'learn:list': { args: []; ret: Record<string, LessonState> }
+  'learn:open': { args: [string, boolean?]; ret: LessonState } // la redacta la IA si no está guardada; true = rehacerla
+  'learn:done': { args: [string, boolean]; ret: LessonState }
   'diagram:list': { args: []; ret: Diagram[] }
   'diagram:save': { args: [{ id?: string; title: string; type: DiagramType; code: string }]; ret: Diagram }
   'diagram:delete': { args: [string]; ret: Diagram[] }

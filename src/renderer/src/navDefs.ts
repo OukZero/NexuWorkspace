@@ -30,6 +30,7 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
       ['meetings', '●', 'Reuniones'],
       ['arch', '🏛', 'Arquitectura'],
       ['diagrams', '⬡', 'Diagramas'],
+      ['learn', '🎓', 'Aprender'],
       ['groups', '🗂', 'Carpetas']
     ]
   },

@@ -92,6 +92,7 @@ function Blocks({ text }: { text: string }): ReactNode {
     }
     if (UL.test(ln) || OL.test(ln)) {
       const ordered = OL.test(ln)
+      const start = ordered ? Number((OL.exec(ln) as RegExpExecArray)[1]) : undefined
       const items: string[] = []
       while (i < lines.length && (ordered ? OL.test(lines[i]) : UL.test(lines[i]))) {
         const m = (ordered ? OL.exec(lines[i]) : UL.exec(lines[i])) as RegExpExecArray
@@ -100,7 +101,7 @@ function Blocks({ text }: { text: string }): ReactNode {
       }
       const Tag = ordered ? 'ol' : 'ul'
       out.push(
-        <Tag key={k++}>
+        <Tag key={k++} start={start}>
           {items.map((t, j) => (
             <li key={j}>
               <Inline text={t} />

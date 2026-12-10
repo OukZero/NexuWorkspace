@@ -9,6 +9,7 @@ import { askArch, deleteArch, listArch, saveArch } from './architecture'
 import * as attachments from './attachments'
 import { deleteDiagram, diagramChat, exportDiagram, listDiagrams, saveDiagram } from './diagrams'
 import * as chat from './chat'
+import { listLearning, openLesson, setLessonDone } from './learning'
 import { buildContext, expandVars, repoDirOf, taskById as findTask, withContext } from './context'
 import { addStyleRef, deleteMockup, exportMockup, getStyle, listMockups, removeStyleRef, revealMockups, saveStyle } from './mockups'
 import * as sessions from './sessions'
@@ -48,6 +49,9 @@ export function registerAiIpc(): void {
   api('arch:save', (p) => saveArch(p))
   api('arch:delete', (id) => deleteArch(id))
   api('arch:ask', (id, step, text) => askArch(id, step, text))
+  api('learn:list', () => listLearning())
+  api('learn:open', (id, force) => openLesson(id, force))
+  api('learn:done', (id, done) => setLessonDone(id, done))
   api('mockup:reveal', (taskId) => revealMockups(taskId))
   api('attach:pick', (convId) => attachments.pick(convId))
   api('attach:save', (convId, name, data) => attachments.saveBytes(convId, name, data))

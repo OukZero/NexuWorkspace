@@ -4,6 +4,7 @@ import { Dashboard } from './components/Dashboard'
 import { Groups } from './components/Groups'
 import { History } from './components/History'
 import { Hours } from './components/Hours'
+import { LearnView } from './components/LearnView'
 import { MeetingsView } from './components/MeetingsView'
 import { MusicView } from './components/MusicView'
 import { NotesView } from './components/NotesView'
@@ -41,6 +42,7 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   videos: VideosView,
   arch: ArchitectureView,
   diagrams: DiagramsView,
+  learn: LearnView,
   web: WebView,
   whatsapp: WhatsAppView,
   social: SocialView,
