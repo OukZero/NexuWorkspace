@@ -413,7 +413,7 @@ const DEFAULT_LOOK: Look = {
   radius: 'soft', shadow: 1, bubbles: 'solid', syntax: 'auto'
 }
 /** Secciones fijas en la barra superior por defecto; el resto va en el botón «+». */
-export const DEFAULT_PINNED = ['today', 'board', 'chat', 'hours', 'notes', 'meetings', 'groups', 'social']
+export const DEFAULT_PINNED = ['today', 'guide', 'board', 'chat', 'hours', 'notes', 'meetings', 'groups', 'social']
 
 export const DEFAULT_APPEARANCE: Appearance = {
   ...DEFAULT_LOOK,

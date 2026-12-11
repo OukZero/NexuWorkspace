@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { Board } from './components/Board'
 import { Dashboard } from './components/Dashboard'
+import { GuideView } from './components/GuideView'
 import { Groups } from './components/Groups'
 import { History } from './components/History'
 import { Hours } from './components/Hours'
@@ -48,5 +49,6 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   social: SocialView,
   fintoc: FintocView,
   groups: Groups,
+  guide: GuideView,
   settings: SettingsView
 }

@@ -14,6 +14,7 @@
     "main": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch-main.ps1",
     "test:app": "electron-vite build && node tools/test-app.js",
     "test:e2e": "electron-vite build && playwright test",
+    "video:guia": "electron-vite build && playwright test -c playwright.video.config.ts && electron-vite build",
     "build": "electron-vite build",
     "start": "electron-vite build && electron-vite preview",
     "pack": "electron-vite build && electron-builder --win --dir",

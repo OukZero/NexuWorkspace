@@ -1220,7 +1220,7 @@ export interface SocialRtc {
 export interface SocialBattle {
   /** Quién lo envía. */
   id: string
-  kind: 'invite' | 'accept' | 'decline' | 'pick' | 'cancel'
+  kind: 'invite' | 'accept' | 'start' | 'decline' | 'pick' | 'cancel'
   /** Identificador del combate. */
   bid: string
   /** invite: semilla del azar · accept/invite: animal y nombre de la mascota · pick: turno y acción. */
@@ -1238,6 +1238,10 @@ export interface SocialBoard {
   type: string
   code: string
 }
+/** Toque de un compañero para llamar tu atención. */
+export interface SocialBuzz {
+  id: string
+}
 /** Reacción rápida sobre un personaje. */
 export interface SocialEmote {
   id: string
@@ -1250,6 +1254,22 @@ export interface SocialLayout {
   floor: string[]
   rot?: string[]
 }
+/** Oficina con dueño, guardada en el servidor: sigue siendo suya (con su mascota) aunque esté desconectado. */
+export interface SocialOffice {
+  room: number
+  owner: string
+  name: string
+  pet?: SocialPet
+  /** instante de la reclamación (ms) */
+  at: number
+}
+export interface SocialOffices {
+  /** false = falta ejecutar supabase/schema.sql: las oficinas funcionan como antes, solo mientras estás conectado */
+  ready: boolean
+  admin: boolean
+  offices: SocialOffice[]
+}
+
 /** Imagen o nota de voz adjunta a un mensaje (data URL pequeño: viaja por el canal en tiempo real). */
 export interface SocialAttach {
   kind: 'img' | 'voice'
@@ -1331,10 +1351,10 @@ export interface IpcChannels {
   'meetings:createTasks': { args: [string, MeetingTask[]]; ret: number } // crea las tareas elegidas y las vincula a la reunión; devuelve cuántas
   'badges:get': { args: []; ret: Record<string, number> } // sin leer actuales (para pintar al abrir o recargar la ventana)
   'whatsapp:open': { args: []; ret: void } // lleva a la vista de WhatsApp dentro de la app
+  'window:social': { args: ['open' | 'close' | 'pin' | 'unpin' | 'state']; ret: { open: boolean; pinned: boolean } } // plaza en su propia ventana
   'social:status': { args: []; ret: SocialStatus }
   'social:signUp': { args: [string, string, string]; ret: SocialStatus } // correo, contraseña, nombre visible
   'social:signIn': { args: [string, string]; ret: SocialStatus }
-  'social:verify': { args: [string, string]; ret: SocialStatus } // correo, código de confirmación de la cuenta
   'social:recover': { args: [string]; ret: void } // envía el código de recuperación al correo
   'social:resetPassword': { args: [string, string, string]; ret: SocialStatus } // correo, código, contraseña nueva
   'social:signOut': { args: []; ret: SocialStatus }
@@ -1345,16 +1365,20 @@ export interface IpcChannels {
   'social:leave': { args: []; ret: void }
   'social:petMove': { args: [number, number, number?, number?, string?]; ret: void } // posición y estado (idle/sit/sleep/eat) de tu mascota (la simulas tú y los demás la ven)
   'social:claimRoom': { args: [number | null, number?]; ret: void } // adueñarse de un despacho (1–6) o soltarlo (null); el 2.º es el instante de la reclamación original
+  'social:offices': { args: []; ret: SocialOffices }
+  'social:officeClaim': { args: [number]; ret: void } // guarda la oficina (1–6) como tuya; suelta la que tuvieras
+  'social:officeRelease': { args: [number]; ret: void } // la tuya, o la de cualquiera si eres admin
   'social:refresh': { args: [string?, (SocialPet | null)?]; ret: void } // tu personaje o estilo cambió (Apariencia o la plaza): vuelve a publicarlo a los demás
   'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
   'social:say': { args: [string, boolean?, string?, SocialAttach?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
   'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa
   'social:emote': { args: [string]; ret: void }
+  'social:buzz': { args: [string]; ret: void } // toque a un compañero para avisarle de que le hablas
   'social:board': { args: [string, string]; ret: void }
   'social:boardAi': { args: [string, string]; ret: string } // tipo de diagrama, descripción -> JSON del diagrama (una sola llamada a Haiku, solo bajo demanda)
   'social:media': { args: [SocialMedia]; ret: void } // qué medios tienes activos (visible para los demás)
   'social:rtc': { args: [string, unknown]; ret: void } // señalización WebRTC hacia un compañero
-  'social:battle': { args: [string, SocialBattle['kind'], string, unknown?]; ret: void } // destinatario, tipo, id del combate, datos (combate 1vs1)
+  'social:battle': { args: [string, SocialBattle['kind'], string, unknown?]; ret: void } // destinatario, tipo, id del combate, datos (combate Pokémon)
   'social:screenSources': { args: []; ret: ScreenSource[] }
   'social:screenChoose': { args: [string | null]; ret: void } // la próxima captura de pantalla usará esta fuente
   'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[]; rot?: string[] } | null } // oficina compartida del equipo
@@ -1712,8 +1736,11 @@ export interface Api {
   onSocialSay(cb: (m: SocialSay) => void): Unsubscribe
   onSocialPos(cb: (m: SocialMove) => void): Unsubscribe
   onSocialEmote(cb: (m: SocialEmote) => void): Unsubscribe
+  onSocialBuzz(cb: (m: SocialBuzz) => void): Unsubscribe
   onSocialBoard(cb: (m: SocialBoard) => void): Unsubscribe
   onSocialLayout(cb: (m: SocialLayout) => void): Unsubscribe
+  onSocialOffice(cb: () => void): Unsubscribe
   onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
   onSocialBattle(cb: (m: SocialBattle) => void): Unsubscribe
+  onSocialWindow(cb: (open: boolean) => void): Unsubscribe
 }

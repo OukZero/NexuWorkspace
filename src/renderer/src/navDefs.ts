@@ -9,6 +9,7 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
     title: 'Hoy',
     items: [
       ['today', '⌂', 'Inicio'],
+      ['guide', '❓', 'Guía'],
       ['board', '▦', 'Tablero'],
       ['workspace', '▥', 'Espacio'],
       ['chat', '💬', 'Chats']
