@@ -29,7 +29,7 @@ import { registerTasksIpc } from './features/tasks/ipc'
 import { registerTimeIpc } from './features/time/ipc'
 import { askClaude } from './features/ai/summary'
 import { activeEntry, startTimer } from './features/time/timer'
-import { getMain, openSkills, showWin } from './windows'
+import { getMain, openSkills, showWin, socialWindow } from './windows'
 import { tasksRepo } from './data/repos'
 
 const findTask = tasksRepo.get
@@ -65,6 +65,7 @@ export function registerIpc(): void {
 
   // ---------- ventanas y lanzadores ----------
   api('win:restore', () => showWin())
+  api('window:social', (action) => socialWindow(action))
   api('mini:hide', () => hideMini())
   api('mini:resize', (w, h) => resizeMini(w, h))
   api('claude:login', () => (claudeOnly(getDb().settings), openLogin()))

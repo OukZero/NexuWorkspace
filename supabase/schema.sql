@@ -79,6 +79,114 @@ drop policy if exists "oficina editada por el equipo" on public.plaza_layout;
 create policy "oficina editada por el equipo" on public.plaza_layout for update to authenticated using (true) with check (auth.uid() = updated_by);
 grant select, insert, update on public.plaza_layout to authenticated;
 
+-- Copia de la distribución actual de la oficina (muebles, suelos y orientaciones). Solo se inserta si no hay ninguna,
+-- así que volver a ejecutar este archivo no pisa los cambios. Para restaurarla: delete from public.plaza_layout; y ejecutar de nuevo.
+insert into public.plaza_layout (id, obj, floor, rot) values (1,
+  array[
+    'EEQQQQkRE##NNkR#NNkR#NNR#NN#######',
+    '.F....BBAG.TT.#.UU.#.TT.#WW.Gpeeeb',
+    '.........G.CC.#.CC.#.CC.#HH.Gc...c',
+    '........VGGOOG#GOOG#GOOG#OOGG..CC.',
+    '...CCC...G..........A...L...G..MM.',
+    '.Z.MMM...G....P.............G..CC.',
+    '...CCC..sG...............Z..G.....',
+    '.........O..................O....L',
+    '.........O..................O.....',
+    '....X....#.....q..X.........G.....',
+    '.........#..................G..CC.',
+    '..WW.UU..#...gg............AG..MM.',
+    '..HH.JJ..#...gac.BBA........G..CC.',
+    '.........#...gcg...S...CCC..G.....',
+    '.A......L#.........S..KKKKK.GZ...A',
+    '.........#....F....Z........G.....',
+    '#OO###OO##rOOR#OOjj#OO##rOO##.....',
+    'u..##....#....#..BX#..A#....k.....',
+    'a...#....#S..b#....#...#S..pku...p',
+    '..CW#...U#S...#I..Z#..U#S..Ik..Z..',
+    '..CW#...C#...H#IH.S#..C#..HIk.....',
+    'X..K#X...#XgDD#I.qS#L..#X.qIk.....'
+  ],
+  array[
+    '..................................',
+    'wwwwwwwww....................ggggg',
+    'wwwwwwwww....................wwwww',
+    'wwrrrrrww....................wwwww',
+    'wwrrrrrww...........rrrrrr...wwwww',
+    'wwrrrrrww...........rrrrrr...wwwww',
+    'wwrrrrrww...........rrrrrr...wwwww',
+    'wwrrrrrww....................wwwww',
+    'wwwwwwwww....................wwwww',
+    'wwwwwwwww....................wwwww',
+    'wwwwwwwww....................wwwww',
+    'wwwwwwwww............ttttttt.wwwww',
+    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
+    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
+    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
+    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
+    '.............................ggggg',
+    'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg',
+    'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg',
+    'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg',
+    'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg',
+    'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg'
+  ],
+  array[
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '..................................',
+    '...................1..............',
+    '...................1..............',
+    '..................................',
+    '............c.............c.......',
+    '..................................',
+    '..........3.............3.........',
+    '..rȰ......3.............3..ķ......',
+    '..rȰ...........āl.1........Ĕ......',
+    '............ųĞ.ŋ..1........ķ......'
+  ]
+) on conflict (id) do nothing;
+
+-- Administradores: pueden quitar la oficina a cualquiera. Desde la app solo se puede leer; se añaden a mano aquí:
+--   insert into public.plaza_admins select id from auth.users where email = 'correo@ejemplo.com';
+create table if not exists public.plaza_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table public.plaza_admins enable row level security;
+drop policy if exists "ves si eres admin" on public.plaza_admins;
+create policy "ves si eres admin" on public.plaza_admins for select to authenticated using (auth.uid() = user_id);
+revoke all on public.plaza_admins from anon, authenticated;
+grant select on public.plaza_admins to authenticated;
+
+-- Oficinas con dueño: una por habitación y una por persona; guarda la mascota para verla cuando el dueño no está
+create table if not exists public.plaza_offices (
+  room int primary key check (room between 1 and 6),
+  owner_id uuid not null unique references auth.users(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  pet jsonb check (pg_column_size(pet) < 1000),
+  claimed_at timestamptz not null default now()
+);
+alter table public.plaza_offices enable row level security;
+drop policy if exists "oficinas visibles" on public.plaza_offices;
+create policy "oficinas visibles" on public.plaza_offices for select to authenticated using (true);
+drop policy if exists "reclamas solo para ti" on public.plaza_offices;
+create policy "reclamas solo para ti" on public.plaza_offices for insert to authenticated with check (auth.uid() = owner_id);
+drop policy if exists "editas solo tu oficina" on public.plaza_offices;
+create policy "editas solo tu oficina" on public.plaza_offices for update to authenticated using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+drop policy if exists "la quita su dueño o un admin" on public.plaza_offices;
+create policy "la quita su dueño o un admin" on public.plaza_offices for delete to authenticated
+  using (auth.uid() = owner_id or exists (select 1 from public.plaza_admins a where a.user_id = auth.uid()));
+grant select, insert, update, delete on public.plaza_offices to authenticated;
+
 -- Plaza en tiempo real: canal privado, solo usuarios con sesión pueden leer y escribir presencia
 drop policy if exists "plaza lectura" on realtime.messages;
 create policy "plaza lectura" on realtime.messages for select to authenticated using (true);

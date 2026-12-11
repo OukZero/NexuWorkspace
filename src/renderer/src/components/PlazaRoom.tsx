@@ -1,9 +1,11 @@
-import { Fragment, memo, useEffect, useRef, useState } from 'react'
+import { Fragment, memo, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { UiContext } from '../ui'
 import type { CSSProperties, FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { applyPlazaLayout, chairFacing, deskGet, deskRot, deskSet, isDeskChar, PLAZA_LAMP_RADIUS, PLAZA_LAMPS, PLAZA_LIGHT_ZONES, plazaLightDefault, plazaLightRect, plazaLightZone, type ChairFace, DEFAULT_PLAZA_LAYOUT, PLAZA_COLS, PLAZA_DESK_ROOMS, PLAZA_FLOOR, PLAZA_HEARING, PLAZA_MAP, PLAZA_BLOCKERS, PLAZA_ROOMS_Y, PLAZA_ROT, PLAZA_ROWS, PLAZA_SPAWN, PLAZA_WALLS, PLAZA_ZONES, plazaBlocked, plazaTile } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
 import { PET_HATS, PET_KINDS, PET_NECKS, PET_WEARS, PET_XMAS } from '../../../shared/types'
-import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialPeer, SocialPet } from '../../../shared/types'
+import type { PresenceStatus, ScreenSource, SocialAttach, SocialMedia, SocialOffices, SocialPeer, SocialPet } from '../../../shared/types'
 import { PlazaBoard } from './PlazaBoard'
 import { hasPetArt, hasPetWardrobe, PetFigure } from './PlazaPet'
 import { IconChat, IconBell, IconBellOff, IconBulb, IconSliders, IconCam, IconCamOff, IconChevron, IconCheck, IconPencil, IconUndo, IconUser, IconDockBottom, IconDockSide, IconFit, IconGear, IconHelp, IconImage, IconMic, IconMicOff, IconMinus, IconPlus, IconSend, IconSmile, IconStop, IconX } from './icons'
@@ -80,7 +82,7 @@ interface PetSpot {
 const mkPet = (x: number, y: number): PetSpot => ({ x, y, tx: x, ty: y, vx: 0, vy: 0, at: performance.now(), wait: 0, has: false, walking: false, sent: 0, st: 'idle', stSent: 'idle', rest: performance.now(), face: 'r', side: -1, stuck: 0 })
 
 /** Orden puntual a tu mascota: ir a su cama a dormir (con `until` es una siesta) o comer un premio. */
-type PetAct = { k: 'bed'; until?: number } | { k: 'eat'; until: number } | { k: 'sleep' } | { k: 'fetch'; x: number; y: number; got: boolean; until: number; path?: Array<{ x: number; y: number }>; repath?: number }
+type PetAct = { k: 'bed'; until?: number } | { k: 'eat'; until: number } | { k: 'sleep' } | { k: 'fetch'; x: number; y: number; got: boolean; until: number }
 
 /** Sentado = clavado en el centro de un asiento; pisar la silla caminando no cuenta. */
 const snappedSeat = (x: number, y: number): boolean => seatAt(x, y) && Math.abs(x - (Math.floor(x) + 0.5)) < 0.05 && Math.abs(y - (Math.floor(y) + 0.6)) < 0.05
@@ -404,9 +406,43 @@ const petPath = (fx: number, fy: number, tx: number, ty: number): Array<{ x: num
   return null
 }
 
+/** Ruta de la mascota en curso: se reutiliza hasta que cambie la celda de destino o pasen 0,6 s (tú y los destinos os movéis). */
+interface PetNav { path: Array<{ x: number; y: number }>; to: { x: number; y: number } | null; repath: number; blocked: boolean }
+
+/** Siguiente punto del camino más corto hacia (tx, ty). Sin camino posible se queda donde está: nunca intenta cruzar una pared. */
+function petNext(nav: PetNav, fx: number, fy: number, tx: number, ty: number, now: number): { x: number; y: number } {
+  const newCell = !nav.to || Math.floor(nav.to.x) !== Math.floor(tx) || Math.floor(nav.to.y) !== Math.floor(ty)
+  if (newCell || now > nav.repath) {
+    const p = petPath(fx, fy, tx, ty)
+    nav.path = p ?? []
+    nav.blocked = p === null
+    nav.to = { x: tx, y: ty }
+    nav.repath = now + 600
+  }
+  while (nav.path.length && Math.hypot(nav.path[0].x - fx, nav.path[0].y - fy) < 0.3) nav.path.shift()
+  if (nav.blocked) return { x: fx, y: fy }
+  return nav.path[0] ?? { x: tx, y: ty }
+}
+
 /** Asientos: silla (C) y sofá (S). Quien se queda quieto sobre uno se ve sentado; los demás lo deducen igual, sin protocolo nuevo. */
 const SEATS = 'CHJS'
 const seatAt = (x: number, y: number): boolean => SEATS.includes(plazaTile(x, y))
+
+/** Dónde descansa la mascota de quien no está: en su cama si está dentro de su oficina; si no, junto al centro. */
+function petRest(room: number, pet: SocialPet): { x: number; y: number } | null {
+  const b = pet.bed
+  if (b && plazaTile(b.x + 0.5, b.y + 0.5) === 'q' && plazaLightZone(b.x + 0.5, b.y + 0.5) === room) return { x: b.x + 0.5, y: b.y + 0.85 }
+  const rc = plazaLightRect(room)
+  const cx = (rc.x0 + rc.x1) / 2
+  const cy = (rc.y0 + rc.y1) / 2
+  let best: { x: number; y: number } | null = null
+  for (let y = rc.y0 + 0.5; y < rc.y1; y++)
+    for (let x = rc.x0 + 0.5; x < rc.x1; x++) {
+      if (!free(x, y) || seatAt(x, y) || plazaLightZone(x, y) !== room) continue
+      if (!best || Math.hypot(x - cx, y - cy) < Math.hypot(best.x - cx, best.y - cy)) best = { x, y }
+    }
+  return best
+}
 
 /** El asiento más cercano al alcance (centro de la celda a menos de 1,4). */
 function nearSeat(x: number, y: number): { x: number; y: number } | null {
@@ -633,6 +669,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   }, [charStyle, pet])
   // orden puntual (ir a la cama, comer); cambiar de modo o llamarla la cancela
   const petAct = useRef<PetAct | null>(null)
+  const petNav = useRef<PetNav>({ path: [], to: null, repath: 0, blocked: false })
   const changePet = (p: SocialPet | null): void => {
     if (!p || p.mode !== petRef.current?.mode) petAct.current = null
     setPet(p)
@@ -727,6 +764,31 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   useEffect(() => {
     void window.api.call('social:claimRoom', claim?.room ?? null, claim?.at).catch(() => undefined)
   }, [claim])
+  // oficinas guardadas en el servidor: son la fuente de verdad (también las de quien no está)
+  const [offices, setOffices] = useState<SocialOffices | null>(null)
+  const loadOffices = async (): Promise<void> => {
+    try {
+      let res = await window.api.call('social:offices')
+      if (!res.ready) return setOffices(res)
+      // la reclamación antigua (solo en este equipo) se sube una vez y se borra: si un admin la quita, no revive
+      const old = JSON.parse(localStorage.getItem(ROOM_KEY) ?? 'null') as { room?: number } | null
+      if (old?.room) {
+        if (!res.offices.some((o) => o.owner === myId) && !res.offices.some((o) => o.room === old.room)) {
+          await window.api.call('social:officeClaim', old.room)
+          res = await window.api.call('social:offices')
+        }
+        localStorage.removeItem(ROOM_KEY)
+      }
+      setOffices(res)
+      const own = res.offices.find((o) => o.owner === myId)
+      setClaim((c) => (!own ? null : c?.room === own.room && c.at === own.at ? c : { room: own.room, at: own.at }))
+    } catch {
+      // sin conexión: se conserva lo último que se sabía
+    }
+  }
+  const loadOfficesRef = useRef(loadOffices)
+  loadOfficesRef.current = loadOffices
+  useEffect(() => window.api.onSocialOffice(() => void loadOfficesRef.current()), [])
   const [tool, setToolRaw] = useState<Tool>({ layer: 'obj', ch: 'T', label: 'Escritorio' })
   /** Dirección elegida para la pieza activa (código de `rot`); null = la automática de siempre. */
   const [variant, setVariant] = useState<string | null>(null)
@@ -771,6 +833,15 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   const sayInput = useRef<HTMLInputElement>(null)
   // menú «Responder privado» que sale al pulsar un mensaje privado
   const [replyMenu, setReplyMenu] = useState<{ peer: string; name: string; x: number; y: number } | null>(null)
+  // aviso de que alguien te habla (toque o mensaje privado) y lista para dar un toque
+  const [alertMsg, setAlertMsg] = useState<{ id: string; name: string; text?: string; at: number } | null>(null)
+  const [buzzOpen, setBuzzOpen] = useState(false)
+  const ui = useContext(UiContext) // en la ventana social no hay: ahí no hace falta cambiar de vista
+  useEffect(() => {
+    if (!alertMsg) return
+    const t = window.setTimeout(() => setAlertMsg(null), 10000)
+    return () => window.clearTimeout(t)
+  }, [alertMsg])
   const [prefs, setPrefs] = useState(loadPrefs)
   // adornos: de serie solo en temporada (1 dic – 6 ene); si el usuario eligió, manda su elección
   const [xmas, setXmas] = useState(() => {
@@ -791,30 +862,49 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   const push = (l: Omit<LogLine, 'key'>): void => setLog((cur) => [...cur.slice(-99), { ...l, key: ++seq.current }])
   const pushRef = useRef(push)
   pushRef.current = push
+  // alguien entra o se va: su oficina o su mascota pueden haber cambiado
+  const peerKey = peers.map((p) => p.id).sort().join()
+  useEffect(() => {
+    void loadOfficesRef.current()
+  }, [peerKey])
+  const saved = offices?.ready ? offices.offices : []
   const roomOwners = ((): Map<number, { id: string; name: string }> => {
-    const cands = peers
-      .filter((p) => p.id !== myId && p.room)
-      .map((p) => ({ id: p.id, name: p.name, room: p.room!, at: p.roomAt ?? Infinity }))
-    if (claim) cands.push({ id: myId, name: 'Tú', room: claim.room, at: claim.at })
-    cands.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
     const m = new Map<number, { id: string; name: string }>()
+    for (const o of saved) m.set(o.room, { id: o.owner, name: o.owner === myId ? 'Tú' : o.name })
+    // versiones antiguas (o sin la tabla) solo anuncian su habitación mientras están conectadas
+    const cands = peers
+      .filter((p) => p.id !== myId && p.room && !saved.some((o) => o.owner === p.id))
+      .map((p) => ({ id: p.id, name: p.name, room: p.room!, at: p.roomAt ?? Infinity }))
+    if (claim && !offices?.ready) cands.push({ id: myId, name: 'Tú', room: claim.room, at: claim.at })
+    cands.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
     for (const c of cands) if (!m.has(c.room)) m.set(c.room, { id: c.id, name: c.name })
     return m
   })()
+  /** Cambia una oficina en el servidor y vuelve a leerlas; el motivo de un rechazo sale en el chat. */
+  const officeCall = async (channel: 'social:officeClaim' | 'social:officeRelease', r: number): Promise<void> => {
+    try {
+      await window.api.call(channel, r)
+    } catch (e) {
+      pushRef.current({ name: '', text: (e as Error).message, system: true })
+    }
+    await loadOffices()
+  }
   const claimRoom = (r: number): void => {
     const o = roomOwners.get(r)
     if (o && o.id !== myId) return
+    if (offices?.ready) return void officeCall('social:officeClaim', r)
     const c = { room: r, at: Date.now() }
     setClaim(c)
     localStorage.setItem(ROOM_KEY, JSON.stringify(c))
   }
   const dropRoom = (): void => {
+    if (offices?.ready && claim) return void officeCall('social:officeRelease', claim.room)
     setClaim(null)
     localStorage.removeItem(ROOM_KEY)
   }
-  // si alguien la había reclamado antes que tú, la pierdes y se avisa
+  // sin servidor de oficinas: si alguien la había reclamado antes que tú, la pierdes y se avisa
   useEffect(() => {
-    if (!claim) return
+    if (!claim || offices?.ready) return
     const o = roomOwners.get(claim.room)
     if (o && o.id !== myId) {
       dropRoom()
@@ -961,7 +1051,10 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       if (to) {
         const who = id === myId ? `Tú → ${names.current.get(to) ?? 'Alguien'}` : (names.current.get(id) ?? 'Alguien')
         pushRef.current({ name: who, text: t, attach, mine: id === myId, priv: true, peer: id === myId ? to : id })
-        if (id !== myId && prefsRef.current.sound) beep([880, 1175])
+        if (id !== myId) {
+          if (prefsRef.current.sound) beep([880, 1175])
+          setAlertMsg({ id, name: who, text: t || (attach?.kind === 'voice' ? '🎤 nota de voz' : '🖼 imagen'), at: Date.now() })
+        }
         return
       }
       // el mensaje solo llega a quien está dentro del radio de audición, salvo los dirigidos a todos
@@ -972,6 +1065,12 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       setBubbles((b) => ({ ...b, [id]: t || (attach?.kind === 'voice' ? '🎤 nota de voz' : '🖼 imagen') }))
       window.clearTimeout(timers.current[id])
       timers.current[id] = window.setTimeout(() => setBubbles((b) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== id))), 6000)
+    })
+    const offBuzz = window.api.onSocialBuzz(({ id }) => {
+      const name = names.current.get(id) ?? 'Alguien'
+      pushRef.current({ name, text: '👋 te dio un toque', priv: true, peer: id })
+      if (prefsRef.current.sound) beep([740, 988, 740, 988])
+      setAlertMsg({ id, name, at: Date.now() })
     })
     // la oficina es de todo el equipo: llega el diseño guardado y los cambios de los demás
     const applyRemote = (l: { obj: string[]; floor: string[]; rot?: string[] | null }): boolean => {
@@ -1258,19 +1357,11 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                 ps.rest = now
               } else {
                 act.got = true
-                act.path = undefined
                 ballSet.current(null)
               }
             } else {
-              // sin ruta (o cada 0,6 s al volver, porque tú te mueves) se calcula por celdas libres y se siguen sus puntos
-              if (!act.path || (act.got && now > (act.repath ?? 0))) {
-                act.path = petPath(ps.x, ps.y, tx, ty) ?? []
-                act.repath = now + 600
-              }
-              while (act.path.length > 1 && Math.hypot(act.path[0].x - ps.x, act.path[0].y - ps.y) < 0.3) act.path.shift()
-              const wp = act.path.length > 1 ? act.path[0] : null
-              gx = wp ? wp.x : tx
-              gy = wp ? wp.y : ty
+              gx = tx
+              gy = ty
             }
           } else if (act?.k === 'bed' && bed) {
             gx = bed.x
@@ -1309,7 +1400,8 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                   for (let i = 0; i < 10 && !ps.has; i++) {
                     const cx = roam ? roam.x0 + 0.5 + Math.random() * (roam.x1 - roam.x0 - 1) : 1 + Math.random() * (PLAZA_COLS - 2)
                     const cy = roam ? roam.y0 + 0.5 + Math.random() * (roam.y1 - roam.y0 - 1) : 1 + Math.random() * (PLAZA_ROWS - 2)
-                    if (free(cx, cy) && !seatAt(cx, cy)) Object.assign(ps, { tx: cx, ty: cy, has: true })
+                    // solo destinos alcanzables por el camino: si no, se quedaría parada ante una pared
+                    if (free(cx, cy) && !seatAt(cx, cy) && petPath(ps.x, ps.y, cx, cy)) Object.assign(ps, { tx: cx, ty: cy, has: true })
                   }
                   if (!ps.has) ps.wait = now + 800
                 }
@@ -1321,6 +1413,12 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                 if (Math.hypot(gx - ps.x, gy - ps.y) < 0.2) Object.assign(ps, { has: false, wait: now + 1500 + Math.random() * 3500 })
               }
             }
+          }
+          // cualquier desplazamiento sigue el camino más corto por celdas libres (grafo: cada celda es un nodo y las paredes no lo son)
+          if (sp) {
+            const wp = petNext(petNav.current, ps.x, ps.y, gx, gy, now)
+            gx = wp.x
+            gy = wp.y
           }
           // aceleración suave: la velocidad se acerca a la deseada (se frena al llegar) en vez de saltar
           const dist = Math.hypot(gx - ps.x, gy - ps.y)
@@ -1523,6 +1621,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       offRoom()
       offPos()
       offSay()
+      offBuzz()
       offLayout()
       offEmote()
       Object.values(timers.current).forEach((t) => window.clearTimeout(t))
@@ -1938,6 +2037,20 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   const emote = (emoji: string): void => {
     void window.api.call('social:emote', emoji).catch(() => undefined)
   }
+  const buzz = (id: string): void => {
+    const name = peers.find((p) => p.id === id)?.name ?? 'tu compañero'
+    void window.api.call('social:buzz', id).then(
+      () => push({ name: '', text: `👋 Le diste un toque a ${name}`, system: true }),
+      (e: Error) => push({ name: '', text: e.message, system: true })
+    )
+  }
+  const answer = (id: string): void => {
+    setAlertMsg(null)
+    ui?.go('social')
+    setDest(id)
+    setChatOpen(true)
+    window.setTimeout(() => sayInput.current?.focus(), 50)
+  }
   /** Lámparas de una zona con un nombre legible para el selector. */
   const lampList = (z: number): { key: string; name: string }[] => {
     const names: Record<string, string> = { L: 'Lámpara de pie', l: 'Lámpara de mesa', k: 'Aplique de pared', X: 'Lámpara de sala' }
@@ -2245,6 +2358,21 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             </span>
           )
         })}
+        {/* mascotas de quien no está: se quedan durmiendo en su oficina (sin lista de presentes aún no se sabe quién falta) */}
+        {peers.length > 0 && saved.map((o) => {
+          if (!o.pet || o.owner === myId || peers.some((p) => p.id === o.owner)) return null
+          const at = petRest(o.room, o.pet)
+          if (!at) return null
+          const label = o.pet.name ? `${o.pet.name} (mascota de ${o.name}, desconectado)` : `Mascota de ${o.name} (desconectado)`
+          return (
+            <div key={`off${o.owner}`} className="plaza-petwrap" data-kind={o.pet.kind} data-st="sleep" data-walk="0" style={{ left: `${(at.x / PLAZA_COLS) * 100}%`, top: `${(at.y / PLAZA_ROWS) * 100}%`, zIndex: Math.round(at.y * 10) }}>
+              <span className="plaza-pet" title={label}>
+                <span className="plaza-pet-body" style={{ cursor: 'default' }}>{hasPetArt(o.pet.kind) ? <PetFigure kind={o.pet.kind} look={o.pet} /> : o.pet.kind}</span>
+                {o.pet.name && <small>{o.pet.name}</small>}
+              </span>
+            </div>
+          )
+        })}
         {peers.map((p) => (
           <Fragment key={p.id}>
           <div
@@ -2451,6 +2579,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                 <li><kbd>P</kbd>: ordenador de al lado</li>
                 <li><kbd>L</kbd>: encender o apagar la lámpara cercana</li>
                 <li><kbd>C</kbd>: llamar a tu mascota; pulsa sobre ella para ver sus acciones</li>
+                <li>Barra bajo el mapa: voz, cámara y «Dar un toque» para avisar a alguien de que le hablas</li>
                 <li>Rueda del ratón: zoom en el mapa; arrastra para moverte por él</li>
                 <li>Solo oyes y lees a quien tienes cerca; lo atenuado está fuera de tu alcance</li>
                 <li>«Para» en el chat elige: quien esté cerca, toda la oficina o un privado</li>
@@ -2541,7 +2670,10 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                             <button onClick={go}>Ir</button> <button onClick={dropRoom}>Soltar</button>
                           </span>
                         ) : o ? (
-                          <button onClick={go}>Visitar</button>
+                          <span>
+                            <button onClick={go}>Visitar</button>
+                            {offices?.admin && saved.some((s) => s.room === r) && <> <button onClick={() => { if (window.confirm(`¿Quitar la habitación ${r} a ${o.name}?`)) void officeCall('social:officeRelease', r) }} title="Eres admin: dejas la habitación libre">Quitar</button></>}
+                          </span>
                         ) : (
                           <button onClick={() => claimRoom(r)}>Adueñarme</button>
                         )}
@@ -2561,7 +2693,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                 </>
               )}
               {!editing && (
-                <button role="menuitem" onClick={() => { setDuelOpen(true); setHudOpen(false) }} title="Combate 1vs1 por turnos con los 151 Pokémon">
+                <button role="menuitem" onClick={() => { setDuelOpen(true); setHudOpen(false) }} title="Combates por turnos, individuales o dobles, con los 151 Pokémon de la primera generación">
                   <span className="hud-emo">⚔️</span> Desafiar a un compañero
                 </button>
               )}
@@ -2589,7 +2721,58 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
         </div>
         {devOpen && <DeviceDialog value={devs} onChange={changeDevice} onClose={() => setDevOpen(false)} />}
       </div>
+      {/* tus controles, a la vista bajo el mapa (también con el chat oculto) */}
+      <div className="plaza-dockbar" role="toolbar" aria-label="Voz, cámara y avisos">
+        <button type="button" className={`pd-btn ${media.mic ? 'live' : ''}`} aria-pressed={!!media.mic} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca">
+          {media.mic ? <IconMic /> : <IconMicOff />}
+          <span>{media.mic ? 'Voz activa' : 'Activar voz'}</span>
+        </button>
+        <button type="button" className={`pd-btn ${media.cam ? 'live' : ''}`} aria-pressed={!!media.cam} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca">
+          {media.cam ? <IconCam /> : <IconCamOff />}
+          <span>{media.cam ? 'Cámara activa' : 'Activar cámara'}</span>
+        </button>
+        <button type="button" className="pd-btn icon" onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio" aria-label="Dispositivos">
+          <IconGear />
+        </button>
+        <i className="pd-sep" />
+        <span className="pd-buzz">
+          <button type="button" className="pd-btn" aria-haspopup="menu" aria-expanded={buzzOpen} onClick={() => setBuzzOpen((v) => !v)} title="Avisa a alguien de que quieres hablarle">
+            <span className="pd-emo" aria-hidden="true">👋</span>
+            <span>Dar un toque</span>
+          </button>
+          {buzzOpen && (
+            <>
+              <div className="pc-pop-bg" onClick={() => setBuzzOpen(false)} />
+              <div className="pc-pop pc-up pd-pop" role="menu">
+                {peers.filter((p) => p.id !== myId).length === 0 && <small className="pc-empty">No hay nadie más en la oficina</small>}
+                {peers
+                  .filter((p) => p.id !== myId)
+                  .map((p) => (
+                    <button key={p.id} type="button" role="menuitem" onClick={() => { buzz(p.id); setBuzzOpen(false) }}>
+                      <i className={`st-${p.status ?? 'disponible'}`} />
+                      {p.name}
+                    </button>
+                  ))}
+              </div>
+            </>
+          )}
+        </span>
       </div>
+      </div>
+      {alertMsg &&
+        createPortal(
+          // en el body: se ve aunque estés en otra pantalla de la app; `key` repite la sacudida en cada aviso
+          <div key={alertMsg.at} className={`buzz-alert ${alertMsg.text ? '' : 'shake'}`} role="alert">
+            <span className="ba-ico" aria-hidden="true">{alertMsg.text ? '💬' : '👋'}</span>
+            <div>
+              <b>{alertMsg.text ? alertMsg.name : `${alertMsg.name} te dio un toque`}</b>
+              <small>{alertMsg.text ?? 'Quiere hablar contigo'}</small>
+            </div>
+            <button type="button" className="btn primary" onClick={() => answer(alertMsg.id)}>Responder</button>
+            <button type="button" className="ba-x" onClick={() => setAlertMsg(null)} aria-label="Cerrar aviso"><IconX /></button>
+          </div>,
+          document.body
+        )}
       {editing && (
         <aside className="plaza-palette" aria-label="Objetos de la oficina">
           <div className="pp-top">
@@ -2685,17 +2868,8 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             )}
           </div>
           <div className="pc-icons">
-            <button className={prefs.sound ? 'on' : ''} onClick={() => setPref({ sound: !prefs.sound })} title="Avisos sonoros al entrar alguien o recibir un privado" aria-label="Sonidos">
+            <button className={prefs.sound ? 'on' : ''} onClick={() => setPref({ sound: !prefs.sound })} title="Avisos sonoros al entrar alguien o recibir un privado o un toque" aria-label="Sonidos">
               {prefs.sound ? <IconBell /> : <IconBellOff />}
-            </button>
-            <button className={media.mic ? 'on' : ''} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca" aria-label="Micrófono">
-              {media.mic ? <IconMic /> : <IconMicOff />}
-            </button>
-            <button className={media.cam ? 'on' : ''} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca" aria-label="Cámara">
-              {media.cam ? <IconCam /> : <IconCamOff />}
-            </button>
-            <button onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio" aria-label="Dispositivos">
-              <IconGear />
             </button>
           </div>
           <label className="plaza-sw" title="Los demás ven el título de la tarea que tienes en marcha">
@@ -2805,16 +2979,19 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
         {replyMenu && (
           <>
             <div style={{ position: 'fixed', inset: 0, zIndex: 999 }} onClick={() => setReplyMenu(null)} onContextMenu={(e) => { e.preventDefault(); setReplyMenu(null) }} />
-            <div className="plaza-replymenu" style={{ position: 'fixed', left: Math.min(replyMenu.x, window.innerWidth - 190), top: Math.min(replyMenu.y, window.innerHeight - 90), zIndex: 1000, background: 'var(--panel, #1c1a33)', border: '1px solid var(--ln, #3a3660)', borderRadius: 10, padding: 6, boxShadow: '0 8px 24px #0008', display: 'grid', gap: 4 }}>
+            <div className="plaza-replymenu" style={{ position: 'fixed', left: Math.min(replyMenu.x, window.innerWidth - 190), top: Math.min(replyMenu.y, window.innerHeight - 130), zIndex: 1000, background: 'var(--panel, #1c1a33)', border: '1px solid var(--ln, #3a3660)', borderRadius: 10, padding: 6, boxShadow: '0 8px 24px #0008', display: 'grid', gap: 4 }}>
               <small style={{ color: 'var(--muted)', padding: '2px 8px' }}>Privado de {replyMenu.name}</small>
               <button className="btn primary" disabled={!peers.some((p) => p.id === replyMenu.peer)} title={peers.some((p) => p.id === replyMenu.peer) ? undefined : 'Ya no está en la oficina'} onClick={() => { setDest(replyMenu.peer); setReplyMenu(null); window.setTimeout(() => sayInput.current?.focus(), 0) }}>
                 Responder privado
+              </button>
+              <button className="btn" disabled={!peers.some((p) => p.id === replyMenu.peer)} onClick={() => { buzz(replyMenu.peer); setReplyMenu(null) }}>
+                👋 Dar un toque
               </button>
             </div>
           </>
         )}
       </aside>
-      <PlazaDuel open={duelOpen} onClose={() => setDuelOpen(false)} myId={myId} peers={peers} pet={pet} />
+      <PlazaDuel open={duelOpen} onClose={() => setDuelOpen(false)} myId={myId} peers={peers} pet={pet} sound={prefs.sound} />
     </div>
   )
 }

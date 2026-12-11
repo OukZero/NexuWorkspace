@@ -1,7 +1,10 @@
 /**
- * Motor del combate 1vs1 de la plaza, con las reglas de los juegos Pokémon (generación 9, nivel 50, IV 31, EV 0, naturaleza neutra).
+ * Motor del combate individual o doble, con equipos, de la plaza, con las reglas de los juegos Pokémon (generación 9, nivel 50, IV 31, EV 0, naturaleza neutra).
  * Es puro y determinista: los dos clientes reciben las mismas elecciones de turno y la misma semilla, así que calculan
- * exactamente el mismo resultado sin servidor. El lado 0 es quien desafía y el 1 quien acepta.
+ * exactamente el mismo resultado sin servidor. El lado 0 es quien desafía y el 1 el rival.
+ *
+ * Un «puesto» es cada Pokémon en el campo, con su propio equipo y sus pociones: en individual hay dos puestos (0 y 1)
+ * y en dobles cuatro (0 y 1 del lado 0; 2 y 3 del lado 1). Quién maneja cada puesto lo decide la pantalla, no el motor.
  *
  * Los 151 de la primera generación (ver pokedex.ts) con la tabla de tipos oficial.
  */
@@ -87,13 +90,21 @@ export interface Species {
 }
 
 export const LEVEL = 50
+export const MAX_TEAM = 5
+/** En dobles cada puesto lleva su propio equipo, así que son más cortos. */
+export const DOUBLE_MAX = 3
+/** Versión de las reglas: los dos clientes calculan el turno por su cuenta y deben usar la misma. */
+export const RULES = 3
+/** Los combates duran más que en los juegos: más PS y súper eficaz más suave (con ×2 se resolvían en uno o dos golpes). */
+export const HP_MULT = 1.7
+export const dmgMul = (eff: number): number => (eff >= 4 ? 2.25 : eff >= 2 ? 1.5 : eff)
 
 /** Estadística a nivel 50 con IV 31, EV 0 y naturaleza neutra. */
 const calcStat = (b: number, hp = false): number => Math.floor((2 * b + 31) * LEVEL / 100) + (hp ? LEVEL + 10 : 5)
 
 export const statsOf = (kind: string): Stats => {
   const b = (SPECIES[kind] ?? SPECIES[FALLBACK]).base
-  return { hp: calcStat(b.hp, true), atk: calcStat(b.atk), def: calcStat(b.def), spa: calcStat(b.spa), sdf: calcStat(b.sdf), spe: calcStat(b.spe) }
+  return { hp: Math.floor(calcStat(b.hp, true) * HP_MULT), atk: calcStat(b.atk), def: calcStat(b.def), spa: calcStat(b.spa), sdf: calcStat(b.sdf), spe: calcStat(b.spe) }
 }
 
 /** Pokémon por número de Pokédex ('1'…'151'), que es lo que viaja entre clientes. */
@@ -112,7 +123,8 @@ const STATUS_TEXT: Record<Status, string> = { par: 'está paralizado! Quizá no 
 /** Parte de los PS máximos que se pierde al final de cada turno. */
 const RESIDUAL: Partial<Record<Status, { part: number; text: string }>> = { brn: { part: 16, text: 'la quemadura' }, psn: { part: 8, text: 'el veneno' } }
 
-export type Act = { t: 'move'; i: number } | { t: 'potion' } | { t: 'run' }
+/** `to`: puesto rival al que apunta (en dobles). `wait`: puesto que este turno no hace nada. */
+export type Act = { t: 'move'; i: number; to?: number } | { t: 'switch'; i: number } | { t: 'potion' } | { t: 'run' } | { t: 'wait' }
 
 /** Etapas de estadística (−6…+6). */
 export interface Stages { atk: number; def: number; spa: number; spe: number }
@@ -125,42 +137,81 @@ export interface Mon {
   pp: number[]
   status: Status | null
   st: Stages
-  potions: number
 }
+
+export type Side = 0 | 1
 
 export interface Battle {
-  mons: [Mon, Mon]
+  /** Pokémon en el campo por bando: 1 individual, 2 dobles. */
+  width: number
+  /** Equipo de cada puesto. */
+  teams: Mon[][]
+  /** Posición, en su equipo, del que está peleando en cada puesto. */
+  active: number[]
+  /** Los que están peleando (las mismas referencias que en `teams`). */
+  mons: Mon[]
+  /** Superpociones que le quedan a cada puesto. */
+  potions: number[]
   turn: number
-  /** null mientras se combate; 0/1 = quién ganó. */
-  winner: 0 | 1 | null
+  /** null mientras se combate; 0/1 = qué bando ganó. */
+  winner: Side | null
 }
 
-/** Superpoción: recupera 60 PS. */
-export const POTION_HEAL = 60
+/** Superpoción: recupera 100 PS. */
+export const POTION_HEAL = 100
 export const POTIONS = 2
 
 export function newMon(kind: string, nick: string): Mon {
   const s = SPECIES[kind] ?? SPECIES[FALLBACK]
   const hp = statsOf(s.kind).hp
-  return { kind: s.kind, nick: nick.trim().slice(0, 20) || s.name, maxHp: hp, hp, pp: s.moves.map((m) => m.pp), status: null, st: { atk: 0, def: 0, spa: 0, spe: 0 }, potions: POTIONS }
+  return { kind: s.kind, nick: nick.trim().slice(0, 20) || s.name, maxHp: hp, hp, pp: s.moves.map((m) => m.pp), status: null, st: { atk: 0, def: 0, spa: 0, spe: 0 } }
 }
 
-export const newBattle = (a: Mon, b: Mon): Battle => ({ mons: [a, b], turn: 1, winner: null })
+/** `squads`: un equipo por puesto, primero los del lado 0. */
+export const newBattle = (squads: Mon[][]): Battle => ({ width: squads.length / 2, teams: squads, active: squads.map(() => 0), mons: squads.map((t) => t[0]), potions: squads.map(() => POTIONS), turn: 1, winner: null })
+
+export const sideOf = (b: Battle, slot: number): Side => (slot < b.width ? 0 : 1)
+export const slotsOf = (b: Battle, side: Side): number[] => Array.from({ length: b.width }, (_, i) => side * b.width + i)
+/** Rivales en pie de un puesto. */
+export const foesOf = (b: Battle, slot: number): number[] => slotsOf(b, sideOf(b, slot) === 0 ? 1 : 0).filter((i) => b.mons[i].hp > 0)
+/** Los movimientos que solo suben o curan al propio no necesitan objetivo. */
+export const targetsFoe = (mv: Move): boolean => mv.power > 0 || !!mv.status || !!mv.drop
+
+/** Puestos que tienen que sacar relevo (su Pokémon cayó y les quedan) antes del siguiente turno. */
+export const mustSwitch = (b: Battle): boolean[] => b.mons.map((m, i) => b.winner === null && m.hp <= 0 && b.teams[i].some((x) => x.hp > 0))
+/** Puestos que tienen que elegir algo ahora. */
+export function needing(b: Battle): number[] {
+  if (b.winner !== null) return []
+  const due = mustSwitch(b)
+  const all = b.mons.map((_, i) => i)
+  return due.some(Boolean) ? all.filter((i) => due[i]) : all.filter((i) => b.mons[i].hp > 0)
+}
+/** Se puede cambiar a un compañero vivo que no esté ya peleando. */
+export const canSwitchTo = (b: Battle, slot: number, i: number): boolean => i !== b.active[slot] && (b.teams[slot][i]?.hp ?? 0) > 0
 
 /** Evento de la crónica de un turno: lo que se escribe en el cuadro de texto y cómo queda la vida. */
 export interface Ev {
   text: string
-  /** Vida de [lado 0, lado 1] tras este evento. */
-  hp: [number, number]
-  /** Quién ataca / quién recibe el golpe / quién se cura (para las animaciones). */
-  by?: 0 | 1
-  hit?: 0 | 1
-  heal?: 0 | 1
+  /** Vida del que pelea en cada puesto tras este evento. */
+  hp: number[]
+  /** Puesto que ataca / que recibe el golpe / que se cura (para las animaciones). */
+  by?: number
+  hit?: number
+  heal?: number
   fx?: BType | 'boost' | Status | 'down'
-  /** Estado alterado de [lado 0, lado 1] tras este evento. */
-  st?: [Status | null, Status | null]
+  /** Quién está peleando de cada equipo tras este evento. */
+  active?: number[]
+  /** Estado alterado de cada puesto tras este evento. */
+  st?: (Status | null)[]
   /** Desglose del cálculo de daño, para enseñarlo en pantalla. */
   calc?: string
+  /** Solo para el sonido: puesto que acaba de salir, si es un desmayo y la eficacia del golpe. */
+  cry?: number
+  ko?: boolean
+  eff?: number
+  /** Solo para la animación: quién lanza el golpe y sobre quién cae un efecto que no hace daño. */
+  from?: number
+  at?: number
 }
 
 /** Generador de números pseudoaleatorios con semilla (mulberry32). */
@@ -178,7 +229,10 @@ export function rng(seed: number): () => number {
 /** Multiplicador por etapa: (2+n)/2 si sube, 2/(2−n) si baja. */
 export const stageMul = (s: number): number => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s))
 
-const clone = (b: Battle): Battle => ({ ...b, mons: [{ ...b.mons[0], pp: [...b.mons[0].pp], st: { ...b.mons[0].st } }, { ...b.mons[1], pp: [...b.mons[1].pp], st: { ...b.mons[1].st } }] })
+function clone(b: Battle): Battle {
+  const teams = b.teams.map((t) => t.map((m) => ({ ...m, pp: [...m.pp], st: { ...m.st } })))
+  return { ...b, teams, active: [...b.active], potions: [...b.potions], mons: teams.map((t, i) => t[b.active[i]]) }
+}
 
 /** Movimiento que se usará de verdad: si el elegido no tiene PP se cambia por uno con PP; sin ninguno, Forcejeo. */
 export function usable(m: Mon, i: number): number {
@@ -223,6 +277,7 @@ export function calcDamage(att: Mon, def: Mon, mv: Move, roll: number, crit: boo
   const D = (phys ? sd.def : sd.sdf) * stageMul(crit ? Math.min(0, defStage) : defStage)
   const typeless = mv === STRUGGLE
   const eff = typeless ? 1 : typeEff(mv.type, d.types)
+  const mul = dmgMul(eff)
   const stab = !typeless && a.types.includes(mv.type)
   const lvTerm = Math.floor((2 * LEVEL) / 5) + 2
   const base = Math.floor(Math.floor((lvTerm * mv.power * Math.floor(A)) / Math.floor(D)) / 50) + 2
@@ -232,7 +287,7 @@ export function calcDamage(att: Mon, def: Mon, mv: Move, roll: number, crit: boo
   dmg = Math.floor((dmg * roll) / 100)
   steps.push(`azar ×${(roll / 100).toFixed(2)}`)
   if (stab) { dmg = Math.floor(dmg * 1.5); steps.push('STAB ×1.5') }
-  if (eff !== 1) { dmg = Math.floor(dmg * eff); steps.push(`tipo ×${eff}`) }
+  if (mul !== 1) { dmg = Math.floor(dmg * mul); steps.push(`tipo ×${mul}`) }
   if (phys && att.status === 'brn') { dmg = Math.floor(dmg / 2); steps.push('quemado ×0.5') }
   if (eff > 0) dmg = Math.max(1, dmg)
   return { dmg, eff, stab, A: Math.floor(A), D: Math.floor(D), base, roll, crit, text: `${steps.join(' · ')} = ${dmg} PS` }
@@ -252,40 +307,77 @@ export const speedOf = (m: Mon): number => statsOf(m.kind).spe * stageMul(m.st.s
 const STAT_NAME = { atk: 'Ataque', def: 'Defensa', spa: 'Ataque Especial', spe: 'Velocidad' } as const
 
 /** Calcula un turno. Devuelve el combate nuevo y la crónica; `battle` no se modifica. */
-export function resolveTurn(battle: Battle, acts: [Act, Act], seed: number): { battle: Battle; events: Ev[] } {
+export function resolveTurn(battle: Battle, acts: Act[], seed: number): { battle: Battle; events: Ev[] } {
   const b = clone(battle)
   const rand = rng(seed ^ Math.imul(b.turn, 0x9e3779b1))
   const events: Ev[] = []
-  const hpNow = (): [number, number] => [b.mons[0].hp, b.mons[1].hp]
-  const stNow = (): [Status | null, Status | null] => [b.mons[0].status, b.mons[1].status]
-  const say = (text: string, extra: Partial<Ev> = {}): void => { events.push({ text, hp: hpNow(), st: stNow(), ...extra }) }
-  const name = (i: 0 | 1): string => b.mons[i].nick
+  const slots = b.mons.map((_, i) => i)
+  const hpNow = (): number[] => b.mons.map((m) => m.hp)
+  const stNow = (): (Status | null)[] => b.mons.map((m) => m.status)
+  const say = (text: string, extra: Partial<Ev> = {}): void => { events.push({ text, hp: hpNow(), st: stNow(), active: [...b.active], ...extra }) }
+  const name = (i: number): string => b.mons[i].nick
 
   // 1) quien se rinde pierde en el acto
-  for (const i of [0, 1] as const) {
+  for (const i of slots) {
     if (acts[i].t === 'run') {
       say(`¡${name(i)} huyó del combate!`)
-      b.winner = i === 0 ? 1 : 0
+      b.winner = sideOf(b, i) === 0 ? 1 : 0
       return { battle: b, events }
     }
   }
 
-  // 2) orden: pociones primero, luego prioridad del movimiento y velocidad (empate al azar)
-  const picked = ([0, 1] as const).map((i) => {
+  /** Saca a otro del equipo; al salir se pierden los cambios de estadística. */
+  const swap = (i: number, to: number): void => {
+    if (!canSwitchTo(b, i, to)) return
+    const out = b.mons[i]
+    out.st = { atk: 0, def: 0, spa: 0, spe: 0 }
+    if (out.hp > 0) say(`¡Vuelve, ${out.nick}!`)
+    b.active[i] = to
+    b.mons[i] = b.teams[i][to]
+    say(`¡Adelante, ${b.mons[i].nick}!`, { cry: i })
+  }
+
+  // turno de relevo: solo entran los sustitutos de los caídos
+  const due = mustSwitch(b)
+  if (due.some(Boolean)) {
+    for (const i of slots) {
+      const a = acts[i]
+      if (due[i]) swap(i, a.t === 'switch' && canSwitchTo(b, i, a.i) ? a.i : b.teams[i].findIndex((m) => m.hp > 0))
+    }
+    b.turn++
+    return { battle: b, events }
+  }
+
+  // 2) orden: cambios, luego pociones, luego prioridad del movimiento y velocidad (empate al azar)
+  const picked = slots.filter((i) => b.mons[i].hp > 0 && acts[i].t !== 'wait').map((i) => {
     const a = acts[i]
-    if (a.t === 'potion') return { i, order: 100, spd: 0, move: null as Move | null, idx: -1 }
+    const base = { i, tie: rand(), spd: 0, move: null as Move | null, idx: -1, to: -1, target: -1 }
+    if (a.t === 'switch') return { ...base, order: 200, to: a.i }
+    if (a.t === 'potion') return { ...base, order: 100 }
     const idx = a.t === 'move' ? usable(b.mons[i], a.i) : -1
     const move = idx >= 0 ? spOf(b.mons[i]).moves[idx] : STRUGGLE
-    return { i, order: move.prio ?? 0, spd: speedOf(b.mons[i]), move, idx }
+    return { ...base, order: move.prio ?? 0, spd: speedOf(b.mons[i]), move, idx, target: a.t === 'move' ? a.to ?? -1 : -1 }
   })
-  const tie = rand() < 0.5
-  picked.sort((x, y) => y.order - x.order || y.spd - x.spd || (tie ? x.i - y.i : y.i - x.i))
+  picked.sort((x, y) => y.order - x.order || y.spd - x.spd || x.tie - y.tie)
 
   const moved = new Set<number>()
   const flinched = new Set<number>()
+  const down = new Set<Mon>()
+
+  /** Anuncia a los que cayeron; gana el bando que deja al otro sin nadie en pie. */
+  const checkFaint = (): void => {
+    for (const i of slots) {
+      const m = b.mons[i]
+      if (m.hp > 0 || down.has(m)) continue
+      down.add(m)
+      say(`¡${name(i)} se debilitó!`, { hit: i, ko: true })
+      const side = sideOf(b, i)
+      if (b.winner === null && slotsOf(b, side).every((s) => b.teams[s].every((x) => x.hp <= 0))) b.winner = side === 0 ? 1 : 0
+    }
+  }
 
   /** Aplica un cambio de etapa y lo cuenta; devuelve false si ya no puede cambiar. */
-  const stage = (i: 0 | 1, k: keyof Stages, d: number): boolean => {
+  const stage = (i: number, k: keyof Stages, d: number): boolean => {
     const m = b.mons[i]
     const to = Math.max(-6, Math.min(6, m.st[k] + d))
     if (to === m.st[k]) {
@@ -298,24 +390,30 @@ export function resolveTurn(battle: Battle, acts: [Act, Act], seed: number): { b
 
   for (const p of picked) {
     const me = p.i
-    const foe: 0 | 1 = me === 0 ? 1 : 0
+    if (b.winner !== null) break
+    if (p.to >= 0) {
+      swap(me, p.to)
+      continue
+    }
     const m = b.mons[me]
-    const f = b.mons[foe]
-    if (b.winner !== null || m.hp <= 0) break
+    if (m.hp <= 0) continue
 
     if (!p.move) {
-      if (m.potions <= 0 || m.hp >= m.maxHp) {
-        say(m.potions <= 0 ? `¡${name(me)} no tiene más pociones!` : `¡${name(me)} ya tiene toda la vida!`)
+      if (b.potions[me] <= 0 || m.hp >= m.maxHp) {
+        say(b.potions[me] <= 0 ? `¡${name(me)} no tiene más pociones!` : `¡${name(me)} ya tiene toda la vida!`)
         continue
       }
       const heal = Math.min(POTION_HEAL, m.maxHp - m.hp)
-      m.potions--
+      b.potions[me]--
       m.hp += heal
       say(`${name(me)} usó una Superpoción y recuperó ${heal} PS.`, { heal: me })
       continue
     }
 
     const mv = p.move
+    const alive = foesOf(b, me)
+    const foe = alive.includes(p.target) ? p.target : alive[0] ?? slotsOf(b, sideOf(b, me) === 0 ? 1 : 0)[0]
+    const f = b.mons[foe]
     moved.add(me)
     if (flinched.has(me)) {
       say(`¡${name(me)} se amedrentó y no pudo moverse!`)
@@ -323,18 +421,22 @@ export function resolveTurn(battle: Battle, acts: [Act, Act], seed: number): { b
     }
     // parálisis: 25 % de no poder moverse
     if (m.status === 'par' && rand() < 0.25) {
-      say(`¡${name(me)} está paralizado! ¡No se puede mover!`, { fx: 'par' })
+      say(`¡${name(me)} está paralizado! ¡No se puede mover!`, { fx: 'par', at: me })
       continue
     }
     if (p.idx >= 0) m.pp[p.idx]--
     say(`¡${name(me)} usó ${mv.name}!`, { by: me })
 
+    if (f.hp <= 0 && targetsFoe(mv)) {
+      say('¡No hay a quién atacar!')
+      continue
+    }
     const foeTypes = spOf(f).types
     if (rand() * 100 >= mv.acc) {
       say(`¡${name(me)} falló el ataque!`)
       continue
     }
-    if (mv !== STRUGGLE && typeEff(mv.type, foeTypes) === 0) {
+    if (mv !== STRUGGLE && targetsFoe(mv) && typeEff(mv.type, foeTypes) === 0) {
       say(`No afecta a ${name(foe)}…`)
       continue
     }
@@ -357,7 +459,7 @@ export function resolveTurn(battle: Battle, acts: [Act, Act], seed: number): { b
       const info = calcDamage(m, f, mv, roll, crit)
       const dealt = Math.min(info.dmg, f.hp)
       f.hp = Math.max(0, f.hp - info.dmg)
-      say(`${name(foe)} recibió ${info.dmg} de daño.`, { hit: foe, fx: mv.type, calc: info.text })
+      say(`${name(foe)} recibió ${info.dmg} de daño.`, { hit: foe, from: me, fx: mv.type, eff: info.eff, calc: info.text })
       if (crit) say('¡Un golpe crítico!')
       if (info.eff > 1) say('¡Es súper eficaz!')
       else if (info.eff < 1) say('No es muy eficaz…')
@@ -380,7 +482,7 @@ export function resolveTurn(battle: Battle, acts: [Act, Act], seed: number): { b
         if (mv.power === 0) say('¡Pero no funcionó!')
       } else if (rand() * 100 < mv.status.chance) {
         f.status = mv.status.kind
-        say(`¡${name(foe)} ${STATUS_TEXT[mv.status.kind]}!`, { fx: mv.status.kind })
+        say(`¡${name(foe)} ${STATUS_TEXT[mv.status.kind]}!`, { fx: mv.status.kind, at: foe })
       } else if (mv.power === 0) {
         say('¡Pero no funcionó!')
       }
@@ -390,30 +492,32 @@ export function resolveTurn(battle: Battle, acts: [Act, Act], seed: number): { b
     }
     if (mv.flinch && f.hp > 0 && !moved.has(foe) && rand() * 100 < mv.flinch) flinched.add(foe)
 
-    for (const i of [0, 1] as const) {
-      if (b.mons[i].hp <= 0 && b.winner === null) {
-        say(`¡${name(i)} se debilitó!`, { hit: i })
-        b.winner = i === 0 ? 1 : 0
-      }
-    }
+    checkFaint()
   }
 
   // 3) daño residual de la quemadura y el veneno
   if (b.winner === null) {
-    for (const i of [0, 1] as const) {
+    for (const i of slots) {
       const m = b.mons[i]
       const r = m.status ? RESIDUAL[m.status] : undefined
       if (r && m.hp > 0) {
         m.hp = Math.max(0, m.hp - Math.max(1, Math.floor(m.maxHp / r.part)))
         say(`${name(i)} sufre por ${r.text}.`, { hit: i, fx: m.status as Status })
-        if (m.hp <= 0 && b.winner === null) {
-          say(`¡${name(i)} se debilitó!`, { hit: i })
-          b.winner = i === 0 ? 1 : 0
-        }
+        checkFaint()
       }
     }
   }
 
   b.turn++
   return { battle: b, events }
+}
+
+/** Lo que hace la máquina en un puesto. Sale de la semilla: con dos personas contra ella, ambas deben calcular lo mismo. */
+export function botAct(b: Battle, slot: number, seed: number): Act {
+  const rand = rng(seed ^ Math.imul(b.turn * 8 + slot + 1, 0x85ebca6b))
+  const m = b.mons[slot]
+  if (m.hp <= 0) return { t: 'switch', i: b.teams[slot].findIndex((x) => x.hp > 0) }
+  if (b.potions[slot] > 0 && m.hp < m.maxHp / 2 && rand() < 0.15) return { t: 'potion' }
+  const foes = foesOf(b, slot)
+  return { t: 'move', i: Math.floor(rand() * spOf(m).moves.length), to: foes[Math.floor(rand() * foes.length)] }
 }

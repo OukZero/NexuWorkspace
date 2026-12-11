@@ -4,6 +4,7 @@ import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Login } from './components/Login'
 import { SkillsWindow } from './components/SkillsWindow'
+import { SocialView } from './components/SocialView'
 import { initStore, peek } from './store'
 import { hydrate, initTheme } from './theme'
 import '@fontsource/sora/600.css'
@@ -49,7 +50,10 @@ async function boot(): Promise<void> {
   }
   await initStore()
   hydrate(peek()?.settings.appearance) // equipo sin preferencias guardadas: se toman las de los datos
-  root.render(<StrictMode><ErrorBoundary>{new URLSearchParams(location.search).has('skills') ? <SkillsWindow /> : <App />}</ErrorBoundary></StrictMode>)
+  const query = new URLSearchParams(location.search)
+  if (query.has('social')) document.title = 'Social · Nexu Workspace' // el título del HTML pisa el de la ventana
+  const page = query.has('skills') ? <SkillsWindow /> : query.has('social') ? <main className="soc-window"><SocialView alone /></main> : <App />
+  root.render(<StrictMode><ErrorBoundary>{page}</ErrorBoundary></StrictMode>)
 }
 // sin esto, un fallo al arrancar deja solo el fondo y ningún mensaje
 boot().catch((e: unknown) => {

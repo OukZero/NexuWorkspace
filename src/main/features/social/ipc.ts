@@ -1,4 +1,4 @@
-import { app, desktopCapturer, safeStorage } from 'electron'
+import { app, BrowserWindow, desktopCapturer, safeStorage } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
@@ -10,7 +10,8 @@ import type { PresenceStatus, SocialMedia, SocialPeer, SocialPet, SocialPost, So
 import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
 import { api } from '../../api'
 import { getDb } from '../../db'
-import { emit } from '../../windows'
+import { emitSocial, socialWindow } from '../../windows'
+import { notify } from '../../notify'
 import { activeEntry } from '../time/timer'
 import { setShareSource } from '../meetings/service'
 import { askClaude } from '../ai/summary'
@@ -61,7 +62,7 @@ function sb(): SupabaseClient {
 function fail(message: string): Error {
   const m = message.toLowerCase()
   if (m.includes('invalid login')) return new Error('Correo o contraseña incorrectos.')
-  if (m.includes('email not confirmed')) return new Error('Confirma tu correo con el código que te enviamos (botón «Tengo un código») y vuelve a entrar.')
+  if (m.includes('email not confirmed')) return new Error('Falta confirmar tu correo: abre el enlace que te enviamos y vuelve a entrar.')
   if (m.includes('expired') || m.includes('otp') || m.includes('token has')) return new Error('El código no es válido o caducó. Pide uno nuevo.')
   if (m.includes('already registered')) return new Error('Ese correo ya tiene una cuenta. Inicia sesión.')
   if (m.includes('password should be')) return new Error('La contraseña es demasiado corta (mínimo 6 caracteres).')
@@ -104,6 +105,7 @@ let pos = { ...PLAZA_SPAWN }
 let meId = ''
 let meStyle = 'clasico'
 let mePet: SocialPet | undefined
+let mePetKnown = false
 let meRoom: number | undefined
 let meRoomAt = 0
 let trackTimer: NodeJS.Timeout | undefined
@@ -136,6 +138,14 @@ async function mine(): Promise<Omit<SocialPeer, 'id'>> {
 
 /** Quien desaparece de la presencia se mantiene unos segundos: una reconexión breve suya no debe parecer que «se fue» ni cortar la llamada. */
 const GRACE_MS = 8000
+// un toque cada pocos segundos por persona: ni se spamea ni te lo pueden spamear
+const buzzAt = new Map<string, number>()
+function allowBuzz(key: string): boolean {
+  const now = Date.now()
+  if (now - (buzzAt.get(key) ?? 0) < 5000) return false
+  buzzAt.set(key, now)
+  return true
+}
 let lastPeers = new Map<string, SocialPeer>()
 const absent = new Map<string, number>()
 let graceTimer: NodeJS.Timeout | undefined
@@ -160,7 +170,30 @@ function emitPeers(): void {
     clearTimeout(graceTimer)
     graceTimer = setTimeout(emitPeers, GRACE_MS / 2)
   }
-  emit('social:room', [...cur.values()])
+  emitSocial('social:room', [...cur.values()])
+}
+
+/** Lo que llega de otros (presencia o tabla) no es de fiar: solo pasan animales y prendas conocidos. */
+function cleanPet(pet: SocialPet | null | undefined): SocialPet | undefined {
+  if (!pet || !PET_KINDS.includes(pet.kind)) return undefined
+  const b = pet.bed
+  const bed = b && Number.isInteger(b.x) && Number.isInteger(b.y) && b.x >= 0 && b.x < PLAZA_COLS && b.y >= 0 && b.y < PLAZA_ROWS ? { x: b.x, y: b.y } : undefined
+  return { kind: pet.kind, name: String(pet.name ?? '').trim().slice(0, 20), mode: PET_MODES.includes(pet.mode ?? '') ? pet.mode : 'sigue', bed, hat: okPart(PET_HATS, pet.hat), wear: okPart(PET_WEARS, pet.wear), neck: okPart(PET_NECKS, pet.neck) }
+}
+
+/** Sin la tabla (schema.sql sin ejecutar) las oficinas siguen funcionando como antes. */
+const noTable = (e: { code?: string }): boolean => e.code === '42P01' || e.code === 'PGRST205'
+
+const officeChanged = (): void => {
+  if (room) void room.send({ type: 'broadcast', event: 'office', payload: { id: meId } })
+}
+
+/** Mantiene al día tu nombre y tu mascota en tu oficina: es lo que ven los demás cuando no estás. */
+async function syncOffice(): Promise<void> {
+  // hasta que la plaza no diga cuál es tu mascota no se escribe, o se borraría la guardada
+  if (!meId || !mePetKnown) return
+  const s = await status()
+  await sb().from('plaza_offices').update({ name: (s.name || 'Anónimo').slice(0, 40), pet: mePet ?? null }).eq('owner_id', meId)
 }
 
 /** join/leave se encadenan: al abrir y cerrar la vista rápido (o con el doble montaje de desarrollo) no se pisan. */
@@ -191,16 +224,11 @@ export function registerSocialIpc(): void {
     if (!n) throw new Error('Escribe tu nombre visible.')
     const { data, error } = await sb().auth.signUp({ email: email.trim(), password, options: { data: { name: n } } })
     if (error) throw fail(error.message)
-    // con la confirmación de correo activa no hay sesión hasta que se escribe el código que llega al correo
+    // con la confirmación de correo activa no hay sesión hasta que se abre el enlace que llega al correo
     if (!data.session) return { signedIn: false, email: email.trim(), pending: true }
     return status()
   })
-  // Confirmación y recuperación por código de 6 dígitos (plantillas con {{ .Token }}): una app de escritorio no tiene a dónde redirigir un enlace
-  api('social:verify', async (email, code) => {
-    const { error } = await sb().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' })
-    if (error) throw fail(error.message)
-    return status()
-  })
+  // Recuperación por código de 6 dígitos (plantilla con {{ .Token }}): una app de escritorio no tiene a dónde redirigir un enlace
   api('social:recover', async (email) => {
     const { error } = await sb().auth.resetPasswordForEmail(email.trim())
     if (error) throw fail(error.message)
@@ -220,6 +248,8 @@ export function registerSocialIpc(): void {
   api('social:signOut', async () => {
     await leave()
     await sb().auth.signOut()
+    meId = ''
+    mePetKnown = false
     return { signedIn: false }
   })
   api('social:feed', async () => {
@@ -261,27 +291,40 @@ export function registerSocialIpc(): void {
     // los mensajes privados viajan por el mismo canal, pero solo los ve quien los envía o los recibe
     ch.on('broadcast', { event: 'say' }, ({ payload }) => {
       const to = (payload as { to?: string }).to
-      if (!to || to === meId || (payload as { id?: string }).id === meId) emit('social:say', payload)
+      if (!to || to === meId || (payload as { id?: string }).id === meId) emitSocial('social:say', payload)
+    })
+    // toque para llamar la atención: solo suena a quien va dirigido
+    ch.on('broadcast', { event: 'buzz' }, ({ payload }) => {
+      const p = payload as { id?: string; to?: string }
+      if (p.to !== meId || !p.id || p.id === meId || !allowBuzz(`<${p.id}`)) return
+      emitSocial('social:buzz', { id: p.id })
+      // con la app en segundo plano el cartel de dentro no se ve: aviso del sistema
+      if (BrowserWindow.getFocusedWindow()) return
+      const own = socialWindow('state').open
+      notify({ kind: 'attention', title: '👋 Te dieron un toque', body: `${lastPeers.get(p.id)?.name ?? 'Un compañero'} quiere hablar contigo en la oficina.`, goto: 'social', flash: true, tg: false, ...(own ? { onClick: () => void socialWindow('open') } : {}) })
     })
     // señalización WebRTC: solo la recibe su destinatario
-    ch.on('broadcast', { event: 'rtc' }, ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc' },({ payload }) => {
       const p = payload as { id?: string; to?: string; data?: unknown }
-      if (p.to === meId && p.id) emit('social:rtc', { id: p.id, data: p.data })
+      if (p.to === meId && p.id) emitSocial('social:rtc', { id: p.id, data: p.data })
     })
     // combate 1vs1: solo lo recibe su destinatario
     ch.on('broadcast', { event: 'battle' }, ({ payload }) => {
       const p = payload as { id?: string; to?: string }
-      if (p.to === meId && p.id && p.id !== meId) emit('social:battle', payload)
+      if (p.to === meId && p.id && p.id !== meId) emitSocial('social:battle', payload)
     })
-    ch.on('broadcast', { event: 'emote' }, ({ payload }) => emit('social:emote', payload))
+    ch.on('broadcast', { event: 'emote' }, ({ payload }) => emitSocial('social:emote', payload))
     ch.on('broadcast', { event: 'board' }, ({ payload }) => {
-      if ((payload as { id?: string }).id !== meId) emit('social:board', payload)
+      if ((payload as { id?: string }).id !== meId) emitSocial('social:board', payload)
     })
     ch.on('broadcast', { event: 'layout' }, ({ payload }) => {
-      if ((payload as { id?: string }).id !== meId) emit('social:layout', payload)
+      if ((payload as { id?: string }).id !== meId) emitSocial('social:layout', payload)
     })
     ch.on('broadcast', { event: 'pos' }, ({ payload }) => {
-      if ((payload as { id?: string }).id !== meId) emit('social:pos', payload)
+      if ((payload as { id?: string }).id !== meId) emitSocial('social:pos', payload)
+    })
+    ch.on('broadcast', { event: 'office' }, ({ payload }) => {
+      if ((payload as { id?: string }).id !== meId) emitSocial('social:office', null)
     })
     let ready = false
     await new Promise<void>((ok, no) => {
@@ -302,6 +345,7 @@ export function registerSocialIpc(): void {
     })
     room = ch
     await ch.track(await mine())
+    void syncOffice().catch(() => undefined)
     // si cambia la tarea del timer, se actualiza la presencia (sin llamadas a la IA: solo lectura local)
     clearInterval(taskTimer)
     taskTimer = setInterval(() => {
@@ -331,9 +375,42 @@ export function registerSocialIpc(): void {
   api('social:refresh', async (style, pet) => {
     if (style && STYLES.includes(style)) meStyle = style
     // undefined = sin cambios; null = quitar la mascota
-    if (pet === null) mePet = undefined
-    else if (pet && PET_KINDS.includes(pet.kind)) mePet = { kind: pet.kind, name: String(pet.name ?? '').trim().slice(0, 20), mode: PET_MODES.includes(pet.mode ?? '') ? pet.mode : 'sigue', hat: okPart(PET_HATS, pet.hat), wear: okPart(PET_WEARS, pet.wear), neck: okPart(PET_NECKS, pet.neck) }
+    if (pet !== undefined) {
+      mePet = cleanPet(pet)
+      mePetKnown = true
+    }
     if (room) await room.track(await mine())
+    void syncOffice().catch(() => undefined)
+  })
+  api('social:offices', async () => {
+    const id = await requireUser()
+    const res = await sb().from('plaza_offices').select('room, owner_id, name, pet, claimed_at')
+    if (res.error) {
+      if (noTable(res.error)) return { ready: false, admin: false, offices: [] }
+      throw fail(res.error.message)
+    }
+    const adm = await sb().from('plaza_admins').select('user_id').eq('user_id', id).maybeSingle()
+    const offices = (res.data as Array<{ room: number; owner_id: string; name: string; pet: SocialPet | null; claimed_at: string }>).map((o) => ({ room: o.room, owner: o.owner_id, name: o.name, pet: cleanPet(o.pet), at: Date.parse(o.claimed_at) || 0 }))
+    return { ready: true, admin: !!adm.data, offices }
+  })
+  api('social:officeClaim', async (n) => {
+    const id = await requireUser()
+    if (!Number.isInteger(n) || n < 1 || n > 6) throw new Error('Habitación no válida.')
+    const s = await status()
+    const row = { room: n, name: (s.name || 'Anónimo').slice(0, 40), claimed_at: new Date().toISOString(), ...(mePetKnown ? { pet: mePet ?? null } : {}) }
+    // si ya tenías otra, se muda tu fila; si la nueva está ocupada, la clave primaria lo impide y conservas la anterior
+    let res = await sb().from('plaza_offices').update(row).eq('owner_id', id).select('room')
+    if (!res.error && !res.data.length) res = await sb().from('plaza_offices').insert({ ...row, owner_id: id }).select('room')
+    if (res.error) throw res.error.code === '23505' ? new Error('Esa habitación ya tiene dueño.') : fail(res.error.message)
+    officeChanged()
+  })
+  api('social:officeRelease', async (n) => {
+    await requireUser()
+    // RLS: solo borra si es tuya o eres admin
+    const { data, error } = await sb().from('plaza_offices').delete().eq('room', n).select('room')
+    if (error) throw fail(error.message)
+    if (!data.length) throw new Error('No se pudo quitar: ya estaba libre o no tienes permiso.')
+    officeChanged()
   })
   api('social:claimRoom', async (n, at) => {
     meRoom = typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 6 ? n : undefined
@@ -379,9 +456,9 @@ export function registerSocialIpc(): void {
   })
   api('social:battle', async (to, kind, bid, data) => {
     const id = await requireUser()
-    if (!room || !to || !['invite', 'accept', 'decline', 'pick', 'cancel'].includes(kind)) return
+    if (!room || !to || !['invite', 'accept', 'start', 'decline', 'pick', 'cancel'].includes(kind)) return
     // lo que llega de otros clientes no es de fiar: el combate es pequeño, se recorta lo que no cabe
-    if (JSON.stringify(data ?? null).length > 400) throw new Error('Mensaje de combate no válido.')
+    if (JSON.stringify(data ?? null).length > 1500) throw new Error('Mensaje de combate no válido.')
     await room.send({ type: 'broadcast', event: 'battle', payload: { id, to, kind, bid: String(bid).slice(0, 40), data } })
   })
   api('social:screenSources', async () => {
@@ -397,6 +474,12 @@ export function registerSocialIpc(): void {
     const id = await requireUser()
     const e = [...emoji.trim()].slice(0, 4).join('')
     if (room && e) await room.send({ type: 'broadcast', event: 'emote', payload: { id, emoji: e } })
+  })
+  api('social:buzz', async (to) => {
+    const id = await requireUser()
+    if (!room || !to || to === id) return
+    if (!allowBuzz(`>${to}`)) throw new Error('Espera unos segundos antes de dar otro toque.')
+    await room.send({ type: 'broadcast', event: 'buzz', payload: { id, to } })
   })
   api('social:board', async (type, code) => {
     const id = await requireUser()

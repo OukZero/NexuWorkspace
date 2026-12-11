@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, AuthStatus, SocialBattle, SocialBoard, SocialEmote, SocialLayout, SocialRtc, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, UpdateState, Unsubscribe } from '../shared/types'
+import type { Api, AuthStatus, SocialBattle, SocialBoard, SocialBuzz, SocialEmote, SocialLayout, SocialRtc, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, UpdateState, Unsubscribe } from '../shared/types'
 
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -31,10 +31,13 @@ const api: Api = {
   onSocialSay: (cb) => on<SocialSay>('social:say', cb),
   onSocialPos: (cb) => on<SocialMove>('social:pos', cb),
   onSocialEmote: (cb) => on<SocialEmote>('social:emote', cb),
+  onSocialBuzz: (cb) => on<SocialBuzz>('social:buzz', cb),
   onSocialBoard: (cb) => on<SocialBoard>('social:board', cb),
   onSocialLayout: (cb) => on<SocialLayout>('social:layout', cb),
+  onSocialOffice: (cb) => on<null>('social:office', cb),
   onSocialRtc: (cb) => on<SocialRtc>('social:rtc', cb),
-  onSocialBattle: (cb) => on<SocialBattle>('social:battle', cb)
+  onSocialBattle: (cb) => on<SocialBattle>('social:battle', cb),
+  onSocialWindow: (cb) => on<boolean>('social:window', cb)
 }
 
 contextBridge.exposeInMainWorld('api', api)

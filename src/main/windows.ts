@@ -59,6 +59,52 @@ export function emit(channel: string, payload?: unknown): void {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
 }
 
+// la plaza puede vivir en su propia ventana, junto al escritorio; entonces los eventos sociales van a ella
+let social: BrowserWindow | null = null
+export function emitSocial(channel: string, payload?: unknown): void {
+  if (social && !social.isDestroyed()) social.webContents.send(channel, payload)
+  else emit(channel, payload)
+}
+
+export function socialWindow(action: 'open' | 'close' | 'pin' | 'unpin' | 'state'): { open: boolean; pinned: boolean } {
+  const alive = (): BrowserWindow | null => (social && !social.isDestroyed() ? social : null)
+  if (action === 'open') {
+    const w = alive()
+    if (w) {
+      if (w.isMinimized()) w.restore()
+      w.focus()
+    } else createSocial()
+  } else if (action === 'close') alive()?.close()
+  else if (action !== 'state') alive()?.setAlwaysOnTop(action === 'pin')
+  return { open: !!alive() && action !== 'close', pinned: !!alive()?.isAlwaysOnTop() }
+}
+
+function createSocial(): void {
+  // columna estrecha pegada al borde derecho, para trabajar al lado
+  const a = screen.getPrimaryDisplay().workArea
+  const size = fitSize(520, a.height, 380, 480)
+  const w = new BrowserWindow({
+    ...size,
+    x: a.x + a.width - size.width,
+    y: a.y,
+    backgroundColor: '#0f1115',
+    title: 'Social · Nexu Workspace',
+    ...icon(),
+    autoHideMenuBar: true,
+    webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false }
+  })
+  registerWindow(w)
+  autoFit(w)
+  social = w
+  w.on('page-title-updated', (e) => e.preventDefault()) // la página pondría el título de la app principal
+  w.on('closed', () => {
+    social = null
+    emit('social:window', false)
+  })
+  loadPage(w, 'index', { social: '1' })
+  emit('social:window', true)
+}
+
 export function showWin(): void {
   if (!win) return
   if (win.isMinimized()) win.restore()
@@ -291,6 +337,7 @@ export function createWindows(): void {
   win.on('closed', () => {
     for (const p of popouts.values()) if (!p.isDestroyed()) p.destroy()
     if (skillsWin && !skillsWin.isDestroyed()) skillsWin.destroy()
+    if (social && !social.isDestroyed()) social.destroy()
     if (mini && !mini.isDestroyed()) mini.destroy()
     win = null
   })

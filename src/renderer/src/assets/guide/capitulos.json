@@ -1,0 +1,54 @@
+[
+  {
+    "at": 0.9,
+    "title": "Bienvenida"
+  },
+  {
+    "at": 5.3,
+    "title": "Configurar: jornada"
+  },
+  {
+    "at": 15.9,
+    "title": "Configurar: apariencia"
+  },
+  {
+    "at": 21,
+    "title": "Configurar: chat e IA"
+  },
+  {
+    "at": 26.8,
+    "title": "Configurar: integraciones"
+  },
+  {
+    "at": 32.6,
+    "title": "Configurar: sistema y datos"
+  },
+  {
+    "at": 42.3,
+    "title": "Tareas y timer"
+  },
+  {
+    "at": 51.4,
+    "title": "Tablero"
+  },
+  {
+    "at": 55.7,
+    "title": "Horas y Redmine"
+  },
+  {
+    "at": 64.8,
+    "title": "Notas y reuniones"
+  },
+  {
+    "at": 73.5,
+    "title": "Diagramas y cursos"
+  },
+  {
+    "at": 82.7,
+    "title": "Social"
+  },
+  {
+    "at": 104.9,
+    "title": "Atajos y ayuda"
+  }
+]

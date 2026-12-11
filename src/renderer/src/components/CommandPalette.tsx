@@ -38,6 +38,7 @@ const VIEWS: Array<[View, string]> = [
   ['arch', 'Arquitectura (diseñar con Claude)'],
   ['videos', 'Videos de funcionalidades'],
   ['learn', 'Aprender (cursos de UI/UX, sistemas y AWS)'],
+  ['guide', 'Guía: cómo configurar y usar la app'],
   ['diagrams', 'Diagramas (BPMN, flujo, UML, ER)'],
   ['web', 'Web (pestañas y sitios guardados)'],
   ['music', 'Música (Spotify)'],

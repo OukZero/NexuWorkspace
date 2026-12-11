@@ -1,3 +1,4 @@
+import { GUIDE_SEEN_KEY } from './components/GuideView'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { IpcChannels, Task } from '../../shared/types'
@@ -37,7 +38,7 @@ import { PANEL_LABEL } from './components/TabBar'
 import { Panel } from './components/Panel'
 import { ConvPane } from './components/ConvPane'
 import { VIEWS } from './views'
-import { SocialView } from './components/SocialView'
+import { SocialDock } from './components/SocialDock'
 import { toggleFullscreen, useFullscreen } from './fullscreen'
 import { openConvs } from './conversations'
 import { activeEntry, call, findTask, peek, useDB } from './store'
@@ -81,7 +82,7 @@ export function App(): ReactNode {
   const db = useDB()
   const focus = useFocusMode()
   const saved = useRef(loadSaved()).current
-  const [view, setView] = useState<View>(popTask ? 'chat' : 'today')
+  const [view, setView] = useState<View>(popTask ? 'chat' : localStorage.getItem(GUIDE_SEEN_KEY) ? 'today' : 'guide') // la primera vez, la guía
   const socialSeen = useRef(false)
   const [panel, setPanel] = useState<View>('today') // última vista del panel (para volver desde una tarea)
   const [taskTabs, setTaskTabs] = useState<string[]>(saved.tasks)
@@ -520,6 +521,7 @@ export function App(): ReactNode {
   const openTasks = db.tasks.filter((t) => !t.archived && (!t.recurrence || t.recurrence.type === 'none') && (t.status === 'today' || t.status === 'doing')).length
   const activeTaskObj = findTask(db, active)
   const SUBS: Record<string, string> = {
+    guide: 'Cómo configurar y usar la app',
     board: 'Arrastra las tarjetas entre columnas',
     workspace: 'Divide la pantalla en paneles según lo que necesites ver',
     hours: 'Revisa el día, corrige y exporta para imputar',
@@ -634,7 +636,7 @@ export function App(): ReactNode {
             {socialOn && (
               <div className={view === 'social' ? 'soc-on' : undefined} style={{ display: view === 'social' ? 'contents' : 'none' }}>
                 <ErrorBoundary>
-                  <SocialView />
+                  <SocialDock />
                 </ErrorBoundary>
               </div>
             )}
