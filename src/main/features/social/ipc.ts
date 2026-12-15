@@ -395,13 +395,13 @@ export function registerSocialIpc(): void {
   })
   api('social:officeClaim', async (n) => {
     const id = await requireUser()
-    if (!Number.isInteger(n) || n < 1 || n > 6) throw new Error('Habitación no válida.')
+    if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('Habitación no válida.')
     const s = await status()
     const row = { room: n, name: (s.name || 'Anónimo').slice(0, 40), claimed_at: new Date().toISOString(), ...(mePetKnown ? { pet: mePet ?? null } : {}) }
     // si ya tenías otra, se muda tu fila; si la nueva está ocupada, la clave primaria lo impide y conservas la anterior
     let res = await sb().from('plaza_offices').update(row).eq('owner_id', id).select('room')
     if (!res.error && !res.data.length) res = await sb().from('plaza_offices').insert({ ...row, owner_id: id }).select('room')
-    if (res.error) throw res.error.code === '23505' ? new Error('Esa habitación ya tiene dueño.') : fail(res.error.message)
+    if (res.error) throw res.error.code === '23505' ? new Error('Esa habitación ya tiene dueño.') : res.error.code === '23514' ? new Error('La base de datos aún solo admite las habitaciones 1–6: ejecuta la migración de supabase/schema.sql (plaza_offices).') : fail(res.error.message)
     officeChanged()
   })
   api('social:officeRelease', async (n) => {
@@ -413,7 +413,7 @@ export function registerSocialIpc(): void {
     officeChanged()
   })
   api('social:claimRoom', async (n, at) => {
-    meRoom = typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 6 ? n : undefined
+    meRoom = typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10 ? n : undefined
     meRoomAt = Number(at) || Date.now()
     if (room) await room.track(await mine())
   })
@@ -529,6 +529,17 @@ export function registerSocialIpc(): void {
     if (res.error) throw fail(res.error.message)
     const data = res.data as { obj: string[]; floor: string[]; rot?: string[] | null } | null
     return data ? { obj: data.obj, floor: data.floor, rot: data.rot ?? undefined } : null
+  })
+  // luces de las zonas comunes: se guardan en la misma fila para que no se pierdan al irse todos (sin la columna, solo valen en directo)
+  api('social:lightsLoad', async () => {
+    await requireUser()
+    const res = await sb().from('plaza_layout').select('lights').eq('id', 1).maybeSingle()
+    return res.error ? [] : ((res.data as { lights?: string[] | null } | null)?.lights ?? [])
+  })
+  api('social:lightsSave', async (list) => {
+    await requireUser()
+    const ok = list.filter((e) => /^(\d{1,2},\d{1,2}|z\d{1,2})\|[01]\|\d{10,15}$/.test(e)).slice(-80)
+    await sb().from('plaza_layout').update({ lights: ok }).eq('id', 1)
   })
   api('social:layoutSave', async (l) => {
     const id = await requireUser()

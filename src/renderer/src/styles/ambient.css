@@ -53,7 +53,7 @@ html[data-dock="right"] .tn-quick { display: flex; flex-direction: column; gap: 
 .cmp-char { background: none; border: 0; padding: 0; cursor: pointer; transform: translateX(var(--lean)) rotate(var(--tilt)); transition: transform .35s cubic-bezier(.22, 1, .36, 1); filter: drop-shadow(0 8px 14px #0006); }
 .companion.hop .cmp-char { animation: cmp-hop .8s cubic-bezier(.22, 1, .36, 1); }
 .cmp-bubble { max-width: 230px; padding: 8px 11px; border-radius: 12px; font-size: 12.5px; line-height: 1.35; background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 10px 30px -10px #000a; animation: cmp-in .25s cubic-bezier(.22, 1, .36, 1); }
-.cmp-link { display: block; margin-top: 4px; padding: 0; background: none; border: 0; color: var(--accent); font-size: 11.5px; cursor: pointer; }
+.cmp-link { display: block; margin-top: 4px; padding: 0; background: none; border: 0; color: color-mix(in srgb, var(--accent) 70%, var(--text)); font-size: 11.5px; cursor: pointer; }
 .cmp-link:hover { text-decoration: underline; }
 .cmp-x { position: absolute; top: 20px; right: -4px; width: 18px; height: 18px; border-radius: 50%; border: 0; font-size: 12px; line-height: 1; cursor: pointer; background: var(--panel); color: var(--muted); opacity: 0; transition: opacity .2s; }
 .companion.bl .cmp-x { right: auto; left: -4px; }

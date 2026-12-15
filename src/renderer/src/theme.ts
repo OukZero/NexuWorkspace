@@ -116,6 +116,13 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#0d0e12', panel: '#16171d', panel2: '#1c1e26', line: '#2a2d38', text: '#f3f3f6', muted: '#8d919e', user: '#3a2418', code: '#08090c', over: '#14161d' },
     ['#ff8a3d', '#e8642a']
   ),
+  // paleta «Dashboard azul»: negro azulado, tarjetas grafito y azul eléctrico (botones y barras) de un mockup de dashboard
+  dashazul: mk(
+    'Dashboard azul',
+    'dark',
+    { bg: '#090a0e', panel: '#12141a', panel2: '#191c24', line: '#262a34', text: '#eceef4', muted: '#8a909f', user: '#15264a', code: '#06070a', over: '#10131b' },
+    ['#3b82f6', '#2563eb']
+  ),
   // paleta «Aqua»: degradado turquesa, cristal blanco y azul marino (ver el final de styles/sorvo.css)
   aqua: mk(
     'Aqua',

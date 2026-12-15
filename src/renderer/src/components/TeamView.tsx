@@ -29,7 +29,7 @@ const PANTS_COLORS = ['#33384a', '#262a35', '#4a5a74', '#555b66', '#8a7f72', '#c
 const SHOE_COLORS = ['#d9d4c9', '#3a332e', '#16182a', '#7a5a45', '#4f5d7a', '#c0392b', '#5f7a66', '#e8c46a']
 const BELT_COLORS = ['#2b2f3a', '#16182a', '#6b4226', '#8a7f72', '#c0392b', '#4f5d7a', '#d9c27a', '#e8ebf4']
 const GEAR: Opt<TeamCharacter['gear']> = [['ninguno', 'Ninguno'], ['lentes', 'Lentes'], ['sol', 'Gafas de sol'], ['audifonos', 'Audífonos'], ['gorra', 'Gorra'], ['aretes', 'Aretes'], ['orejas', 'Orejas de gato'], ['lazo', 'Lazo'], ['halo', 'Aureola'], ['corona', 'Corona'], ['bandana', 'Bandana'], ['sombrero', 'Sombrero'], ['cinta', 'Cinta'], ['mascarilla', 'Mascarilla'], ['parche', 'Parche'], ['collar', 'Collar'], ['flor', 'Flor'], ['cuernos', 'Cuernitos'], ['monoculo', 'Monóculo'], ['gorroNavidad', '🎅 Gorro de Papá Noel'], ['astas', '🦌 Astas de reno']]
-const OUTFIT: Opt<TeamCharacter['outfit']> = [['sudadera', 'Sudadera'], ['polera', 'Polera'], ['camisa', 'Camisa'], ['chaqueta', 'Chaqueta'], ['traje', 'Traje'], ['bata', 'Bata'], ['capucha', 'Capucha'], ['overol', 'Overol'], ['delantal', 'Delantal'], ['bufanda', 'Bufanda'], ['camiseta', 'Camiseta'], ['rayas', 'Rayas'], ['hawaiana', 'Hawaiana'], ['vestido', 'Vestido'], ['kimono', 'Kimono'], ['armadura', 'Armadura'], ['jersey', '🎄 Jersey navideño'], ['santa', '🎅 Traje de Papá Noel']]
+const OUTFIT: Opt<TeamCharacter['outfit']> = [['sudadera', 'Sudadera'], ['polera', 'Polera'], ['camisa', 'Camisa'], ['chaqueta', 'Chaqueta'], ['traje', 'Traje'], ['bata', 'Bata'], ['capucha', 'Capucha'], ['overol', 'Overol'], ['delantal', 'Delantal'], ['bufanda', 'Bufanda'], ['camiseta', 'Camiseta'], ['rayas', 'Rayas'], ['hawaiana', 'Hawaiana'], ['vestido', 'Vestido'], ['kimono', 'Kimono'], ['armadura', 'Armadura'], ['blusa', 'Blusa'], ['top', 'Top'], ['vestidoLargo', 'Vestido largo'], ['falda', 'Falda plisada'], ['jersey', '🎄 Jersey navideño'], ['santa', '🎅 Traje de Papá Noel']]
 const GEAR_COLORS = ['#16182a', '#e8ebf4', '#ffd166', '#ff7a9c', '#e0443e', '#8fa4ff', '#2fbf8a', '#8a5ad8']
 const MOUTH: Opt<NonNullable<TeamCharacter['mouth']>> = [['sonrisa', 'Sonrisa'], ['grande', 'Alegre'], ['neutral', 'Neutral'], ['sorpresa', 'Sorpresa'], ['lengua', 'Lengua'], ['enojada', 'Enojada']]
 const FACE: Opt<NonNullable<TeamCharacter['face']>> = [['normal', 'Normal'], ['pecas', 'Pecas'], ['rubor', 'Rubor'], ['lunar', 'Lunar'], ['cicatriz', 'Cicatriz']]
@@ -44,7 +44,9 @@ const BOT_ACC: Opt<NonNullable<RobotLook['acc']>> = [['ninguno', 'Ninguno'], ['g
 const MODELS: TeamAgent['model'][] = ['haiku', 'sonnet', 'opus']
 // color base de cada prenda si el usuario no eligió uno propio
 // prendas nuevas: se dibujan con el mismo código que los estilos alternativos
-const NEW_OUTFITS: TeamCharacter['outfit'][] = ['rayas', 'hawaiana', 'vestido', 'kimono', 'armadura', 'camiseta']
+const NEW_OUTFITS: TeamCharacter['outfit'][] = ['rayas', 'hawaiana', 'vestido', 'kimono', 'armadura', 'camiseta', 'blusa', 'top', 'vestidoLargo', 'falda']
+// prendas que se ofrecen primero a un personaje femenino
+const FEMALE_OUTFITS: TeamCharacter['outfit'][] = ['vestido', 'vestidoLargo', 'blusa', 'top', 'falda', 'kimono']
 const HAIR_COLOR = '#2b2f4a'
 const clamp = (n: number, a: number, b: number): number => Math.min(b, Math.max(a, n))
 const pick = <T,>(l: T[]): T => l[Math.floor(Math.random() * l.length)]
@@ -147,6 +149,7 @@ export function CharacterEditor({ char: ch, onChange, wide }: { char: TeamCharac
         ))}
       </div>
       {tab === 'cara' && <>
+        {field('Cuerpo', optsRow([['hombre', 'Hombre'], ['mujer', 'Mujer']] as Opt<NonNullable<TeamCharacter['gender']>>, ch.gender ?? 'hombre', (gender) => onChange(gender === 'mujer' ? { gender, facial: 'ninguno', ...(FEMALE_OUTFITS.includes(ch.outfit) ? {} : { outfit: 'blusa' as const }) } : { gender })))}
         {field('Piel', swatchRow(SKINS, ch.skin, (skin) => onChange({ skin }), 'Piel'))}
         {field('Ojos', swatchRow(EYE_COLORS, ch.eyeColor ?? '#1a1c28', (eyeColor) => onChange({ eyeColor }), 'Ojos'))}
         {field('Boca', optsRow(MOUTH, ch.mouth ?? 'sonrisa', (mouth) => onChange({ mouth })))}
@@ -158,7 +161,7 @@ export function CharacterEditor({ char: ch, onChange, wide }: { char: TeamCharac
         {field('Color de pelo', swatchRow(HAIR_COLORS, ch.hairColor ?? HAIR_COLOR, (hairColor) => onChange({ hairColor }), 'Pelo'))}
       </>}
       {tab === 'ropa' && <>
-        {field('Ropa', <ThumbGrid list={OUTFIT} cur={ch.outfit} on={(outfit) => onChange({ outfit })} base={{ ...ch, gear: 'ninguno', gear2: 'ninguno' }} key2="outfit" />)}
+        {field('Ropa', <ThumbGrid list={ch.gender === 'mujer' ? [...OUTFIT.filter((o) => FEMALE_OUTFITS.includes(o[0])), ...OUTFIT.filter((o) => !FEMALE_OUTFITS.includes(o[0]))] : OUTFIT} cur={ch.outfit} on={(outfit) => onChange({ outfit })} base={{ ...ch, gear: 'ninguno', gear2: 'ninguno' }} key2="outfit" />)}
         {field('Color de ropa', swatchRow(OUTFIT_COLORS, ch.outfitColor ?? OUTFIT_COLOR[ch.outfit], (outfitColor) => onChange({ outfitColor }), 'Ropa'))}
         {field('Pantalón', optsRow(PANTS, ch.pants ?? 'largo', (pants) => onChange({ pants })))}
         {field('Color del pantalón', swatchRow(PANTS_COLORS, ch.pantsColor ?? PANTS_COLORS[0]!, (pantsColor) => onChange({ pantsColor }), 'Pantalón'))}

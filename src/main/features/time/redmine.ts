@@ -2,9 +2,9 @@ import { app, BrowserWindow } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { dayKey } from '../../../shared/util'
-import type { RedmineCatalog, RedmineDay, RedmineDraft, RedmineLine, RedmineResult } from '../../../shared/types'
+import type { RedmineCatalog, RedmineDay, RedmineProgress, RedmineDraft, RedmineLine, RedmineResult } from '../../../shared/types'
 import { summarizeNotes } from '../ai/summary'
-import { commit, getDb } from '../../db'
+import { broadcast, commit, getDb } from '../../db'
 
 /**
  * Imputación de horas en Easy Redmine sin API pública: el propio modal «Log time» habla con /graphql.json usando la sesión web.
@@ -14,6 +14,11 @@ import { commit, getDb } from '../../db'
 
 const PARTITION = 'persist:redmine'
 let win: BrowserWindow | null = null
+// true mientras se espera que el usuario termine de iniciar sesión; al lograrlo se leen solos proyectos y tareas
+let awaitingLogin = false
+let loading: Promise<{ projects: number; issues: number; openFilter?: string; dump?: string; closed?: number }> | null = null
+
+const progress = (p: RedmineProgress): void => broadcast('redmine:progress', p)
 
 const base = (): string => {
   const u = getDb().settings.redmineUrl.trim().replace(/\/+$/, '')
@@ -32,6 +37,25 @@ function getWin(): BrowserWindow {
     webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false }
   })
   win.on('closed', () => (win = null))
+  // al terminar de entrar (ya no está la página de login) se esconde la ventana y se leen proyectos y tareas sin pedir nada
+  win.webContents.on('did-finish-load', () => {
+    const w = win
+    if (!awaitingLogin || !w || w.isDestroyed()) return
+    void (async () => {
+      try {
+        const host = new URL(base()).host
+        const ok = (await w.webContents.executeJavaScript(
+          `location.host === ${JSON.stringify(host)} && !/login|signin|auth/i.test(location.pathname) && !document.querySelector('input[type=password]') && !!document.querySelector('a[href$="/profile"][href*="/users/"]')`
+        )) as boolean
+        if (!ok || !awaitingLogin) return
+        awaitingLogin = false
+        w.hide()
+        await loadCatalog()
+      } catch {
+        /* se reintentará en la siguiente carga de página */
+      }
+    })()
+  })
   return win
 }
 
@@ -135,6 +159,7 @@ export function saveDraft(day: string, key: string, draft: RedmineDraft | null):
 }
 
 export async function openLogin(): Promise<void> {
+  awaitingLogin = true
   const w = getWin()
   await w.loadURL(`${base()}/my/page`)
   w.show()
@@ -154,6 +179,7 @@ async function session(): Promise<{ w: BrowserWindow; userId: string } | null> {
     })()`
   )) as string
   if (!userId) {
+    awaitingLogin = true
     w.show()
     w.focus()
     return null
@@ -209,9 +235,27 @@ const Q_INPUT = `{ t: __type(name: "IssueAutocompleteCollectionArguments") { inp
 type Opt = { value: string; label: string }
 
 /** Lee de Redmine los proyectos y sus tareas (las colecciones que ofrece el autocompletado) y los guarda en Ajustes. */
-export async function loadCatalog(): Promise<{ projects: number; issues: number; openFilter?: string; dump?: string; closed?: number }> {
+export function loadCatalog(): Promise<{ projects: number; issues: number; openFilter?: string; dump?: string; closed?: number }> {
+  // una sola lectura a la vez: si ya hay una en curso, se comparte su resultado
+  if (loading) return loading
+  progress({ running: true, step: 'Conectando con Redmine…', done: 0, total: 0 })
+  loading = readCatalog()
+    .then((r) => {
+      progress({ running: false, step: 'Listo', done: 1, total: 1, result: `${r.projects} proyectos y ${r.issues} tareas abiertas` })
+      return r
+    })
+    .catch((e) => {
+      progress({ running: false, step: 'Error', done: 0, total: 0, error: (e as Error).message })
+      throw e
+    })
+    .finally(() => (loading = null))
+  return loading
+}
+
+async function readCatalog(): Promise<{ projects: number; issues: number; openFilter?: string; dump?: string; closed?: number }> {
   const s = await session()
-  if (!s) throw new Error('Inicia sesión en la ventana de Redmine y vuelve a pulsar el botón.')
+  if (!s) throw new Error('Inicia sesión en la ventana de Redmine: al entrar se leerán solos los proyectos y tareas.')
+  awaitingLogin = false
   // cada respuesta de Redmine se guarda tal cual, para revisar qué campos trae (se escribe al terminar la carga)
   const raw: Array<{ query: string; variables: unknown; data?: unknown; error?: string }> = []
   const base = gqlFor(s.w)
@@ -255,6 +299,7 @@ export async function loadCatalog(): Promise<{ projects: number; issues: number;
     /* sin introspección: se traen todas, como antes */
   }
 
+  progress({ running: true, step: 'Leyendo proyectos…', done: 0, total: 0 })
   const projects = new Map<string, Opt>()
   for (const collection of pCols) {
     try {
@@ -300,9 +345,12 @@ export async function loadCatalog(): Promise<{ projects: number; issues: number;
   // Algunas colecciones ignoran el proyecto y devuelven todas tus tareas en cada uno: se detectan (mismo resultado en todos los
   // proyectos) y se descartan, para que cada proyecto solo tenga las suyas.
   const byCol = new Map<string, Map<string, Opt[]>>()
+  const totalIssueCalls = Math.max(1, projects.size * iCols.length)
+  let issueCalls = 0
   for (const collection of iCols) {
     const perProject = new Map<string, Opt[]>()
     for (const p of projects.values()) {
+      progress({ running: true, step: `Leyendo tareas de ${p.label}`, done: issueCalls++, total: totalIssueCalls + 1 })
       try {
         const r = await gql<{ autocomplete: { issues: Opt[] } }>(Q_ISSUES, { term: '', collection, collectionArgs: { projectId: p.value, ...args, ...openArg } })
         perProject.set(p.value, r.autocomplete.issues)
@@ -338,6 +386,7 @@ export async function loadCatalog(): Promise<{ projects: number; issues: number;
     }
     const numeric = all.filter((id) => /^\d+$/.test(id))
     for (let k = 0; k < numeric.length; k += 40) {
+      progress({ running: true, step: 'Quitando tareas cerradas…', done: Math.min(k, numeric.length), total: numeric.length })
       const group = numeric.slice(k, k + 40)
       try {
         await ask(group)

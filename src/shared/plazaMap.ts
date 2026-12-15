@@ -7,11 +7,15 @@
  *    nuevos: p palmera, b bambú, u suculenta · m mesa redonda, n mesita · l lámpara de mesa · i impresora ·
  *    y teclado, o alfombrilla (se pisan) · en la pared: r reloj, j póster, f guirnalda ·
  *    Navidad: a árbol, e muñeco de nieve, s cascanueces (bloquean) · c bastones, g regalos, h muérdago (se pisan).
- *  - suelo (PLAZA_FLOOR): . moqueta · w madera · t baldosa · g césped · r alfombra. */
+ *  - suelo (PLAZA_FLOOR): . moqueta · w madera · t baldosa · g césped · r alfombra · c cocina · d comedor · s sala ·
+ *    alfombras u roja, v azul, y verde, o crema. En paredes: w panel de madera, t azulejo. */
 export const PLAZA_COLS = 34
-export const PLAZA_ROWS = 22
+export const PLAZA_ROWS = 28
 /** Primera fila de las salas privadas (bajo la oficina). */
-export const PLAZA_ROOMS_Y = 16
+export const PLAZA_ROOMS_Y = 22
+/** Tamaño anterior del mapa (22 filas, salas desde la 16): los diseños guardados con él se amplían al cargarlos. */
+const OLD_ROWS = 22
+const OLD_ROOMS_Y = 16
 /** Cuál sala privada ocupa el punto (1–3), o 0 si está en la oficina abierta. Se usa para que la voz no atraviese las paredes. */
 /** Despachos individuales (uno por integrante): x de la primera celda y ancho; entre ellos hay un tabique de una celda. */
 export const PLAZA_DESK_ROOMS = [{ x: 0, w: 4 }, { x: 5, w: 4 }, { x: 10, w: 4 }, { x: 15, w: 3 }, { x: 19, w: 4 }, { x: 24, w: 4 }]
@@ -65,20 +69,41 @@ export function deskSet(ch: string, v: DeskInfo): string {
   return deskEncode(v.d, v.a, v.r ?? 0)
 }
 
-/** Zonas con luz propia: los 6 despachos (1–6), la sala de reuniones (7) y la oficina con cocina (8). 0 = sin interruptor. */
+/** Zonas con luz propia: los 6 despachos (1–6), la sala de reuniones (7), la oficina abierta (8) y las estancias cerradas de dentro de ella:
+ *  sala de estar (9), cocina (10) los 4 cubículos del norte (11–14) y los pasillos norte (15) y sur (16). 0 = sin interruptor. */
 export const PLAZA_LIGHT_MEETING = 7
 export const PLAZA_LIGHT_OFFICE = 8
-export const PLAZA_LIGHT_ZONES = 8
+export const PLAZA_LIGHT_ZONES = 16
+/** Las zonas de siempre (1–8): solo ellas reciben la lámpara de sala del diseño de serie. */
+export const PLAZA_BASE_ZONES = 8
+/** Estancias con luz propia dentro de la oficina (zona → rectángulo, x1/y1 excluidos). Se miden sobre sus paredes. */
+const SUBROOMS: Record<number, { x0: number; y0: number; x1: number; y1: number }> = {
+  9: { x0: 10, y0: 9, x1: 20, y1: 20 },
+  10: { x0: 20, y0: 9, x1: 28, y1: 20 },
+  11: { x0: 10, y0: 0, x1: 14, y1: 4 },
+  12: { x0: 15, y0: 0, x1: 19, y1: 4 },
+  13: { x0: 20, y0: 0, x1: 24, y1: 4 },
+  14: { x0: 25, y0: 0, x1: 28, y1: 4 },
+  // pasillos de la oficina: cada uno es un espacio aparte, su lámpara no alumbra el otro
+  15: { x0: 10, y0: 4, x1: 28, y1: 9 },
+  16: { x0: 10, y0: 21, x1: 28, y1: 22 }
+}
+/** Rectángulos de las estancias que quedan dentro de una zona (se descuentan al oscurecerla). */
+export const plazaLightHoles = (z: number): { x0: number; y0: number; x1: number; y1: number }[] => (z === PLAZA_LIGHT_OFFICE ? Object.keys(SUBROOMS).map((k) => plazaDarkRect(Number(k))) : [])
 /** Piezas que dan luz: L lámpara de pie, l lámpara de mesa, k aplique de pared (alumbran solo a su alrededor) y X lámpara de sala (alumbra toda la sala). */
 export const PLAZA_LAMPS = 'LlkX'
-/** Radio de luz, en celdas, de las lámparas locales. */
-export const PLAZA_LAMP_RADIUS: Record<string, number> = { L: 7, l: 5, k: 6.5 }
+/** Radio de luz, en celdas, de las lámparas locales. La X solo lo usa en la oficina abierta, que es demasiado grande para alumbrarla entera. */
+export const PLAZA_LAMP_RADIUS: Record<string, number> = { L: 7, l: 5, k: 6.5, X: 8 }
 /** Límite entre la oficina y la terraza (pared exterior). */
 export const PLAZA_OUTSIDE_X = 28
 export function plazaLightZone(x: number, y: number): number {
   const r = plazaPrivateRoom(x, y)
   if (r > 0) return r
   if (y < 0 || y >= PLAZA_ROOMS_Y) return 0
+  for (const k in SUBROOMS) {
+    const q = SUBROOMS[k]!
+    if (x >= q.x0 && x < q.x1 && y >= q.y0 && y < q.y1) return Number(k)
+  }
   if (x < 9) return PLAZA_LIGHT_MEETING
   return x >= 10 && x < PLAZA_OUTSIDE_X ? PLAZA_LIGHT_OFFICE : 0
 }
@@ -88,9 +113,36 @@ export const plazaLightDefault = (z: number): boolean => z > 6
 export function plazaLightRect(z: number): { x0: number; y0: number; x1: number; y1: number } {
   if (z === PLAZA_LIGHT_MEETING) return { x0: 0, y0: 0, x1: 9, y1: PLAZA_ROOMS_Y }
   if (z === PLAZA_LIGHT_OFFICE) return { x0: 10, y0: 0, x1: PLAZA_OUTSIDE_X, y1: PLAZA_ROOMS_Y }
+  if (z > PLAZA_LIGHT_OFFICE) return SUBROOMS[z]!
   const i = z - 1
   const r = PLAZA_DESK_ROOMS[i]!
   return { x0: i === 0 ? 0 : PLAZA_DESK_ROOMS[i - 1]!.x + PLAZA_DESK_ROOMS[i - 1]!.w + 1, y0: PLAZA_ROOMS_Y + 1, x1: r.x + r.w, y1: PLAZA_ROWS }
+}
+
+/** Rectángulo que se oscurece al dibujar la zona `z`: como plazaLightRect pero incluye las paredes que la rodean
+ *  (si no, la columna 9, la 28 y la fila 22 quedaban siempre iluminadas y resaltaban sobre el suelo en penumbra). */
+export function plazaDarkRect(z: number): { x0: number; y0: number; x1: number; y1: number } {
+  const r = { ...plazaLightRect(z) }
+  if (z === PLAZA_LIGHT_MEETING) r.x1 = 10
+  else if (z === PLAZA_LIGHT_OFFICE) r.x1 = PLAZA_OUTSIDE_X + 1
+  else if (z === 9 || z === 10) r.y1 = 21 // pared sur con la puerta
+  else if (z <= PLAZA_DESK_ROOMS.length) {
+    r.y0 = PLAZA_ROOMS_Y
+    if (z > 1) r.x0 = PLAZA_DESK_ROOMS[z - 2]!.x + PLAZA_DESK_ROOMS[z - 2]!.w
+    if (z === PLAZA_DESK_ROOMS.length) r.x1 = PLAZA_OUTSIDE_X + 1
+  }
+  return r
+}
+
+/** Cubículos de la pared norte, reclamables como despachos 7–10 (x de la primera celda y ancho; el tabique queda fuera). */
+export const PLAZA_CUBICLES = [{ x: 10, w: 4 }, { x: 15, w: 4 }, { x: 20, w: 4 }, { x: 25, w: 4 }]
+/** Total de despachos reclamables: los de abajo (1–6) y los cubículos (7–10). */
+export const PLAZA_OFFICE_COUNT = PLAZA_DESK_ROOMS.length + PLAZA_CUBICLES.length
+/** Rectángulo (en celdas) de un despacho 1–10; los cubículos no tienen zona de luz propia (comparten la de la oficina). */
+export function plazaOfficeRect(r: number): { x0: number; y0: number; x1: number; y1: number } {
+  if (r <= PLAZA_DESK_ROOMS.length) return plazaLightRect(r)
+  const c = PLAZA_CUBICLES[r - PLAZA_DESK_ROOMS.length - 1]!
+  return { x0: c.x, y0: 1, x1: c.x + c.w, y1: 3 }
 }
 
 export function plazaPrivateRoom(x: number, y: number): number {
@@ -131,7 +183,7 @@ function build(): PlazaLayout {
   for (let y = 1; y < PLAZA_ROWS; y++) put(PLAZA_OUTSIDE_X, y, y < 7 || (y > 8 && y < PLAZA_ROOMS_Y) ? 'G' : y < 9 ? 'O' : '#')
 
   // sala de reuniones
-  floor(0, 1, 9, 15, 'w')
+  floor(0, 1, 9, PLAZA_ROOMS_Y - 1, 'w')
   floor(2, 3, 5, 5, 'r')
   put(3, 5, 'M', 3)
   put(3, 4, 'C', 3)
@@ -147,6 +199,14 @@ function build(): PlazaLayout {
   put(5, 12, 'J', 2)
   put(8, 14, 'L')
   put(1, 14, 'A')
+  // segunda mesa de reuniones en el ala ampliada
+  floor(2, 17, 5, 5, 'r')
+  put(3, 19, 'M', 3)
+  put(3, 18, 'C', 3)
+  put(3, 20, 'C', 3)
+  put(7, 21, 'F')
+  put(1, 17, 'Z')
+  put(7, 17, 'B', 2)
 
   // oficina: escritorios con sillas bajo las ventanas y otros dos en el centro
   const row = [['T', 'C'], ['U', 'C'], ['T', 'C'], ['W', 'H']] as const
@@ -165,6 +225,21 @@ function build(): PlazaLayout {
   // frente acristalado de cada cubículo, con puerta (abierta por defecto) frente a su silla
   for (const x of [10, 13, 15, 18, 20, 23, 27]) put(x, 3, 'G')
   for (const x of [11, 16, 21, 25]) put(x, 3, 'O', 2)
+
+  // ala ampliada de la oficina (filas 16–21): una fila más de escritorios con su silla, plantas y un sofá
+  ;([['U', 'C'], ['T', 'C'], ['W', 'H'], ['T', 'C']] as const).forEach(([desk, chair], i) => {
+    const x = [11, 16, 21, 25][i]!
+    put(x, 18, chair, 2)
+    put(x, 19, desk, 2)
+  })
+  put(10, 17, 'A')
+  put(14, 17, 'F')
+  put(19, 17, 'Y')
+  put(27, 17, 'P')
+  put(10, 21, 'S', 2)
+  put(14, 21, 'n', 2)
+  put(19, 21, 'F')
+  put(27, 21, 'A')
 
   // zona de descanso con alfombra, sofá y mesa baja
   floor(20, 4, 6, 3, 'r')
@@ -232,7 +307,7 @@ function build(): PlazaLayout {
   })
 
   // una lámpara de sala en cada sala, en la celda libre más cercana a su centro
-  for (let z = 1; z <= PLAZA_LIGHT_ZONES; z++) {
+  for (let z = 1; z <= PLAZA_BASE_ZONES; z++) {
     const r = plazaLightRect(z)
     const cx = (r.x0 + r.x1 - 1) / 2
     const cy = (r.y0 + r.y1 - 1) / 2
@@ -266,20 +341,31 @@ export const PLAZA_ZONES = [
   { name: 'Oficina', x: 10, y: 1 },
   { name: 'Cocina', x: 21, y: 11 },
   { name: 'Terraza', x: 29.2, y: 1.2 },
-  ...Array.from({ length: 6 }, (_, i) => ({ name: `Despacho ${i + 1}`, x: [0.2, 5.2, 10.2, 15.2, 19.2, 24.2][i]!, y: 16.3 }))
+  ...Array.from({ length: 6 }, (_, i) => ({ name: `Despacho ${i + 1}`, x: [0.2, 5.2, 10.2, 15.2, 19.2, 24.2][i]!, y: PLAZA_ROOMS_Y + 0.3 }))
 ]
 
 /** Todo lo que cierra el paso; la puerta O solo en la fila 0 (en el tabique se cruza). */
-export const PLAZA_BLOCKERS = '#NQEGRrjfkTUWSBMKLPFYAZVXDIpbumnliaesdvx'
-export const PLAZA_WALLS = '#NQEGROrjfk'
+export const PLAZA_BLOCKERS = '#NQEGRrjfkwtTUWSBMKLPFYAZVXDIpbumnliaesdvx1234567890%&=+@$'
+export const PLAZA_WALLS = '#NQEGROrjfkwt'
+/** Adornos que cuelgan de una pared base (# E w t): se guardan en la capa rot de esa celda, así no sustituyen la pared. */
+export const PLAZA_DECOR = 'QRrjfk'
 
 const okRows = (rows: unknown, re: RegExp): rows is string[] => Array.isArray(rows) && rows.length === PLAZA_ROWS && rows.every((r) => typeof r === 'string' && r.length === PLAZA_COLS && re.test(r))
 
 /** Valida un diseño guardado (tamaño, caracteres conocidos y pared del fondo) y lo aplica; si no vale, no toca nada. */
 export function applyPlazaLayout(l: unknown): PlazaLayout | null {
-  const { obj, floor, rot } = (l ?? {}) as Partial<PlazaLayout>
-  if (!okRows(obj, /^[#NQEGROrjfkTUWPFYAZSBMKLCHJVXDIpbumnliyoqaceghs.]+$/) || !okRows(floor, /^[.wtgr]+$/)) return null
-  if (!/^[#NQEGROrjfk]+$/.test(obj[0]!)) return null
+  let { obj, floor, rot } = (l ?? {}) as Partial<PlazaLayout>
+  // diseño del tamaño anterior: se insertan las filas nuevas (las del diseño de serie) entre la oficina y los despachos
+  const grow = (rows: unknown, base: readonly string[] | undefined, blank = false): string[] | undefined => {
+    if (!Array.isArray(rows) || rows.length !== OLD_ROWS) return rows as string[] | undefined
+    const extra = Array.from({ length: PLAZA_ROWS - OLD_ROWS }, (_, i) => (blank ? '.'.repeat(PLAZA_COLS) : base![OLD_ROOMS_Y + i]!))
+    return [...rows.slice(0, OLD_ROOMS_Y), ...extra, ...rows.slice(OLD_ROOMS_Y)] as string[]
+  }
+  obj = grow(obj, DEFAULT_PLAZA_LAYOUT.obj)
+  floor = grow(floor, DEFAULT_PLAZA_LAYOUT.floor)
+  rot = grow(rot, undefined, true)
+  if (!okRows(obj, /^[#NQEGROrjfkwtTUWPFYAZSBMKLCHJVXDIpbumnliyoqacegshdvxz1234567890%&=+@$^.]+$/) || !okRows(floor, /^[.wtgrcdsuvyo]+$/)) return null
+  if (!/^[#NQEGROrjfkwt]+$/.test(obj[0]!)) return null
   // sin `rot` válido se conservan las orientaciones actuales; las que ya no tienen silla debajo se limpian
   const keep = okRows(rot, new RegExp(`^[.udlrpmgeabcfhijknqstvwxA-T123${PLAZA_EXT_RE}]+$`)) ? rot : PLAZA_ROT
   // sillas (C, H): u d l r · pantallas de los escritorios (T, U, W, V): p programador, m marketing, g diseño, e correo
@@ -290,9 +376,11 @@ export function applyPlazaLayout(l: unknown): PlazaLayout | null {
         if ('CH'.includes(o)) return 'udlr'.includes(c) ? c : '.'
         if ('TUWV'.includes(o)) return PLAZA_DESK_CHARS.includes(c) ? c : '.'
         if ('DI'.includes(o)) return c.length === 1 && c.charCodeAt(0) >= EXT0 && c.charCodeAt(0) <= EXT_MAX ? c : '.'
-        // puerta: c = cerrada · ventana: a amanecer, b atardecer, d día, g persiana
-        if (o === 'O') return c === 'c' ? c : '.'
-        if (o === 'N') return 'abdg'.includes(c) && c.length === 1 ? c : '.'
+        // puerta: c madera cerrada · g cristal · m metálica · b blanca · ventana: a amanecer, b atardecer, d día, g persiana
+        if (o === 'O') return c.length === 1 && 'cgmbGMB'.includes(c) ? c : '.'
+        if (o === 'N') return 'abdgvt'.includes(c) && c.length === 1 ? c : '.'
+        // pared base: la capa rot guarda su adorno (cuadro, reloj, pizarra…), que se pinta encima
+        if ('#Ewt'.includes(o)) return c.length === 1 && PLAZA_DECOR.includes(c) ? c : '.'
         // el resto de muebles guarda su giro: 1 = 90°, 2 = 180° (x, espejado, es lo mismo), 3 = 270°
         return '123x'.includes(c) && c.length === 1 && !PLAZA_WALLS.includes(o) && o !== '.' ? (c === 'x' ? '2' : c) : '.'
       })
@@ -311,7 +399,7 @@ export function plazaTile(x: number, y: number): string {
 export const plazaBlocked = (x: number, y: number): boolean => {
   const t = plazaTile(x, y)
   // la puerta cierra el paso en la pared del fondo o cuando está cerrada (marca c en `rot`)
-  return PLAZA_BLOCKERS.includes(t) || (t === 'O' && (Math.floor(y) === 0 || PLAZA_ROT[Math.floor(y)]?.[Math.floor(x)] === 'c'))
+  return PLAZA_BLOCKERS.includes(t) || (t === 'O' && (Math.floor(y) === 0 || 'cgmb'.includes(PLAZA_ROT[Math.floor(y)]?.[Math.floor(x)] ?? '.')))
 }
 
 /** Hacia dónde mira quien se sienta en (x, y): al escritorio o la mesa que tenga delante ('u' = de espaldas a la cámara); por defecto, de frente. */
@@ -338,4 +426,11 @@ export function chairFacing(rows: readonly string[], x: number, y: number, rot: 
     if ('TUWMKDI'.includes(side(x - 1))) return 'l'
   }
   return 'd'
+}
+
+/** Pieza efectiva de una celda: un adorno sobre pared cuenta como el adorno (para las luces de los apliques). */
+export function plazaEff(x: number, y: number): string {
+  const c = PLAZA_MAP[y]?.[x] ?? '#'
+  const q = PLAZA_ROT[y]?.[x] ?? '.'
+  return '#Ewt'.includes(c) && q.length === 1 && PLAZA_DECOR.includes(q) ? q : c
 }

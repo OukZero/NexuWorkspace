@@ -203,8 +203,7 @@ function Profile({ wide, rail }: { wide?: boolean; rail?: boolean }): ReactNode 
                     />
                   ))}
                 </div>
-              </>,
-              true
+              </>
             )}
             {section('Fondo', <BackgroundPicker />)}
             {section(

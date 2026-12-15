@@ -285,7 +285,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system'
   text: string
   ts: number
-  action?: 'login'
+  action?: 'login' | 'install'
   attachments?: Attachment[]
   /** Contexto automático que se anexó a este mensaje (solo etiquetas, para mostrarlas). */
   context?: string[]
@@ -883,6 +883,17 @@ export interface SpotifySearchResult {
 }
 
 /** Proyecto de Redmine (por nombre) con su id y las tareas conocidas. */
+/** Avance de la lectura de proyectos y tareas de Redmine (se emite mientras corre y al terminar). */
+export interface RedmineProgress {
+  running: boolean
+  step: string
+  done: number
+  /** 0 = aún no se sabe cuánto falta */
+  total: number
+  error?: string
+  result?: string
+}
+
 export type RedmineCatalog = Record<string, { id: string; issues: Array<{ id: string; label: string }> }>
 
 /** Agente del equipo: un Claude con su propio prompt de sistema, modelo y skills. */
@@ -923,7 +934,9 @@ export interface TeamCharacter {
   hair: 'corto' | 'rizado' | 'gorro' | 'largo' | 'mono' | 'rapado' | 'cresta' | 'calvo' | 'raya' | 'ondulado' | 'afro' | 'melena' | 'coleta' | 'trenzas' | 'flequillo' | 'undercut' | 'despeinado'
   /** 'barba' es heredado: ahora va en `facial`. */
   gear: 'ninguno' | 'lentes' | 'sol' | 'audifonos' | 'gorra' | 'aretes' | 'barba' | 'orejas' | 'lazo' | 'halo' | 'corona' | 'bandana' | 'sombrero' | 'cinta' | 'mascarilla' | 'parche' | 'collar' | 'flor' | 'cuernos' | 'monoculo' | 'gorroNavidad' | 'astas'
-  outfit: 'sudadera' | 'camisa' | 'bata' | 'polera' | 'chaqueta' | 'traje' | 'capucha' | 'overol' | 'delantal' | 'bufanda' | 'rayas' | 'hawaiana' | 'vestido' | 'kimono' | 'armadura' | 'camiseta' | 'jersey' | 'santa'
+  outfit: 'sudadera' | 'camisa' | 'bata' | 'polera' | 'chaqueta' | 'traje' | 'capucha' | 'overol' | 'delantal' | 'bufanda' | 'rayas' | 'hawaiana' | 'vestido' | 'kimono' | 'armadura' | 'camiseta' | 'jersey' | 'santa' | 'blusa' | 'top' | 'vestidoLargo' | 'falda'
+  /** Cuerpo del personaje; cambia las prendas que se ofrecen primero. Los personajes antiguos no lo traen (= hombre). */
+  gender?: 'hombre' | 'mujer'
   /** Color del accesorio (si no, el propio de cada uno). */
   gearColor?: string
   /** Segundo accesorio, con su propio color. */
@@ -1382,12 +1395,15 @@ export interface IpcChannels {
   'social:screenSources': { args: []; ret: ScreenSource[] }
   'social:screenChoose': { args: [string | null]; ret: void } // la próxima captura de pantalla usará esta fuente
   'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[]; rot?: string[] } | null } // oficina compartida del equipo
+  'social:lightsLoad': { args: []; ret: string[] } // interruptores guardados de las zonas comunes ("clave|0/1|marca")
+  'social:lightsSave': { args: [string[]]; ret: void }
   'social:layoutSave': { args: [{ obj: string[]; floor: string[]; rot?: string[] }]; ret: void }
   'window:fullscreen': { args: [boolean?]; ret: boolean } // pantalla completa de la ventana actual (sin argumento alterna); devuelve el estado nuevo
   'win:restore': { args: []; ret: void }
   'mini:resize': { args: [number, number]; ret: void } // tamaño que necesita la ventana flotante (formato completo)
   'mini:hide': { args: []; ret: void } // oculta la ventana flotante hasta la próxima vez que se minimice la principal
   'claude:login': { args: []; ret: void }
+  'claude:install': { args: []; ret: void } // terminal con el instalador oficial de Claude Code
   'claude:open': { args: [string]; ret: void }
   'vscode:open': { args: [string]; ret: void }
   'chat:send': { args: [string, string, Attachment[]?, ChatContext?]; ret: true }
@@ -1723,6 +1739,7 @@ export interface Api {
   onPtyExit(cb: (d: { id: string; code: number }) => void): Unsubscribe
   onQuickAdd(cb: () => void): Unsubscribe
   onGoto(cb: (view: string) => void): Unsubscribe
+  onRedmineProgress(cb: (p: RedmineProgress) => void): Unsubscribe
   onUpdate(cb: (s: UpdateState) => void): Unsubscribe
   onAuth(cb: (s: AuthStatus) => void): Unsubscribe
   onFullscreen(cb: (on: boolean) => void): Unsubscribe

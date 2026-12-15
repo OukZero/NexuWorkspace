@@ -203,6 +203,43 @@ html[data-preset="obsidiana"] .tn-i.on, html[data-preset="obsidiana"] .tab.activ
 html[data-preset="obsidiana"] ::selection { background: rgba(143, 164, 255, .3); }
 html[data-preset="obsidiana"] *::-webkit-scrollbar-thumb { background: #262b3a; border-radius: 4px; }
 
+/* =====================================================================
+   Estilo «Dashboard azul» (data-preset="dashazul"): negro azulado, tarjetas grafito,
+   botones y barras en azul eléctrico, verde/rojo suaves para subidas y bajadas.
+   ===================================================================== */
+html[data-preset="dashazul"] {
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --ok: #34d399;
+  --warn: #f5b04c;
+  --danger: #f0616d;
+  --pink: #f0616d;
+  --grad: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  --glow: rgba(59, 130, 246, .35);
+  --r-card: calc(10px * var(--rs, 1));
+  --ln: #262a34;
+  --ln2: #353a48;
+  --gl: #12141a;
+  --gl2: #191c24;
+  --dim: #5c6272;
+  --nd-edge: rgba(255, 255, 255, .06);
+}
+html[data-preset="dashazul"][data-bg-kind="plano"] body::before {
+  display: block; content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(700px 440px at 92% -10%, rgba(59, 130, 246, .12), transparent 70%);
+}
+html[data-preset="dashazul"] .btn.primary { color: #fff; font-weight: 600; background: var(--grad); border-color: #2f6fe0; }
+html[data-preset="dashazul"] .tn-logo { color: #fff; }
+html[data-preset="dashazul"] .navrail { background: #0c0d12; }
+html[data-preset="dashazul"] .bc, html[data-preset="dashazul"] .card { transition: border-color .2s, box-shadow .2s; }
+html[data-preset="dashazul"] .bc:hover, html[data-preset="dashazul"] .card:hover {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  box-shadow: inset 0 1px 0 var(--nd-edge), 0 18px 40px -28px #000, 0 0 26px -16px var(--glow);
+}
+html[data-preset="dashazul"] .tn-i.on, html[data-preset="dashazul"] .tab.active { color: var(--accent2); }
+html[data-preset="dashazul"] ::selection { background: rgba(59, 130, 246, .3); }
+html[data-preset="dashazul"] *::-webkit-scrollbar-thumb { background: #262a34; border-radius: 4px; }
+
 /* ---------- resto de ventanas: tarjetas, paneles y diálogos con radio corto ---------- */
 html :is(.group-card, .limit, .period, .bars, .wbars, .activity, .design-list, .design-chat, .gleft, .gright, .rm-card,
   .files-side, .files-main, .heat, .hist-row, .addin, .sess, .sessp .sess, .wsx .lay, .wsp, .wsp-host, .ti-stats > div, .ti-session,

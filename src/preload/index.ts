@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, AuthStatus, SocialBattle, SocialBoard, SocialBuzz, SocialEmote, SocialLayout, SocialRtc, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, UpdateState, Unsubscribe } from '../shared/types'
+import type { Api, AuthStatus, SocialBattle, SocialBoard, SocialBuzz, SocialEmote, SocialLayout, SocialRtc, RedmineProgress, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, UpdateState, Unsubscribe } from '../shared/types'
 
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -21,6 +21,7 @@ const api: Api = {
   onPtyExit: (cb) => on('pty:exit', cb),
   onQuickAdd: (cb) => on<void>('quickadd', () => cb()),
   onGoto: (cb) => on<string>('goto', cb),
+  onRedmineProgress: (cb) => on<RedmineProgress>('redmine:progress', cb),
   onUpdate: (cb) => on<UpdateState>('update', cb),
   onAuth: (cb) => on<AuthStatus>('auth', cb),
   onFullscreen: (cb) => on<boolean>('fullscreen', cb),
