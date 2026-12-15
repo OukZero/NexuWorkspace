@@ -292,6 +292,16 @@ export function createWindows(): void {
   })
   registerWindow(win)
   autoFit(win)
+  // Con la escala de Windows al 125 %/150 % la interfaz (diseñada a 100 %) se ve enorme y se corta: se compensa
+  // parcialmente con el zoom de Chromium (mínimo 0,8 para que el texto siga siendo legible).
+  const applyScale = (): void => {
+    if (!win || win.isDestroyed()) return
+    const sf = screen.getDisplayMatching(win.getBounds()).scaleFactor
+    win.webContents.setZoomFactor(sf > 1 ? Math.max(0.8, 1 / sf) : 1)
+  }
+  win.webContents.on('did-finish-load', applyScale)
+  win.on('moved', applyScale)
+  screen.on('display-metrics-changed', applyScale)
   let ready = false
   win.once('ready-to-show', () => {
     ready = true

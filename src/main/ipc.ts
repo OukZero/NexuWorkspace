@@ -9,7 +9,7 @@ import * as updater from './updater'
 import { quitApp } from './quit'
 import { applyMini, dockPopout, hideMini, openPopout, resizeMini } from './windows'
 import { backupsDir, commit, getDb, replaceDb } from './db'
-import { openClaude, openLogin, openVSCode } from './features/dev/launch'
+import { openClaude, openInstall, openLogin, openVSCode } from './features/dev/launch'
 import { applyLoginItem } from './tray'
 import { clearAll, markRead } from './notify'
 import { registerCalendarIpc } from './features/calendar/ipc'
@@ -69,6 +69,7 @@ export function registerIpc(): void {
   api('mini:hide', () => hideMini())
   api('mini:resize', (w, h) => resizeMini(w, h))
   api('claude:login', () => (claudeOnly(getDb().settings), openLogin()))
+  api('claude:install', () => openInstall())
   api('claude:open', (taskId) => {
     openClaude(findTask(taskId))
     if (activeEntry()?.taskId !== taskId) startTimer(taskId)

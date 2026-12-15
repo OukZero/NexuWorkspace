@@ -112,6 +112,14 @@ export function openLogin(): void {
   openTerminal({ ps: `$Host.UI.RawUI.WindowTitle = 'Claude: iniciar sesión'; & ${getDb().settings.claudeCmd} auth login`, title: 'Claude: iniciar sesión' })
 }
 
+/** Terminal visible con el instalador oficial de Claude Code; al terminar queda abierta para ver el resultado. */
+export function openInstall(): void {
+  openTerminal({
+    ps: "$Host.UI.RawUI.WindowTitle = 'Instalar Claude Code'; irm https://claude.ai/install.ps1 | iex; Write-Host ''; Write-Host 'Listo. Cierra esta ventana, vuelve a Shutoki y pulsa «Reintentar mensaje».'",
+    title: 'Instalar Claude Code'
+  })
+}
+
 export function openVSCode(folder: string): void {
   if (!folder || !fs.existsSync(folder)) throw new Error('La carpeta no existe')
   spawn('cmd.exe', ['/c', 'code', folder], { detached: true, stdio: 'ignore', windowsHide: true }).unref()

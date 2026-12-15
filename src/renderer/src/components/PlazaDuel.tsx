@@ -149,6 +149,8 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
   const [info, setInfo] = useState(false)
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === '1')
   const inMatch = view !== null
+  const viewRef = useRef(view)
+  viewRef.current = view
   // al salir del combate no deben quedar gritos en cola
   useEffect(() => { if (!inMatch) stopSounds() }, [inMatch])
   useEffect(() => stopSounds, [])
@@ -229,7 +231,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
   }
 
   /** Lleva el turno hasta donde se pueda: pide mis elecciones, espera las de otros o lo calcula y lo reproduce. */
-  const advance = useCallback((): void => {
+  const advance = useCallback((keep = false): void => {
     const m = match.current
     if (!m || playing.current || m.over || m.battle.winner !== null) return
     const need = needing(m.battle)
@@ -246,6 +248,9 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
       return
     }
     const mine = myPending(m).filter((i) => !m.draft.has(i))
+    // si llega la elección de otro mientras yo elijo ataque, no se me devuelve al menú principal
+    const v = viewRef.current
+    if (keep && v && v.menu !== 'none' && v.menu !== 'over' && mine.includes(v.slot)) return
     if (mine.length) return ask(m, mine[0])
     const who = [...new Set(need.filter((i) => !acts.has(i)).map((i) => nameOf(m.seats[i])))]
     patch({ menu: 'none', text: `Esperando a ${who.join(' y ')}…` })
@@ -330,7 +335,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
     if (!heir) return finish(side === m.me ? 'Tu bando abandonó el combate.' : `${nameOf(id)} dejó el combate. ¡Ganas por abandono!`)
     m.seats = m.seats.map((x) => (x === id ? heir : x))
     if (heir === myId) setNote(`${nameOf(id)} se fue: ahora manejas también sus Pokémon.`)
-    advance()
+    advance(true)
   }, [advance, finish, myId, nameOf])
 
   const start = useCallback((setup: Setup, squads: Squads): void => {
@@ -420,7 +425,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
         }
         lastSeen.current.set(msg.id, Date.now())
         takePick(msg)
-        advance()
+        advance(true)
       }
     })
   }, [advance, begin, dropPlayer, myId, nameOf, send, sendAll, start])

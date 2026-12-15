@@ -26,7 +26,26 @@ const OB = (x: number, y: number, w: number, h: number, fill: string): ReactNode
   </>
 )
 
+type Band = [number, number, number, number] // [y, alto, x, ancho]
+/** Torso femenino en bandas (hombros estrechos, cintura, cadera): primero todos los contornos y luego los rellenos. */
+function FemTorso({ bands, fill, id, children }: { bands: Band[]; fill: string; id: string; children?: ReactNode }): ReactNode {
+  return (
+    <>
+      {bands.map(([y, h, x, w]) => <g key={`o${y}`}>{B(x - 1, y - 1, w + 2, h + 2, OL)}</g>)}
+      {bands.map(([y, h, x, w]) => <g key={`f${y}`}>{R(x, y, w, h, fill)}</g>)}
+      <clipPath id={id}>{bands.map(([y, h, x, w]) => <rect key={y} x={x * U} y={y * U} width={w * U} height={h * U} />)}</clipPath>
+      <g clipPath={`url(#${id})`}>{children}</g>
+    </>
+  )
+}
+const FEM_PX: Band[] = [[20, 5, 11, 10], [25, 4, 12, 8], [29, 5, 10, 12]]
+const FEM_PX_SIDE: Band[] = [[20, 7, 12, 8], [27, 3, 13, 6], [30, 4, 12, 8]]
+const FEM_GA: Band[] = [[28, 3, 12, 8], [31, 2, 13, 6], [33, 4, 11, 10]]
+const FEM_GA_SIDE: Band[] = [[28, 4, 13, 7], [32, 2, 14, 5], [34, 3, 13, 7]]
+const FEM_LASH = (xl: number, xr: number, y: number): ReactNode => <>{R(xl, y, 1, 1, OL)}{R(xr, y, 1, 1, OL)}</>
+
 function Leg({ x, w = 4, fill, toe = 0, side, L }: { x: number; w?: number; fill: string; toe?: number; side: 'l' | 'r'; L: Look }): ReactNode {
+  if (L.f && w === 4) w = 3
   return (
     <g className={`leg ${side}`}>
       {L.short ? (<>{OB(x, 33, w, 13, L.skin)}{OB(x, 33, w, 6, fill)}</>) : OB(x, 33, w, 13, fill)}
@@ -36,11 +55,12 @@ function Leg({ x, w = 4, fill, toe = 0, side, L }: { x: number; w?: number; fill
 }
 
 function Arm({ x, side, L, dim }: { x: number; side: 'l' | 'r'; L: Look; dim?: boolean }): ReactNode {
+  const w = L.f ? 3 : 4
   return (
     <g className={`arm av-arm ${side}`}>
-      {OB(x, 21, 4, 12, dim ? L.o2 : L.o1)}
-      {R(x, 32, 4, 3, L.skin)}
-      {R(x, 35, 4, 1, OL)}
+      {OB(x, 21, w, 12, dim ? L.o2 : L.o1)}
+      {R(x, 32, w, 3, L.skin)}
+      {R(x, 35, w, 1, OL)}
     </g>
   )
 }
@@ -311,6 +331,7 @@ function Head({ view, L }: { view: View; L: Look }): ReactNode {
         <>
           <g className="eye av-eyes">{R(12, 12, 2, 3, eye)}{R(12, 12, 1, 1, '#fff')}</g>
           <g className="eye av-eyes">{R(18, 12, 2, 3, eye)}{R(18, 12, 1, 1, '#fff')}</g>
+          {L.f && FEM_LASH(11, 20, 12)}
           {R(10, 15, 2, 1, '#ff7a9c', 0.5)}
           {R(20, 15, 2, 1, '#ff7a9c', 0.5)}
           {c.mouth === 'neutral' ? R(14, 17, 4, 1, OL) : c.mouth === 'sorpresa' ? R(15, 16, 2, 2, OL) : (<>{R(14, 17, 4, 1, OL)}{R(13, 16, 1, 1, OL)}{R(18, 16, 1, 1, OL)}</>)}
@@ -366,6 +387,7 @@ function GShoe({ x, w, toe, L }: { x: number; w: number; toe: number; L: Look })
 }
 
 function GLeg({ x, w = 4, fill, toe = 0, side, L }: { x: number; w?: number; fill: string; toe?: number; side: 'l' | 'r'; L: Look }): ReactNode {
+  if (L.f && w === 4) w = 3
   return (
     <g className={`leg ${side}`}>
       {L.short ? (
@@ -382,9 +404,9 @@ function GLeg({ x, w = 4, fill, toe = 0, side, L }: { x: number; w?: number; fil
 function GArm({ x, side, L, dim }: { x: number; side: 'l' | 'r'; L: Look; dim?: boolean }): ReactNode {
   return (
     <g className={`arm av-arm ${side}`}>
-      {OB(x, 29, 3, 7, dim ? L.o2 : L.o1)}
-      {R(x, 35, 3, 2, L.skin)}
-      {R(x, 37, 3, 1, OL)}
+      {OB(x, 29, L.f ? 2 : 3, 7, dim ? L.o2 : L.o1)}
+      {R(x, 35, L.f ? 2 : 3, 2, L.skin)}
+      {R(x, 37, L.f ? 2 : 3, 1, OL)}
     </g>
   )
 }
@@ -668,6 +690,7 @@ function GHead({ view, L }: { view: View; L: Look }): ReactNode {
         <>
           <g className="eye av-eyes">{R(11, 19, 2, 3, eye)}{R(11, 19, 1, 1, '#fff')}</g>
           <g className="eye av-eyes">{R(19, 19, 2, 3, eye)}{R(19, 19, 1, 1, '#fff')}</g>
+          {L.f && FEM_LASH(10, 21, 19)}
           {R(8, 22, 2, 1, '#e8a0a8', 0.55)}
           {R(22, 22, 2, 1, '#e8a0a8', 0.55)}
           {c.mouth === 'sorpresa' ? R(15, 24, 2, 2, OL) : c.mouth === 'neutral' ? R(15, 24, 2, 1, OL) : (<>{R(15, 24, 2, 1, OL)}{R(14, 23, 1, 1, OL)}{R(17, 23, 1, 1, OL)}</>)}
@@ -691,12 +714,18 @@ export function GatherBody({ view, L }: { view: View; L: Look }): ReactNode {
         </>
       ) : (
         <>
-          <GLeg x={11} fill={L.pants} side="l" L={L} />
+          <GLeg x={L.f ? 12 : 11} fill={L.pants} side="l" L={L} />
           <GLeg x={17} fill={L.pants} side="r" L={L} />
         </>
       )}
-      {side ? OB(12, 28, 8, 9, L.o1) : OB(11, 28, 10, 9, L.o1)}
-      {view === 'd' && <GOutfit L={L} />}
+      {L.f ? (
+        <FemTorso bands={side ? FEM_GA_SIDE : FEM_GA} fill={L.o1} id={`fg-${side ? 's' : 'f'}`}>{view === 'd' && <GOutfit L={L} />}</FemTorso>
+      ) : (
+        <>
+          {side ? OB(12, 28, 8, 9, L.o1) : OB(11, 28, 10, 9, L.o1)}
+          {view === 'd' && <GOutfit L={L} />}
+        </>
+      )}
       {L.belt && (
         <>
           {R(side ? 12 : 11, L.beltKind === 'ancho' ? 34 : 35, side ? 8 : 10, L.beltKind === 'ancho' ? 2 : 1, L.belt)}
@@ -704,7 +733,7 @@ export function GatherBody({ view, L }: { view: View; L: Look }): ReactNode {
           {view !== 'u' && L.beltKind !== 'fino' && R(side ? 16 : 15, L.beltKind === 'ancho' ? 34 : 35, 2, L.beltKind === 'ancho' ? 2 : 1, '#e0c878')}
         </>
       )}
-      {side ? <GArm x={14} side="r" L={L} /> : (<><GArm x={8} side="l" L={L} /><GArm x={21} side="r" L={L} /></>)}
+      {side ? <GArm x={14} side="r" L={L} /> : (<><GArm x={L.f ? 9 : 8} side="l" L={L} /><GArm x={L.f ? 20 : 21} side="r" L={L} /></>)}
       <GHead view={view} L={L} />
     </g>
   )
@@ -724,14 +753,20 @@ export function PixelBody({ view, L }: { view: View; L: Look }): ReactNode {
         </>
       ) : (
         <>
-          <Leg x={11} fill={L.pants} side="l" L={L} />
+          <Leg x={L.f ? 12 : 11} fill={L.pants} side="l" L={L} />
           <Leg x={17} fill={L.pants} side="r" L={L} />
         </>
       )}
-      {side ? OB(12, 20, 8, 14, L.o1) : OB(10, 20, 12, 14, L.o1)}
-      {view === 'd' && <Outfit L={L} />}
+      {L.f ? (
+        <FemTorso bands={side ? FEM_PX_SIDE : FEM_PX} fill={L.o1} id={`fp-${side ? 's' : 'f'}`}>{view === 'd' && <Outfit L={L} />}</FemTorso>
+      ) : (
+        <>
+          {side ? OB(12, 20, 8, 14, L.o1) : OB(10, 20, 12, 14, L.o1)}
+          {view === 'd' && <Outfit L={L} />}
+        </>
+      )}
       {L.belt && (<>{R(side ? 12 : 10, 31, side ? 8 : 12, L.beltKind === 'ancho' ? 3 : 2, L.belt)}{view !== 'u' && L.beltKind !== 'fino' && R(15, 31, 2, L.beltKind === 'ancho' ? 3 : 2, '#e0c878')}</>)}
-      {side ? <Arm x={14} side="r" L={L} /> : (<><Arm x={6} side="l" L={L} /><Arm x={22} side="r" L={L} /></>)}
+      {side ? <Arm x={14} side="r" L={L} /> : (<><Arm x={L.f ? 8 : 6} side="l" L={L} /><Arm x={L.f ? 21 : 22} side="r" L={L} /></>)}
       <Head view={view} L={L} />
     </g>
   )

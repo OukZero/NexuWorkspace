@@ -32,6 +32,8 @@ export interface Look {
   belt: string | null
   beltKind: 'fino' | 'ancho' | 'hebilla'
   c: TeamCharacter
+  /** esqueleto femenino: hombros más estrechos, cintura marcada, cadera y brazos finos, pestañas */
+  f: boolean
 }
 
 export type View = 'd' | 'u' | 's'
@@ -52,7 +54,7 @@ export function look(c: TeamCharacter, s: PlazaStyle): Look {
   const shoeKind = c.shoes ?? 'zapatillas'
   const shoe = c.shoesColor ?? (shoeKind === 'zapatillas' ? '#d9d4c9' : '#3a332e')
   const belt = c.belt && c.belt !== 'ninguno' ? (c.beltColor ?? '#2b2f3a') : null
-  return { s, st: s === 'chibi' ? LINE_CHIBI : s === 'clasico' ? LINE : {}, skin: c.skin, hc: c.hairColor ?? '#2b2f4a', eye: c.eyeColor ?? '#1a1c28', o1, o2: darken(o1), pants, pants2: darken(pants, 0.8), short: c.pants === 'corto', shoe, shoeKind, belt, beltKind: c.belt && c.belt !== 'ninguno' ? c.belt : 'fino', c }
+  return { s, st: s === 'chibi' ? LINE_CHIBI : s === 'clasico' ? LINE : {}, skin: c.skin, hc: c.hairColor ?? '#2b2f4a', eye: c.eyeColor ?? '#1a1c28', o1, o2: darken(o1), pants, pants2: darken(pants, 0.8), short: c.pants === 'corto', shoe, shoeKind, belt, beltKind: c.belt && c.belt !== 'ninguno' ? c.belt : 'fino', c, f: c.gender === 'mujer' }
 }
 
 /* ───────── piezas ───────── */
@@ -70,8 +72,8 @@ function Shoe({ x, w = 14, toe = 0, L }: { x: number; w?: number; toe?: number; 
 function LegRect({ x, fill, L }: { x: number; fill: string; L: Look }): ReactNode {
   return (
     <>
-      {L.short && <rect x={x} y="66" width="9" height="22" rx="4" fill={L.skin} {...L.st} />}
-      <rect x={x} y="66" width="9" height={L.short ? 11 : 22} rx="4" fill={fill} {...L.st} />
+      {L.short && <rect x={x} y="66" width={L.f ? 8 : 9} height="22" rx="4" fill={L.skin} {...L.st} />}
+      <rect x={x} y="66" width={L.f ? 8 : 9} height={L.short ? 11 : 22} rx="4" fill={fill} {...L.st} />
     </>
   )
 }
@@ -105,12 +107,12 @@ function Legs({ view, L }: { view: View; L: Look }): ReactNode {
   return (
     <>
       <g className="leg l">
-        <LegRect x={22} fill={L.pants} L={L} />
-        <Shoe x={19} L={L} />
+        <LegRect x={L.f ? 23 : 22} fill={L.pants} L={L} />
+        <Shoe x={L.f ? 21 : 19} w={L.f ? 12 : 14} L={L} />
       </g>
       <g className="leg r">
-        <LegRect x={33} fill={L.pants} L={L} />
-        <Shoe x={31} L={L} />
+        <LegRect x={L.f ? 33 : 33} fill={L.pants} L={L} />
+        <Shoe x={L.f ? 31 : 31} w={L.f ? 12 : 14} L={L} />
       </g>
     </>
   )
@@ -118,14 +120,18 @@ function Legs({ view, L }: { view: View; L: Look }): ReactNode {
 
 function Arm({ x, side, L, dim }: { x: number; side: 'l' | 'r'; L: Look; dim?: boolean }): ReactNode {
   const sleeve = dim ? L.o2 : L.o1
+  // brazo femenino: más fino, centrado en el mismo eje
+  const aw = L.f ? 6.5 : 8
+  const ox = (8 - aw) / 2
+  x += ox
   return (
     <g className={`arm av-arm ${side}`}>
-      <rect x={x} y="48" width="8" height="13" rx="4" fill={sleeve} {...L.st} />
+      <rect x={x} y="48" width={aw} height="13" rx={aw / 2} fill={sleeve} {...L.st} />
       {/* antebrazo con su propio pivote en el codo: sentado se dobla hacia el teclado o el regazo */}
-      <g className="fore" style={{ transformBox: 'view-box', transformOrigin: `${x + 4}px 57px` }}>
-        <rect x={x} y="53" width="8" height="14" rx="4" fill={sleeve} {...L.st} />
-        <rect x={x + 1} y="54" width="6" height="8" fill={sleeve} />
-        <circle cx={x + 4} cy="69" r="4" fill={L.skin} {...L.st} />
+      <g className="fore" style={{ transformBox: 'view-box', transformOrigin: `${x + aw / 2}px 57px` }}>
+        <rect x={x} y="53" width={aw} height="14" rx={aw / 2} fill={sleeve} {...L.st} />
+        <rect x={x + 1} y="54" width={aw - 2} height="8" fill={sleeve} />
+        <circle cx={x + aw / 2} cy="69" r={L.f ? 3.4 : 4} fill={L.skin} {...L.st} />
       </g>
     </g>
   )
@@ -230,13 +236,27 @@ function Torso({ view, L }: { view: View; L: Look }): ReactNode {
   const w = view === 's' ? 16 : 26
   const x = 32 - w / 2
   const hooded = L.c.outfit === 'sudadera' || L.c.outfit === 'capucha'
+  // silueta de mujer: hombros estrechos, cintura marcada y cadera ancha (reloj de arena)
+  const fd = L.f
+    ? L.s === 'kawaii'
+      ? view === 's' ? 'M25 73 q-1 -9 3 -15 q-4 -14 5 -15 q9 1 6 14 q4 6 3 16z' : 'M20 73 q-1 -10 5 -16 q-5 -13 7 -14 q12 1 7 14 q6 6 5 16z'
+      : view === 's' ? 'M26 43 h12 q3 0 3 4 q0 5 -2 9 q2 5 1 12 h-16 q-1 -7 1 -12 q-2 -4 -2 -9 q0 -4 3 -4z' : 'M24 43 h16 q4 0 4 4 q0 6 -3 9 q-1 2 0 4 q3 3 4 8 h-26 q1 -4 4 -8 q1 -2 0 -4 q-3 -3 -3 -9 q0 -4 4 -4z'
+    : null
   return (
     <g>
-      {L.s === 'kawaii' ? (
+      {fd ? (
+        <path d={fd} fill={L.o1} {...(L.s === 'kawaii' ? {} : L.st)} />
+      ) : L.s === 'kawaii' ? (
         <path d={view === 's' ? 'M24 73 q-2 -29 8 -30 q10 1 8 30z' : 'M20 73 q-3 -29 12 -30 q15 1 12 30z'} fill={L.o1} />
       ) : (
         <rect x={x} y="43" width={w} height="25" rx="8" fill={L.o1} {...L.st} />
       )}
+      {fd && (
+        <clipPath id={`fT-${view}-${L.s}`}>
+          <path d={fd} />
+        </clipPath>
+      )}
+      <g clipPath={fd ? `url(#fT-${view}-${L.s})` : undefined}>
       <rect x={x + 1} y="58" width={w - 2} height="9" rx="4" fill="#000" opacity=".1" />
       {L.s === 'plano' && view !== 's' && <path d="M32 43 h5 q8 0 8 8 v10 q0 7 -8 7 h-5z" fill="#000" opacity=".14" />}
       {view === 'd' && <OutfitFront L={L} />}
@@ -246,6 +266,7 @@ function Torso({ view, L }: { view: View; L: Look }): ReactNode {
           {view === 'd' && L.beltKind !== 'fino' && <rect x="29.5" y={L.beltKind === 'ancho' ? 61.8 : 62.6} width="5" height={L.beltKind === 'ancho' ? 4.4 : 3.4} rx="1" fill="#d9c27a" stroke={OL} strokeWidth=".7" />}
         </>
       )}
+      </g>
       {view === 'u' && hooded && <path d="M22 44 q10 9 20 0 v6 q-10 8 -20 0z" fill={L.o2} stroke={OL} strokeWidth=".9" strokeLinejoin="round" />}
       {view === 's' && hooded && <path d="M26 44 q4 9 9 4 v4 q-5 7 -9 0z" fill={L.o2} />}
     </g>
@@ -481,6 +502,7 @@ function Face({ L }: { L: Look }): ReactNode {
         <ellipse cx="38.5" cy="29" rx="2.7" ry="3.7" fill={L.eye} />
         <circle cx="39.4" cy="27.6" r="1" fill="#fff" />
       </g>
+      {L.f && <path d="M22.2 26.6 l-2 -1.6 M41.8 26.6 l2 -1.6 M22.6 28.6 l-2.4 -0.4 M41.4 28.6 l2.4 -0.4" stroke={OL} strokeWidth="1.1" strokeLinecap="round" />}
       <circle cx="20.5" cy="35" r="2.8" fill="#ff7a9c" opacity=".35" />
       <circle cx="43.5" cy="35" r="2.8" fill="#ff7a9c" opacity=".35" />
       {m === 'neutral' ? (
@@ -531,6 +553,7 @@ function FaceStyled({ L }: { L: Look }): ReactNode {
     <>
       {eyes(32 - ex)}
       {eyes(32 + ex)}
+      {L.f && <path d={`M${32 - ex - 3.2} 27 l-2 -1.8 M${32 + ex + 3.2} 27 l2 -1.8`} stroke={OL} strokeWidth="1.1" strokeLinecap="round" />}
       <ellipse cx={k ? 19.5 : 20.5} cy="35.5" rx={k ? 4 : 2.8} ry={k ? 2.5 : 2} fill="#ff7a9c" opacity={k ? 0.5 : 0.32} />
       <ellipse cx={k ? 44.5 : 43.5} cy="35.5" rx={k ? 4 : 2.8} ry={k ? 2.5 : 2} fill="#ff7a9c" opacity={k ? 0.5 : 0.32} />
       {m === 'neutral' ? (
@@ -607,8 +630,8 @@ function ViewBody({ view, L }: { view: View; L: Look }): ReactNode {
       <Torso view={view} L={L} />
       {view === 's' ? <Arm x={28} side="r" L={L} /> : (
         <>
-          <Arm x={13.5} side="l" L={L} />
-          <Arm x={42.5} side="r" L={L} />
+          <Arm x={L.f ? 15.5 : 13.5} side="l" L={L} />
+          <Arm x={L.f ? 40.5 : 42.5} side="r" L={L} />
         </>
       )}
       <g transform={HEAD_SCALE[L.s]}>

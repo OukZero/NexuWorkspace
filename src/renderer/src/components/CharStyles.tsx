@@ -4,7 +4,7 @@ import type { TeamAgent, TeamCharacter } from '../../../shared/types'
 /** Estilos alternativos de dibujo (chibi, plano, pixel, kawaii). Usan las mismas clases av-* / bot-* que el clásico para heredar sus animaciones. */
 
 // color base de cada prenda si el usuario no eligió uno propio
-export const OUTFIT_COLOR: Record<TeamCharacter['outfit'], string> = { sudadera: '#4f5d7a', polera: '#8a7f72', camisa: '#d9d4c9', chaqueta: '#5f7a66', traje: '#2b3040', bata: '#e8e6e0', capucha: '#555b66', overol: '#6a7a8f', delantal: '#a89878', bufanda: '#4f5d7a', rayas: '#d9d4c9', hawaiana: '#5f7a66', vestido: '#4a4f5c', kimono: '#6a5f70', armadura: '#8a92aa', camiseta: '#2b3040', jersey: '#c62d3a', santa: '#d6343b' }
+export const OUTFIT_COLOR: Record<TeamCharacter['outfit'], string> = { sudadera: '#4f5d7a', polera: '#8a7f72', camisa: '#d9d4c9', chaqueta: '#5f7a66', traje: '#2b3040', bata: '#e8e6e0', capucha: '#555b66', overol: '#6a7a8f', delantal: '#a89878', bufanda: '#4f5d7a', rayas: '#d9d4c9', hawaiana: '#5f7a66', vestido: '#4a4f5c', kimono: '#6a5f70', armadura: '#8a92aa', camiseta: '#2b3040', jersey: '#c62d3a', santa: '#d6343b', blusa: '#c9a0b8', top: '#b5546f', vestidoLargo: '#7a4f8a', falda: '#4f5d7a' }
 type Gear = TeamCharacter['gear']
 /** Color base de cada accesorio (los que usan el pelo o la ropa no tienen uno fijo). */
 export const GEAR_COLOR: Partial<Record<Gear, string>> = { lentes: '#16182a', sol: '#16182a', audifonos: '#8fa4ff', aretes: '#ffd166', lazo: '#ff7a9c', halo: '#ffd166', corona: '#ffd166', bandana: '#e0443e', sombrero: '#2b2f4a', cinta: '#ff7a9c', mascarilla: '#e8ebf4', parche: '#16182a', collar: '#ffd166', flor: '#ff7a9c', cuernos: '#ff5d5d', monoculo: '#ffd166', gorroNavidad: '#d6343b', astas: '#8a5a3c' }
@@ -121,6 +121,11 @@ export function outfitLayer(c: TeamCharacter, o1: string, o2: string): ReactNode
     case 'armadura': return <><path d="M60 98 q15 12 30 0 v8 q-15 12 -30 0z" fill="#c9cfe0" stroke={shade} /><path d="M52 112 h46 M52 126 h46" stroke={o2} strokeWidth="2.5" /><circle cx="75" cy="119" r="4" fill="#ffd166" /></>
     case 'camiseta': return <path d="M62 98 q13 10 26 0" fill="none" stroke={o2} strokeWidth="3" />
     case 'jersey': return <><path d="M62 98 q13 10 26 0" fill="none" stroke="#f4f1ea" strokeWidth="5" strokeLinecap="round" /><rect x="52" y="134" width="46" height="8" rx="3" fill="#f4f1ea" /><path d="M75 110 l-9 14 h18z M75 118 l-12 16 h24z" fill="#2a9d5c" stroke={darken('#2a9d5c', 0.6)} strokeWidth="1" strokeLinejoin="round" /><circle cx="75" cy="109" r="2.2" fill="#ffd166" /><g fill="#f4f1ea"><circle cx="58" cy="114" r="2" /><circle cx="92" cy="120" r="2" /><circle cx="56" cy="126" r="2" /><circle cx="94" cy="108" r="2" /></g></>
+    // prendas de mujer: blusa con cuello y botones, top corto con tirantes, vestido largo y falda plisada
+    case 'blusa': return <><path d="M62 98 l13 12 l13 -12 l-5 -4 l-8 7 l-8 -7z" fill="#fff" opacity=".9" /><path d="M75 110 v26" stroke={o2} strokeWidth="1.5" /><g fill={o2}><circle cx="75" cy="118" r="1.5" /><circle cx="75" cy="126" r="1.5" /></g><path d="M52 136 q23 6 46 0" stroke={o2} strokeWidth="3" fill="none" /></>
+    case 'top': return <><path d="M60 98 q15 16 30 0" stroke={o2} strokeWidth="5" fill="none" strokeLinecap="round" /><path d="M64 100 v-8 M86 100 v-8" stroke={o2} strokeWidth="3" /><path d="M56 124 q19 6 38 0" stroke={shade} strokeWidth="2" fill="none" /></>
+    case 'vestidoLargo': return <><path d="M62 98 q13 12 26 0" stroke={o2} strokeWidth="4" fill="none" /><path d="M54 120 q21 8 42 0 l10 30 q-31 12 -62 0z" fill={o2} /><path d="M58 122 h34" stroke="#fff" strokeWidth="2.5" opacity=".7" /><path d="M66 128 l-5 20 M75 130 v20 M84 128 l5 20" stroke={shade} strokeWidth="1.5" /></>
+    case 'falda': return <><path d="M62 99 q13 9 26 0" stroke="#fff" strokeWidth="4" fill="none" opacity=".85" /><path d="M52 122 h46 l8 22 q-31 10 -62 0z" fill={o2} /><path d="M60 124 l-4 20 M68 124 l-2 21 M75 124 v21 M82 124 l2 21 M90 124 l4 20" stroke={shade} strokeWidth="1.5" /></>
     case 'santa': return <><path d="M62 98 q13 10 26 0" fill="none" stroke="#f4f1ea" strokeWidth="6" strokeLinecap="round" /><rect x="71" y="104" width="8" height="38" rx="3" fill="#f4f1ea" /><rect x="52" y="124" width="46" height="9" fill="#1d1d28" /><rect x="68" y="122" width="14" height="13" rx="2" fill="#ffd166" stroke="#a8842f" strokeWidth="1.2" /><rect x="72" y="126" width="6" height="5" fill="#1d1d28" /></>
     default: return null
   }
@@ -139,8 +144,13 @@ function BodyAvatar({ c, size, live, mode }: { c: TeamCharacter; size: number; l
   const hx = kawaii ? 45 : mode === 'chibi' ? 40 : 38
   const hy = kawaii ? 40 : 38
   const half = mode === 'plano'
-  const torso = 'M48 142 q-4 -34 14 -44 h26 q18 10 14 44z'
-  const bean = 'M38 168 q-2 -46 37 -70 q39 24 37 70z'
+  const fem = c.gender === 'mujer'
+  // mujer: hombros estrechos, cintura marcada y cadera ancha
+  const torso = fem ? 'M44 142 q8 -10 13 -22 q-3 -12 5 -22 h26 q8 10 5 22 q5 12 13 22z' : 'M48 142 q-4 -34 14 -44 h26 q18 10 14 44z'
+  const bean = fem ? 'M36 168 q4 -22 14 -34 q-8 -24 25 -36 q33 12 25 36 q10 12 14 34z' : 'M38 168 q-2 -46 37 -70 q39 24 37 70z'
+  const armL = fem ? 'M58 104 q-12 12 -10 36 q2 5 8 3 q0 -14 6 -28z' : 'M52 104 q-14 12 -12 38 q3 6 11 3 q0 -16 7 -30z'
+  const armR = fem ? 'M92 104 q12 12 10 36 q-2 5 -8 3 q0 -14 -6 -28z' : 'M98 104 q14 12 12 38 q-3 6 -11 3 q0 -16 -7 -30z'
+  const lx = mode === 'chibi' ? 51 : mode === 'plano' ? 54 : 52
   const sk2 = darken(c.skin, 0.86)
   const ey = kawaii ? 66 : mode === 'chibi' ? 62 : 63
   const blush = (c.face === 'rubor' ? 0.55 : 0.28)
@@ -159,20 +169,20 @@ function BodyAvatar({ c, size, live, mode }: { c: TeamCharacter; size: number; l
             <path d={bean} fill={o1} />
             <ellipse cx="75" cy="144" rx="16" ry="14" fill="#fff" opacity=".12" />
             <g transform="translate(0 8)">{outfitLayer(c, o1, o2)}</g>
-            <ellipse className="av-arm l" cx="38" cy="142" rx="8" ry="14" transform="rotate(14 38 142)" fill={o2} />
-            <ellipse className="av-arm r" cx="112" cy="142" rx="8" ry="14" transform="rotate(-14 112 142)" fill={o2} />
+            <ellipse className="av-arm l" cx={fem ? 42 : 38} cy="142" rx={fem ? 6 : 8} ry={fem ? 12 : 14} transform={`rotate(14 ${fem ? 42 : 38} 142)`} fill={o2} />
+            <ellipse className="av-arm r" cx={fem ? 108 : 112} cy="142" rx={fem ? 6 : 8} ry={fem ? 12 : 14} transform={`rotate(-14 ${fem ? 108 : 112} 142)`} fill={o2} />
           </>
         ) : (
           <>
-            <rect x="58" y="138" width="14" height="22" rx="6" fill="#2b2f4a" {...S} /><rect x="78" y="138" width="14" height="22" rx="6" fill="#2b2f4a" {...S} />
-            <rect x="53" y="156" width="22" height="10" rx="5" fill="#f2f4ff" {...S} /><rect x="75" y="156" width="22" height="10" rx="5" fill="#f2f4ff" {...S} />
+            <rect x={fem ? 61 : 58} y="138" width={fem ? 12 : 14} height="22" rx="6" fill="#2b2f4a" {...S} /><rect x={fem ? 77 : 78} y="138" width={fem ? 12 : 14} height="22" rx="6" fill="#2b2f4a" {...S} />
+            <rect x={fem ? 56 : 53} y="156" width={fem ? 19 : 22} height="10" rx="5" fill="#f2f4ff" {...S} /><rect x="75" y="156" width={fem ? 19 : 22} height="10" rx="5" fill="#f2f4ff" {...S} />
             <rect x="67" y="90" width="16" height="14" rx="5" fill={sk2} {...S} />
             <path d={torso} fill={o1} {...S} />
             {half && <path d={torso} fill="#000" opacity=".14" clipPath="url(#avHalf)" />}
             {outfitLayer(c, o1, o2)}
-            <path className="av-arm l" d="M52 104 q-14 12 -12 38 q3 6 11 3 q0 -16 7 -30z" fill={o2} {...S} />
-            <path className="av-arm r" d="M98 104 q14 12 12 38 q-3 6 -11 3 q0 -16 -7 -30z" fill={o2} {...S} />
-            <circle cx="45" cy="146" r="7" fill={c.skin} {...S} /><circle cx="105" cy="146" r="7" fill={c.skin} {...S} />
+            <path className="av-arm l" d={armL} fill={o2} {...S} />
+            <path className="av-arm r" d={armR} fill={o2} {...S} />
+            <circle cx={fem ? 51 : 45} cy={fem ? 144 : 146} r={fem ? 5.5 : 7} fill={c.skin} {...S} /><circle cx={fem ? 99 : 105} cy={fem ? 144 : 146} r={fem ? 5.5 : 7} fill={c.skin} {...S} />
           </>
         )}
         {!kawaii && <><circle cx="35" cy="62" r="7" fill={c.skin} {...S} /><circle cx="115" cy="62" r="7" fill={c.skin} {...S} /></>}
@@ -209,6 +219,7 @@ function BodyAvatar({ c, size, live, mode }: { c: TeamCharacter; size: number; l
             </>
           )}
         </g>
+        {fem && <path d={`M${lx} ${ey - 4} l-5 -4 M${lx + 1} ${ey} l-6 -1 M${150 - lx} ${ey - 4} l5 -4 M${149 - lx} ${ey} l6 -1`} stroke={mode === 'chibi' ? OL : '#1a1c28'} strokeWidth="2.2" strokeLinecap="round" />}
         {mode === 'chibi' && <path d="M75 70 q2 3 4 0" stroke="#000" strokeOpacity=".3" strokeWidth="2.2" fill="none" strokeLinecap="round" />}
         <g fill="#ff7a9c" opacity={blush}>{kawaii ? <><ellipse cx="45" cy="79" rx="9" ry="5.5" /><ellipse cx="105" cy="79" rx="9" ry="5.5" /></> : <><ellipse cx="49" cy="75" rx="7" ry="4.5" /><ellipse cx="101" cy="75" rx="7" ry="4.5" /></>}</g>
         {/* boca */}
@@ -315,10 +326,17 @@ function PixelAvatar({ c, size, live }: { c: TeamCharacter; size: number; live?:
       case 'armadura': return <>{cell(11, 18, 8, 1, '#c9cfe0', k('a'))}{cell(8, 21, 14, 1, o2, k('b'))}{cell(8, 25, 14, 1, o2, k('c'))}{cell(14, 22, 2, 2, '#ffd166', k('d'))}</>
       case 'camiseta': return cell(12, 18, 6, 1, o2, k('a'))
       case 'jersey': return <>{cell(12, 18, 6, 1, '#f4f1ea', k('a'))}{cell(8, 26, 14, 2, '#f4f1ea', k('b'))}{cell(14, 20, 2, 1, '#2a9d5c', k('c'))}{cell(13, 21, 4, 1, '#2a9d5c', k('d'))}{cell(12, 22, 6, 1, '#2a9d5c', k('e'))}{cell(10, 21, 1, 1, '#f4f1ea', k('f'))}{cell(19, 23, 1, 1, '#f4f1ea', k('g'))}{cell(10, 24, 1, 1, '#f4f1ea', k('h'))}</>
+      case 'blusa': return <>{cell(12, 18, 3, 2, '#fff', k('a'))}{cell(15, 18, 3, 2, '#fff', k('b'))}{cell(14, 20, 1, 6, o2, k('c'))}{cell(9, 26, 12, 1, o2, k('d'))}</>
+      case 'top': return <>{cell(11, 18, 8, 1, o2, k('a'))}{cell(11, 19, 8, 3, o2, k('b'))}</>
+      case 'vestidoLargo': return <>{cell(12, 18, 6, 1, o2, k('a'))}{cell(10, 23, 10, 2, o2, k('b'))}{cell(8, 25, 14, 3, o2, k('c'))}{cell(10, 22, 10, 1, '#fff', k('d'))}</>
+      case 'falda': return <>{cell(12, 18, 6, 1, '#fff', k('a'))}{cell(9, 24, 12, 1, o2, k('b'))}{cell(8, 25, 14, 3, o2, k('c'))}</>
       case 'santa': return <>{cell(12, 18, 6, 1, '#f4f1ea', k('a'))}{cell(14, 19, 2, 9, '#f4f1ea', k('b'))}{cell(7, 23, 16, 2, '#1d1d28', k('c'))}{cell(14, 23, 2, 2, '#ffd166', k('d'))}</>
       default: return null
     }
   })()
+  const fem = c.gender === 'mujer'
+  // torso femenino en bandas: hombros estrechos, cintura marcada y cadera ancha
+  const bands: Array<[number, number, number, number]> = [[18, 2, 9, 12], [20, 4, 10, 10], [24, 4, 8, 14]]
   const eyeBox = (x: number, key: string): ReactNode => <g key={key}>{cell(x, 10, 2, 3, eye, 'e')}{cell(x, 10, 1, 1, '#fff', 'h')}</g>
   const mouthEl = ((): ReactNode => {
     switch (mouth) {
@@ -339,16 +357,36 @@ function PixelAvatar({ c, size, live }: { c: TeamCharacter; size: number; live?:
       {c.hair === 'mono' && outlined(13, 0, 4, 3, hc, 'bun')}
       <g className="av-body">
         {/* piernas y zapatos */}
-        {cell(10, 27, 4, 5, '#2b2f4a', 'l1')}{cell(16, 27, 4, 5, '#2b2f4a', 'l2')}
+        {fem ? <>{cell(11, 27, 3, 5, '#2b2f4a', 'l1')}{cell(16, 27, 3, 5, '#2b2f4a', 'l2')}</> : <>{cell(10, 27, 4, 5, '#2b2f4a', 'l1')}{cell(16, 27, 4, 5, '#2b2f4a', 'l2')}</>}
         {cell(9, 31, 5, 2, '#f2f4ff', 's1')}{cell(16, 31, 5, 2, '#f2f4ff', 's2')}
         {cell(9, 33, 5, 1, OL, 'so1')}{cell(16, 33, 5, 1, OL, 'so2')}
         {/* torso */}
-        {outlined(7, 18, 16, 10, o1, 'torso')}
-        {cell(20, 19, 2, 8, '#000', 'tshade', 0.14)}
-        {outfit}
+        {fem ? (
+          <>
+            <clipPath id="pxFem">{bands.map(([y, h, x, w]) => <rect key={y} x={x * U} y={y * U} width={w * U} height={h * U} />)}</clipPath>
+            {bands.map(([y, h, x, w], i) => <g key={y}>{cell(x - 1, y, w + 2, h, OL, 'o')}{i === 0 && cell(x, y - 1, w, 1, OL, 'ot')}{i === 2 && cell(x, y + h, w, 1, OL, 'ob')}</g>)}
+            {bands.map(([y, h, x, w]) => cell(x, y, w, h, o1, `f${y}`))}
+            <g clipPath="url(#pxFem)">{cell(19, 19, 2, 8, '#000', 'tshade', 0.14)}{outfit}</g>
+          </>
+        ) : (
+          <>
+            {outlined(7, 18, 16, 10, o1, 'torso')}
+            {cell(20, 19, 2, 8, '#000', 'tshade', 0.14)}
+            {outfit}
+          </>
+        )}
         {/* brazos */}
-        <g className="av-arm l">{cell(4, 19, 3, 7, OL, 'ao')}{cell(5, 19, 2, 7, o2, 'af')}{cell(4, 26, 3, 3, c.skin, 'ah')}</g>
-        <g className="av-arm r">{cell(23, 19, 3, 7, OL, 'ao')}{cell(23, 19, 2, 7, o2, 'af')}{cell(23, 26, 3, 3, c.skin, 'ah')}</g>
+        {fem ? (
+          <>
+            <g className="av-arm l">{cell(6, 19, 3, 7, OL, 'ao')}{cell(7, 19, 2, 7, o2, 'af')}{cell(6, 26, 3, 3, c.skin, 'ah')}</g>
+            <g className="av-arm r">{cell(21, 19, 3, 7, OL, 'ao')}{cell(21, 19, 2, 7, o2, 'af')}{cell(21, 26, 3, 3, c.skin, 'ah')}</g>
+          </>
+        ) : (
+          <>
+            <g className="av-arm l">{cell(4, 19, 3, 7, OL, 'ao')}{cell(5, 19, 2, 7, o2, 'af')}{cell(4, 26, 3, 3, c.skin, 'ah')}</g>
+            <g className="av-arm r">{cell(23, 19, 3, 7, OL, 'ao')}{cell(23, 19, 2, 7, o2, 'af')}{cell(23, 26, 3, 3, c.skin, 'ah')}</g>
+          </>
+        )}
         {/* cabeza */}
         {cell(13, 17, 4, 1, sk2, 'neck')}
         {[[c.gear, c.gearColor], [c.gear2, c.gear2Color]].map(([g, col], i) => g === 'aretes' && <g key={i}>{cell(7, 12, 1, 2, col ?? GEAR_COLOR.aretes!, 'e1')}{cell(22, 12, 1, 2, col ?? GEAR_COLOR.aretes!, 'e2')}</g>)}
@@ -364,7 +402,7 @@ function PixelAvatar({ c, size, live }: { c: TeamCharacter; size: number; live?:
         {c.hair === 'cresta' && <>{cell(14, 0, 2, 5, hc, 'h1')}{cell(12, 2, 6, 3, hc, 'h2')}</>}
         {c.hair === 'gorro' && <>{blob(7, 1, 16, 6, '#5fe3b4', 'h1')}{cell(7, 5, 16, 2, '#2fbf8a', 'h2')}{cell(14, 0, 2, 1, '#e8ebf4', 'h3')}</>}
         {/* cara */}
-        <g className="av-eyes">{eyeBox(11, 'le')}{eyeBox(17, 're')}</g>
+        <g className="av-eyes">{eyeBox(11, 'le')}{eyeBox(17, 're')}{fem && <>{cell(10, 10, 1, 1, '#1a1c28', 'lashL')}{cell(19, 10, 1, 1, '#1a1c28', 'lashR')}</>}</g>
         {cell(9, 13, 2, 1, '#ff7a9c', 'bl1', c.face === 'rubor' ? 0.8 : 0.45)}{cell(19, 13, 2, 1, '#ff7a9c', 'bl2', c.face === 'rubor' ? 0.8 : 0.45)}
         {mouthEl}
         {c.face === 'lunar' && cell(19, 12, 1, 1, '#5c3a26', 'lun')}

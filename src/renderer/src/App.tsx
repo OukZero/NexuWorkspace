@@ -13,6 +13,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { NewTabModal } from './components/NewTabModal'
 import { Rail, TopTools } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
+import { RedmineBar } from './components/RedmineBar'
 import { ConvTabs, TaskTabs, type TaskMode } from './components/TabBar'
 import { G } from './components/glyphs'
 import { TaskHead } from './components/TaskHead'
@@ -455,6 +456,27 @@ export function App(): ReactNode {
     }
   }, [dockOpen, dockH])
 
+  // X de cierre (pseudo-elemento ::before de los diálogos): un clic en su esquina superior derecha equivale a Escape o,
+  // si el diálogo sigue abierto, a pulsar su fondo.
+  useEffect(() => {
+    const onClick = (e: MouseEvent): void => {
+      const t = e.target as HTMLElement | null
+      const box = t?.closest<HTMLElement>('.dialog:not(.duel-end), .dev-dialog > *')
+      if (!box || (t !== box && !(t as HTMLElement).matches('.dialog'))) return
+      const r = box.getBoundingClientRect()
+      if (e.clientX < r.right - 40 || e.clientY > r.top + 40) return
+      if (getComputedStyle(box, '::before').content === 'none') return
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      requestAnimationFrame(() => {
+        if (!box.isConnected) return
+        const bg = box.closest<HTMLElement>('.modal, .dev-dialog') ?? box.parentElement
+        for (const n of ['mousedown', 'mouseup', 'click']) bg?.dispatchEvent(new MouseEvent(n, { bubbles: true }))
+      })
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') setModal(null)
@@ -662,6 +684,7 @@ export function App(): ReactNode {
         </div>
       )}
       {confirmReq && <ConfirmDialog req={confirmReq} onAnswer={answerConfirm} />}
+      <RedmineBar />
       {toastState && (
         <div className={`toast ${toastState.err ? 'err' : ''}`} role="status">
           <span className="toast-ico" aria-hidden>

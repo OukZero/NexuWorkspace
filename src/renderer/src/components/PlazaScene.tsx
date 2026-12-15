@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { chairFacing, type ChairFace, deskGet, deskRot, deskSet, PLAZA_COLS, PLAZA_ROWS, PLAZA_WALLS } from '../../../shared/plazaMap'
+import { chairFacing, type ChairFace, deskGet, deskRot, deskSet, PLAZA_COLS, PLAZA_DECOR, PLAZA_ROWS, PLAZA_WALLS } from '../../../shared/plazaMap'
 import type { PlazaLayout } from '../../../shared/plazaMap'
 import xm_tree from '../assets/xmas/tree.png'
 import xm_canes from '../assets/xmas/canes.png'
@@ -12,6 +12,34 @@ import xm_fireplace from '../assets/xmas/fireplace.png'
 import xm_sleigh from '../assets/xmas/sleigh.png'
 import xm_house from '../assets/xmas/house.png'
 import xm_globe from '../assets/xmas/globe.png'
+import fu_sofa from '../assets/furni/sofa.png'
+import fu_armchair from '../assets/furni/armchair.png'
+import fu_shelf from '../assets/furni/shelf.png'
+import fu_lamp from '../assets/furni/lamp.png'
+import fu_flowers from '../assets/furni/flowers.png'
+import fu_coffee from '../assets/furni/coffee.png'
+import fu_leafy from '../assets/furni/leafy.png'
+import fu_tree from '../assets/furni/tree.png'
+import fu_fern from '../assets/furni/fern.png'
+import fu_stool from '../assets/furni/stool.png'
+import fu_counter from '../assets/furni/counter.png'
+import fu_fridge from '../assets/furni/fridge.png'
+import fu_cooler from '../assets/furni/cooler.png'
+import fu_vending from '../assets/furni/vending.png'
+import fu_board from '../assets/furni/board.png'
+import fu_sink from '../assets/furni/sink.png'
+import fu_stove from '../assets/furni/stove.png'
+import fu_billiard from '../assets/furni/billiard.png'
+import fu_foosball from '../assets/furni/foosball.png'
+import fu_pingpong from '../assets/furni/pingpong.png'
+import fu_recycle from '../assets/furni/recycle.png'
+import fu_dining from '../assets/furni/dining.png'
+import fu_diningr from '../assets/furni/diningr.png'
+import fu_cakecase from '../assets/furni/cakecase.png'
+import fu_winerack from '../assets/furni/winerack.png'
+import fu_easel from '../assets/furni/easel.png'
+import fu_snacks from '../assets/furni/snacks.png'
+import fu_poinsettia from '../assets/furni/poinsettia.png'
 
 /** Dibujo de la oficina: suelo y paredes en una capa y cada mueble como un sprite SVG con el mismo trazo oscuro que los personajes. */
 
@@ -57,14 +85,19 @@ interface Prop {
   /** giro en cuartos de vuelta (0–3); con 1 o 3 la pieza ocupa `n` celdas hacia abajo */
   rot: number  /** lámpara encendida (L, l) */
   lit: boolean
+  /** mostrador lateral cuyo extremo inferior toca un mostrador horizontal (unión en L) */
+  join?: boolean
 }
 /** Cuánto sobresale cada mueble por encima de su celda (pantallas, hojas, respaldo, copa), en celdas. */
-const RISE: Record<string, number> = { T: 0.85, U: 0.6, W: 0.85, V: 0.8, P: 0.9, F: 0.75, Y: 0.75, A: 1.3, Z: 0.55, p: 1.35, b: 1.1, u: 0.35, m: 0.3, n: 0.25, l: 0.5, i: 0.45, y: 0.1, o: 0.05, q: 0.05, S: 0.4, B: 0.9, M: 0.25, K: 0.6, L: 1, X: 1.3, D: 0.85, I: 0.85, C: 0.5, H: 0.6, J: 0.3, a: 1.6, c: 0.5, e: 1, g: 0.5, h: 0.6, s: 1, d: 0.8, v: 0.6, x: 1, z: 0.7 }
+const RISE: Record<string, number> = { T: 0.85, U: 0.6, W: 0.85, V: 0.8, P: 0.9, F: 0.75, Y: 0.75, A: 1.3, Z: 0.55, p: 1.35, b: 1.1, u: 0.35, m: 0.3, n: 0.25, l: 0.5, i: 0.45, y: 0.1, o: 0.05, q: 0.05, S: 0.4, B: 0.9, M: 0.25, K: 0.6, L: 1, X: 1.3, D: 0.85, I: 0.85, C: 0.5, H: 0.6, J: 0.3, a: 1.6, c: 0.5, e: 1, g: 0.5, h: 0.6, s: 1, d: 0.8, v: 0.6, x: 1, z: 0.7, '1': 1.1, '2': 1.1, '3': 1.2, '4': 1.1, '5': 0.9, '6': 0.9, '7': 1, '8': 0.9, '9': 0.7, '0': 0.9, '%': 1, '&': 1, '=': 0.9, '+': 0.9, '@': 1, '$': 1.1, '^': 0.6 }
 /** Los que se unen en un solo sprite cuando hay varias celdas seguidas. */
-const MERGE = 'TUWSBMKCHJmD'
+const MERGE = 'TUWSBMKCHJmD3456789%&=+'
+/** Muebles de la hoja nueva (cocina, ocio y comedor) con su ancho recomendado en casillas; el catálogo los pinta con ese ancho. */
+export const NEW_FURNI = '1234567890%&=+@$^'
+const DEFN: Record<string, number> = { '3': 2, '4': 2, '5': 2, '6': 2, '7': 3, '8': 3, '9': 4, '%': 3, '&': 2, '=': 2, '+': 3 }
 const CHAIRS = 'CHJ'
 /** Piezas altas y simétricas (plantas, lámparas): solo se espejan, no se tumban a 90°. */
-const UPRIGHT = 'PFYAZpbuLXlacegh' + 's'
+const UPRIGHT = 'PFYAZpbuLXlacegh' + 's' + '1234567890%&=+@$^'
 /** Piezas que se alargan: al girar 90° ocupan celdas hacia abajo. */
 export const STRETCH = 'SBMKm'
 
@@ -108,7 +141,7 @@ function props(l: PlazaLayout, seated: ReadonlySet<string>, lamps: ReadonlySet<s
       const backable = 'TUWVD'.includes(c) || 'SBK'.includes(c)
       const back = 'TUWVD'.includes(c) ? q % 2 === 0 && (info(0).a & 4) > 0 : 'SBK'.includes(c) && q === 2
       const flip = !backable && (c === 'I' ? (info(0).a & 4) > 0 : q === 2)
-      out.push({ ch: c, x, y, n, floor: l.floor[y]?.[x] ?? '.', face, scr, on, acc, mons, v, flip, back, rot: q % 2 === 1 ? q : 0, lit: lamps.has(`${x},${y}`) })
+      out.push({ ch: c, x, y, n, floor: l.floor[y]?.[x] ?? '.', face, scr, on, acc, mons, v, flip, back, rot: q % 2 === 1 ? q : 0, lit: lamps.has(`${x},${y}`), join: c === 'K' && q % 2 === 1 && l.obj[y + n]?.[x] === 'K' && turn('K', x, y + n) % 2 === 0 })
       if (q % 2 === 0) x += n - 1
     }
   })
@@ -596,22 +629,32 @@ function ShelfSide({ n, mirror }: { n: number; mirror: boolean }): ReactNode {
 }
 
 /** Mostrador visto de lado: el tablero claro corre a lo largo con sus objetos y al final se ve el costado del mueble con la puerta y el tirador. */
-function CounterSide({ n, mirror }: { n: number; mirror: boolean }): ReactNode {
+function CounterSide({ n, mirror, join }: { n: number; mirror: boolean; join?: boolean }): ReactNode {
   const L = n * T
   const H = RISE.K! * T
+  // en L sobre un mostrador horizontal: sin frente propio, la tapa baja hasta fundirse con el de abajo
+  const TL = join ? L + H : L
   const x0 = 4
   const w = T - 8
   return (
     <g transform={mirror ? 'translate(' + T + ' 0) scale(-1 1)' : undefined}>
-      <rect x={x0 - 1} y={L + H - 5} width={w + 2} height="8" rx="4" fill="#000" opacity=".3" />
-      <rect x={x0 + 1} y={L - 2} width={w - 2} height={H + 2} rx="2" fill="#46506e" stroke={OL} strokeWidth="1.5" />
-      <rect x={x0 + 1} y={L - 2} width="3" height={H + 2} fill={HI} />
-      <rect x={x0 + w - 5} y={L - 2} width="4" height={H + 2} fill={SH} />
-      <rect x={x0 + 6} y={L + 6} width={w - 12} height={H - 12} rx="1.5" fill="none" stroke={OL} strokeOpacity=".5" />
-      <rect x={x0 + w / 2 - 1} y={L + 9} width="2" height="7" rx="1" fill="#d9a35f" />
-      <rect x={x0} y="0" width={w} height={L} rx="3" fill="#d7dcec" stroke={OL} strokeWidth="1.8" />
-      <rect x={x0 + 2} y="2" width="3" height={L - 4} rx="1.5" fill="#fff" opacity=".8" />
-      <rect x={x0 + w - 5} y="3" width="3" height={L - 6} rx="1.5" fill={SH} />
+      {!join && (
+        <>
+          <rect x={x0 - 1} y={L + H - 5} width={w + 2} height="8" rx="4" fill="#000" opacity=".3" />
+          <rect x={x0 + 1} y={L - 2} width={w - 2} height={H + 2} rx="2" fill="#46506e" stroke={OL} strokeWidth="1.5" />
+          <rect x={x0 + 1} y={L - 2} width="3" height={H + 2} fill={HI} />
+          <rect x={x0 + w - 5} y={L - 2} width="4" height={H + 2} fill={SH} />
+          <rect x={x0 + 6} y={L + 6} width={w - 12} height={H - 12} rx="1.5" fill="none" stroke={OL} strokeOpacity=".5" />
+          <rect x={x0 + w / 2 - 1} y={L + 9} width="2" height="7" rx="1" fill="#d9a35f" />
+        </>
+      )}
+      <rect x={x0} y="0" width={w} height={TL} rx="3" fill="#d7dcec" stroke={OL} strokeWidth="1.8" />
+      {/* extremos rectos y sin borde: la tapa se prolonga para fundirse con un mostrador horizontal puesto en L */}
+      <rect x={x0 + 1} y="-5" width={w - 2} height="14" fill="#d7dcec" />
+      <rect x={x0} y="-5" width="1.8" height="14" fill={OL} />
+      <rect x={x0 + w - 1.8} y="-5" width="1.8" height="14" fill={OL} />
+      <rect x={x0 + 2} y="2" width="3" height={TL - 4} rx="1.5" fill="#fff" opacity=".8" />
+      <rect x={x0 + w - 5} y="3" width="3" height={TL - 6} rx="1.5" fill={SH} />
       {Array.from({ length: n }, (_, i) => {
         const cy = i * T + T / 2
         return i % 3 === 0 ? (
@@ -1449,7 +1492,103 @@ function Art({ p }: { p: Prop }): ReactNode {
   return <ArtBase p={p} />
 }
 
+/** Muebles de la hoja de sprites (assets/furni): se apoyan en el suelo de su huella, centrados y sin deformar. */
+const FURNI: Record<string, { src: string; nat: [number, number] }> = {
+  S: { src: fu_sofa, nat: [179, 83] }, s1: { src: fu_armchair, nat: [74, 83] },
+  B: { src: fu_shelf, nat: [95, 109] }, L: { src: fu_lamp, nat: [52, 113] },
+  Z: { src: fu_flowers, nat: [54, 75] }, m: { src: fu_coffee, nat: [84, 53] },
+  P: { src: fu_leafy, nat: [72, 108] }, A: { src: fu_tree, nat: [78, 132] },
+  F: { src: fu_fern, nat: [52, 74] }, J: { src: fu_stool, nat: [58, 76] },
+  K: { src: fu_counter, nat: [130, 81] },
+  '1': { src: fu_fridge, nat: [75, 129] }, '2': { src: fu_cooler, nat: [54, 129] }, '3': { src: fu_vending, nat: [93, 129] }, '4': { src: fu_board, nat: [98, 126] }, '5': { src: fu_sink, nat: [132, 124] }, '6': { src: fu_stove, nat: [110, 108] }, '7': { src: fu_billiard, nat: [182, 140] }, '8': { src: fu_foosball, nat: [154, 111] }, '9': { src: fu_pingpong, nat: [231, 94] }, '0': { src: fu_recycle, nat: [66, 93] }, '%': { src: fu_dining, nat: [187, 103] }, '&': { src: fu_diningr, nat: [117, 103] }, '=': { src: fu_cakecase, nat: [108, 112] }, '+': { src: fu_winerack, nat: [185, 122] }, '@': { src: fu_easel, nat: [75, 111] }, '$': { src: fu_snacks, nat: [91, 121] }, '^': { src: fu_poinsettia, nat: [72, 80] }
+}
+function FurniSprite({ k, ch, n, dim, maxH }: { k: string; ch: string; n: number; dim?: boolean; maxH?: number }): ReactNode {
+  const sp = FURNI[k]!
+  const boxW = n * T
+  const boxH = T + RISE[ch]! * T
+  const sc = Math.min((boxW - 2) / sp.nat[0], (boxH - 4) / sp.nat[1], maxH ? maxH / sp.nat[1] : 9)
+  const w = sp.nat[0] * sc
+  const h = sp.nat[1] * sc
+  return (
+    <>
+      <ellipse cx={boxW / 2} cy={boxH - 3} rx={Math.min(w / 2.2, boxW / 2 - 3)} ry="3" fill="#000" opacity=".28" />
+      <image href={sp.src} x={(boxW - w) / 2} y={boxH - 3 - h} width={w} height={h} preserveAspectRatio="none" style={{ imageRendering: 'pixelated', filter: dim ? 'brightness(.55) saturate(.6)' : undefined }} />
+    </>
+  )
+}
+
+/** Mostrador de vitrina: el sprite abarca 2 celdas y se repite cada 2, así un tramo largo no se estira ni se duplica; si sobra una celda, se recorta a media vitrina. */
+function CounterSprite({ n }: { n: number }): ReactNode {
+  const sp = FURNI.K!
+  const boxH = T + RISE.K! * T
+  const w2 = 2 * T
+  const h = Math.min(boxH - 4, (sp.nat[1] * (w2 - 2)) / sp.nat[0])
+  const w = (sp.nat[0] * h) / sp.nat[1]
+  const segs = Math.ceil(n / 2)
+  return (
+    <>
+      <ellipse cx={(n * T) / 2} cy={boxH - 3} rx={(n * T) / 2 - 3} ry="3" fill="#000" opacity=".28" />
+      <defs>
+        <clipPath id="plz-cnt-half"><rect x="0" y="0" width={T} height={boxH} /></clipPath>
+      </defs>
+      {Array.from({ length: segs }, (_, i) => {
+        const half = i === segs - 1 && n % 2 === 1
+        return (
+          <g key={i} transform={`translate(${i * w2} 0)`} clipPath={half ? 'url(#plz-cnt-half)' : undefined}>
+            <image href={sp.src} x={(w2 - w) / 2} y={boxH - 3 - h} width={w} height={h} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }} />
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
+/** Anchura (en casillas) de un módulo de pieza que se repite al juntarla: así un tramo largo no se estira, se enlaza. */
+const MODULE: Record<string, number> = { '3': 2, '4': 2, '5': 1, '6': 1, '7': 3, '8': 3, '9': 4, '%': 3, '&': 2, '=': 2, '+': 3 }
+
+/** Pieza modular: repite el sprite cada `mw` casillas (la última se recorta) en vez de agrandarlo. */
+function TiledSprite({ k, ch, n }: { k: string; ch: string; n: number }): ReactNode {
+  const mw = MODULE[ch]!
+  if (n <= mw) return <FurniSprite k={k} ch={ch} n={n} />
+  const sp = FURNI[k]!
+  const boxH = T + RISE[ch]! * T
+  const mW = mw * T
+  const sc = Math.min((mW - 2) / sp.nat[0], (boxH - 4) / sp.nat[1])
+  const w = sp.nat[0] * sc
+  const h = sp.nat[1] * sc
+  const segs = Math.ceil(n / mw)
+  return (
+    <>
+      <ellipse cx={(n * T) / 2} cy={boxH - 3} rx={(n * T) / 2 - 3} ry="3" fill="#000" opacity=".28" />
+      {Array.from({ length: segs }, (_, i) => {
+        const vis = Math.min(mW, n * T - i * mW)
+        return (
+          <svg key={i} x={i * mW} y="0" width={vis} height={boxH} viewBox={`0 0 ${vis} ${boxH}`} overflow="hidden">
+            <image href={sp.src} x={(mW - w) / 2} y={boxH - 3 - h} width={w} height={h} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }} />
+          </svg>
+        )
+      })}
+    </>
+  )
+}
+
 function ArtBase({ p }: { p: Prop }): ReactNode {
+  if (!p.rot) {
+    // el sofá suelto (1 casilla) es un sillón; el estante de 1 casilla es muy estrecho para el sprite y conserva el dibujo propio
+    if (p.ch === 'S') return <FurniSprite k={p.n === 1 ? 's1' : 'S'} ch="S" n={p.n} />
+    if (p.ch === 'B' && p.n > 1) return <FurniSprite k="B" ch="B" n={p.n} />
+    if (p.ch === 'L') return (
+      <>
+        {p.lit && <circle cx="20" cy={RISE.L! * T - 24} r="30" fill="#ffd166" opacity=".22" />}
+        <FurniSprite k="L" ch="L" n={1} dim={!p.lit} />
+      </>
+    )
+    if (p.ch === 'K' && !p.back) return <CounterSprite n={p.n} />
+    if (MODULE[p.ch]) return <TiledSprite k={p.ch} ch={p.ch} n={p.n} />
+    if (NEW_FURNI.includes(p.ch)) return <FurniSprite k={p.ch} ch={p.ch} n={p.n} />
+    if ('ZPAFm'.includes(p.ch)) return <FurniSprite k={p.ch} ch={p.ch} n={p.n} />
+    if (p.ch === 'J') return <>{Array.from({ length: p.n }, (_, i) => <g key={i} transform={`translate(${i * T} 0)`}><FurniSprite k="J" ch="J" n={1} maxH={30} /></g>)}</>
+  }
   switch (p.ch) {
     case 'T':
       return <Desk n={p.n} office={p.floor !== 'w'} scr={p.scr} on={p.on} />
@@ -1551,7 +1690,7 @@ function SpriteSvg({ p, fit = 'none' }: { p: Prop; fit?: string }): ReactNode {
     const Side = p.ch === 'S' ? SofaSide : p.ch === 'K' ? CounterSide : ShelfSide
     return (
       <svg viewBox={`0 0 ${T} ${w + rise * T}`} width="100%" height="100%" preserveAspectRatio={fit} aria-hidden="true" style={{ overflow: 'visible' }}>
-        <Side n={p.n} mirror={p.rot === 3} />
+        <Side n={p.n} mirror={p.rot === 3} join={p.join} />
       </svg>
     )
   }
@@ -1586,7 +1725,7 @@ export function plazaVariants(ch: string): Array<{ code: string; label: string }
   if ('Mm'.includes(ch)) return [{ code: '.', label: 'Horizontal' }, { code: '1', label: 'Vertical' }]
   if ('TUW'.includes(ch)) return [{ code: deskSet(ch, { d: 0, a: 0, r: 0, mon: 0 }), label: 'Frente' }, { code: deskSet(ch, { d: 0, a: 0, r: 1, mon: 0 }), label: 'Izquierda' }, { code: deskSet(ch, { d: 0, a: 4, r: 0, mon: 0 }), label: 'Espalda' }, { code: deskSet(ch, { d: 0, a: 0, r: 3, mon: 0 }), label: 'Derecha' }]
   if (ch === 'V') return [{ code: '.', label: 'Frente' }, { code: deskSet(ch, { d: 0, a: 0, r: 1, mon: 0 }), label: 'Izquierda' }, { code: deskSet(ch, { d: 0, a: 0, r: 3, mon: 0 }), label: 'Derecha' }]
-  if (ch === 'O') return [{ code: '.', label: 'Abierta' }, { code: 'c', label: 'Cerrada' }]
+  if (ch === 'O') return [{ code: '.', label: 'Abierta' }, { code: 'c', label: 'Madera cerrada' }, { code: 'g', label: 'Cristal' }, { code: 'm', label: 'Metálica' }, { code: 'b', label: 'Blanca' }]
   return []
 }
 
@@ -1594,18 +1733,35 @@ const PREVIEW_EMPTY = ['...', '...', '...']
 /** Miniatura de una pieza con el giro `code`: usa el mismo dibujo que la escena. */
 export function PiecePreview({ ch, code }: { ch: string; code: string }): ReactNode {
   const p = useMemo(() => {
-    const obj = PREVIEW_EMPTY.map((r, y) => (y === 1 ? r.slice(0, 1) + ch + r.slice(2) : r))
-    const rot = PREVIEW_EMPTY.map((r, y) => (y === 1 ? r.slice(0, 1) + code + r.slice(2) : r))
-    const l: PlazaLayout = { obj, floor: PREVIEW_EMPTY, rot }
+    // las piezas anchas se previsualizan con su ancho recomendado
+    const k = DEFN[ch] ?? 1
+    const blank = '.'.repeat(k + 2)
+    const row = (c: string): string => '.' + c.repeat(k) + '.'
+    const obj = [blank, row(ch), blank]
+    const rot = [blank, '.' + code + '.'.repeat(k), blank]
+    const l: PlazaLayout = { obj, floor: [blank, blank, blank], rot }
     return props(l, NONE, NONE)[0]
   }, [ch, code])
   if (!p) return null
   const rise = RISE[p.ch]!
-  const ratio = p.rot && SIDE_ART.includes(p.ch) ? 1 / (1 + rise) : p.rot ? 1 + rise : 1 / (1 + rise)
+  const ratio = p.rot && SIDE_ART.includes(p.ch) ? 1 / (1 + rise) : p.rot ? 1 + rise : p.n / (1 + rise)
   return (
     <span className="piece-prev" style={{ aspectRatio: String(ratio) }}>
       <SpriteSvg p={p} fit="xMidYMid meet" />
     </span>
+  )
+}
+
+const WALL_PREV: PlazaLayout = { obj: ['...', '...', '...'], floor: PREVIEW_EMPTY, rot: PREVIEW_EMPTY }
+/** Miniatura de una pieza de pared (las paredes no pasan por props()): la cara de una celda con su zócalo, tal como se ve en la oficina. */
+export function WallPreview({ ch }: { ch: string }): ReactNode {
+  const l = useMemo<PlazaLayout>(() => ({ ...WALL_PREV, obj: [ch.repeat(3), '...', '...'] }), [ch])
+  return (
+    <svg className="wall-prev" viewBox={`${T} 0 ${T} ${T * 1.45}`} aria-hidden="true">
+      <WallTile l={l} x={1} y={0} lamps={NONE} />
+      {!'GO'.includes(ch) && <WallBase c={ch} x={1} y={0} />}
+      {'GO'.includes(ch) && <WallTall l={l} x={1} y={0} lamps={NONE} />}
+    </svg>
   )
 }
 
@@ -1664,11 +1820,13 @@ function Sprite({ p }: { p: Prop }): ReactNode {
 function DoorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactNode {
   const px = x * T
   const py = y * T
-  const shut = l.rot?.[y]?.[x] === 'c'
+  const code = l.rot?.[y]?.[x] ?? '.'
+  const shut = DOOR_SHUT.includes(code)
+  const pal = doorPal(doorStyle(code))
   const isO = (dx: number, dy: number): boolean => l.obj[y + dy]?.[x + dx] === 'O'
-  const horiz = solid(l, x - 1, y) || solid(l, x + 1, y) || isO(-1, 0) || isO(1, 0)
-  const wood = '#c9a06a'
-  const dark = '#6b4527'
+  const horiz = doorHoriz(l, x, y)
+  const wood = pal.wood
+  const dark = pal.dark
   if (horiz) {
     const left = isO(-1, 0)
     const right = isO(1, 0)
@@ -1681,8 +1839,8 @@ function DoorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactN
           <>
             <rect x={px} y={py + 1} width={T} height={T - 2} fill={dark} />
             <rect x={x0} y={py + 4} width={x1 - x0} height={T - 7} fill={wood} stroke={OL} strokeWidth="1.5" />
-            <rect x={x0 + 4} y={py + 8} width={x1 - x0 - 8} height="9" rx="1" fill="#b48a55" stroke={dark} />
-            <rect x={x0 + 4} y={py + 21} width={x1 - x0 - 8} height="9" rx="1" fill="#b48a55" stroke={dark} />
+            <rect x={x0 + 4} y={py + 8} width={x1 - x0 - 8} height="9" rx="1" fill={pal.inset} stroke={dark} />
+            <rect x={x0 + 4} y={py + 21} width={x1 - x0 - 8} height="9" rx="1" fill={pal.inset} stroke={dark} />
             <rect x={x0 + 1} y={py + 5} width="2" height={T - 9} fill="#fff" opacity=".22" />
             <rect x={x1 - 4} y={py + 5} width="3" height={T - 9} fill={SH} />
             <circle cx={hx} cy={py + 21} r="2.2" fill="#f0c860" stroke={OL} strokeWidth="1" />
@@ -1705,30 +1863,35 @@ function DoorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactN
       </g>
     )
   }
+  // en un tabique vertical la hoja se ve de canto: una tira del mismo ancho que la pared, con travesaños, y jambas en los extremos del paso
   const top = !isO(0, -1)
   const bot = !isO(0, 1)
+  const sx = px + 9
+  const sw = T - 18
   return (
     <g>
       {shut ? (
         <>
-          <rect x={px + 5} y={py} width={T - 10} height={T} fill={wood} stroke={OL} strokeWidth="1.5" />
-          <rect x={px + 9} y={py + (top ? 6 : 0)} width={T - 18} height={T - (top ? 6 : 0) - (bot ? 6 : 0)} rx="1" fill="#b48a55" stroke={dark} />
-          <rect x={px + 6} y={py} width="2" height={T} fill="#fff" opacity=".22" />
-          <rect x={px + T - 9} y={py} width="3" height={T} fill={SH} />
-          <circle cx={px + T - 12} cy={top ? py + T - 5 : py + 5} r="2.2" fill="#f0c860" stroke={OL} strokeWidth="1" />
+          <rect x={sx} y={py} width={sw} height={T} fill={wood} stroke={OL} strokeWidth="1.5" />
+          <rect x={sx + 1.5} y={py} width="2" height={T} fill="#fff" opacity=".28" />
+          <rect x={sx + sw - 4} y={py} width="3" height={T} fill={SH} />
+          <path d={`M${sx} ${py + T / 2}h${sw}`} stroke={dark} strokeWidth="1.2" opacity=".7" />
+          {bot && <circle cx={sx + sw - 2.5} cy={py + T - 10} r="2.2" fill="#f0c860" stroke={OL} strokeWidth="1" />}
         </>
       ) : (
         <>
-          <rect x={px + 4} y={py} width={T - 8} height={T} fill="#000" opacity=".1" />
-          {top && <rect x={px + 5} y={py + 5} width={T - 10} height="6" rx="1" fill={wood} stroke={OL} strokeWidth="1.5" />}
-          {top && <rect x={px + 5} y={py + 11} width={T - 10} height="3" fill={SH} />}
+          <rect x={sx} y={py} width={sw} height={T} fill="#000" opacity=".12" />
+          {top && <rect x={sx} y={py + 4} width={sw} height="7" rx="1" fill={wood} stroke={OL} strokeWidth="1.5" />}
         </>
       )}
-      {top && <rect x={px + 3} y={py} width={T - 6} height="5" rx="1.5" fill={dark} stroke={OL} strokeWidth="1.5" />}
-      {bot && <rect x={px + 3} y={py + T - 5} width={T - 6} height="5" rx="1.5" fill={dark} stroke={OL} strokeWidth="1.5" />}
+      {top && <rect x={px + 7} y={py} width={T - 14} height="4" rx="1.5" fill={dark} stroke={OL} strokeWidth="1.5" />}
+      {bot && <rect x={px + 7} y={py + T - 4} width={T - 14} height="4" rx="1.5" fill={dark} stroke={OL} strokeWidth="1.5" />}
     </g>
   )
 }
+
+/** Alfombras de color: u roja · v azul · y verde · o crema (r sigue el acento del tema). */
+const RUGS: Record<string, string> = { r: '', u: '#8f2f3c', v: '#2f4c86', y: '#2f7048', o: '#cdbd96' }
 
 /** Un tramo de suelo: cada tipo tiene su textura y la alfombra marca borde solo hacia fuera. La puerta del tabique es un umbral de madera. */
 function FloorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): ReactNode {
@@ -1763,11 +1926,34 @@ function FloorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): React
         ))}
       </>
     )
-  else if (f === 'r')
+  else if (f === 'c')
     base = (
       <>
-        <rect x={px} y={py} width={T} height={T} style={{ fill: mix(40, '#2b2f3a') }} />
-        <rect x={px + 6} y={py + 6} width={T - 12} height={T - 12} rx="4" fill="none" stroke="#fff" strokeOpacity=".22" strokeDasharray="4 4" />
+        <rect x={px} y={py} width={T} height={T} fill={(x + y) % 2 ? '#e6eaee' : '#3b4452'} />
+        <rect x={px + 1} y={py + 1} width={T - 2} height={T - 2} fill="none" stroke="#000" strokeOpacity=".12" />
+        {(x + y) % 2 === 1 && <path d={`M${px + 5} ${py + 8}l9 -3`} stroke="#fff" strokeOpacity=".7" strokeWidth="2" strokeLinecap="round" />}
+      </>
+    )
+  else if (f === 'd')
+    base = (
+      <>
+        <rect x={px} y={py} width={T} height={T} fill={(x + y) % 2 ? '#6b4428' : '#63402a'} />
+        <path d={`M${px} ${py + T / 3}h${T}M${px} ${py + (2 * T) / 3}h${T}M${px + ((x * 13 + y * 7) % 30) + 5} ${py}v${T / 3}M${px + ((x * 5 + y * 11) % 30) + 5} ${py + T / 3}v${T / 3}M${px + ((x * 9 + y * 3) % 30) + 5} ${py + (2 * T) / 3}v${T / 3}`} stroke="#000" strokeOpacity=".3" />
+        <rect x={px} y={py} width={T} height="2" fill="#fff" opacity=".06" />
+      </>
+    )
+  else if (f === 's')
+    base = (
+      <>
+        <rect x={px} y={py} width={T} height={T} fill={(x + y) % 2 ? '#b8a994' : '#b2a38e'} />
+        <path d={`M${px + 6} ${py + 10}h4M${px + 24} ${py + 28}h5M${px + 15} ${py + 19}h3`} stroke="#fff" strokeOpacity=".25" strokeWidth="1.5" strokeLinecap="round" />
+      </>
+    )
+  else if (RUGS[f])
+    base = (
+      <>
+        <rect x={px} y={py} width={T} height={T} style={f === 'r' ? { fill: mix(40, '#2b2f3a') } : { fill: RUGS[f] }} />
+        <rect x={px + 6} y={py + 6} width={T - 12} height={T - 12} rx="4" fill="none" stroke={f === 'o' ? '#6a5a3a' : '#fff'} strokeOpacity=".3" strokeDasharray="4 4" />
         {!same(0, -1) && <rect x={px} y={py} width={T} height="3" fill={OL} />}
         {!same(0, 1) && <rect x={px} y={py + T - 3} width={T} height="3" fill={OL} />}
         {!same(-1, 0) && <rect x={px} y={py} width="3" height={T} fill={OL} />}
@@ -1781,7 +1967,7 @@ function FloorTile({ l, x, y }: { l: PlazaLayout; x: number; y: number }): React
       {ao && <rect x={px} y={py} width={T} height="18" fill="url(#plz-ao)" />}
       {solid(l, x - 1, y) && <path d={`M${px} ${py}h8v${T}h-8z`} fill="#000" opacity=".13" />}
       {solid(l, x - 1, y) && <path d={`M${px} ${py}h3v${T}h-3z`} fill="#000" opacity=".12" />}
-      {door && <DoorTile l={l} x={x} y={y} />}
+      {door && !doorHoriz(l, x, y) && <DoorTile l={l} x={x} y={y} />}
     </g>
   )
 }
@@ -1798,21 +1984,81 @@ function Sconce({ px, py, lit }: { px: number; py: number; lit: boolean }): Reac
   )
 }
 
+/** Adorno de pared de la celda: el de la capa rot sobre una pared base, o la propia pieza si es un adorno suelto de diseños antiguos. */
+function decoOf(l: PlazaLayout, x: number, y: number): string {
+  const c = l.obj[y]?.[x] ?? '#'
+  if (PLAZA_DECOR.includes(c)) return c
+  const q = l.rot?.[y]?.[x] ?? '.'
+  return q.length === 1 && q !== '.' && '#Ewt'.includes(c) && PLAZA_DECOR.includes(q) ? q : ''
+}
+
+/** Colores de cada tipo de puerta (código guardado en la capa rot): c madera · g cristal · m metálica · b blanca. */
+const DOOR_PAL: Record<string, { wood: string; dark: string; frame: string; inset: string }> = {
+  c: { wood: '#c9a06a', dark: '#6b4527', frame: '#5a3a20', inset: '#b48a55' },
+  g: { wood: '#cfeeff', dark: '#4a5a73', frame: '#3a465c', inset: '#8fd3f4' },
+  m: { wood: '#9aa3b5', dark: '#4a5468', frame: '#363e50', inset: '#7f889c' },
+  b: { wood: '#f1f3f8', dark: '#a3abc0', frame: '#7d86a0', inset: '#dfe3ee' }
+}
+const doorPal = (code: string): { wood: string; dark: string; frame: string; inset: string } => DOOR_PAL[code] ?? DOOR_PAL.c!
+/** Cerradas: c g m b. Abiertas con su estilo: . (madera) G M B; E las alterna sin perder el diseño. */
+const DOOR_SHUT = 'cgmb'
+const doorStyle = (code: string): string => (code === '.' ? 'c' : code.toLowerCase())
+/** Puerta de tabique horizontal (celda con suelo y paredes a los lados). */
+const doorHoriz = (l: PlazaLayout, x: number, y: number): boolean => solid(l, x - 1, y) || solid(l, x + 1, y) || l.obj[y]?.[x - 1] === 'O' || l.obj[y]?.[x + 1] === 'O'
+/** La cara de la pared mide una celda más su zócalo (0,42): puertas y cristales se estiran para llegar hasta abajo como la pared de al lado. */
+const STRETCH_Y = 1.42
+const stretchAt = (py: number): string => `translate(0 ${py}) scale(1 ${STRETCH_Y}) translate(0 ${-py})`
+
+/** Ventana de cristal transparente (N con marca «t»): sin pared detrás, deja ver el suelo y lo que haya al otro lado. Solo en tabiques con suelo debajo. */
+const clearWin = (l: PlazaLayout, x: number, y: number): boolean => l.obj[y]?.[x] === 'N' && l.rot?.[y]?.[x] === 't' && !solid(l, x, y + 1)
+
+/** Cara de la pared: el material de la pared y, encima, su adorno (cuadro, reloj, pizarra…) sin sustituirla. */
 function WallFace({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; lamps: ReadonlySet<string> }): ReactNode {
   const c = l.obj[y]![x]!
+  const d = decoOf(l, x, y)
+  if ((c === 'O' || c === 'G' || clearWin(l, x, y)) && !solid(l, x, y + 1)) return null // se pinta estirada en una pasada posterior (WallTall)
+  if (d && d !== c) return <><WallArt l={l} x={x} y={y} lamps={lamps} ch={c} /><WallArt l={l} x={x} y={y} lamps={lamps} ch={d} /></>
+  return <WallArt l={l} x={x} y={y} lamps={lamps} ch={c} />
+}
+
+/** Puerta o cristal de pared estirado hasta el zócalo; va después del suelo para que no lo tape la fila de abajo. */
+function WallTall({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; lamps: ReadonlySet<string> }): ReactNode {
+  return (
+    <g transform={stretchAt(y * T)}>
+      <WallArt l={l} x={x} y={y} lamps={lamps} ch={l.obj[y]![x]!} />
+    </g>
+  )
+}
+
+function WallArt({ l, x, y, lamps, ch: c }: { l: PlazaLayout; x: number; y: number; lamps: ReadonlySet<string>; ch: string }): ReactNode {
   const px = x * T
   const py = y * T
   const at = (dx: number, dy: number): string => l.obj[y + dy]?.[x + dx] ?? '#'
+  const same = (dx: number): boolean => decoOf(l, x + dx, y) === c
   switch (c) {
     case 'k':
       return <Sconce px={px} py={py} lit={lamps.has(`${x},${y}`)} />
     case 'N': {
       // variante de la ventana (marca en la capa rot): noche de serie · a amanecer · b atardecer · d día · g persiana
       const w = l.rot?.[y]?.[x] ?? '.'
-      const sky = w === 'a' ? 'dawn' : w === 'b' ? 'dusk' : w === 'd' || w === 'g' ? 'day' : 'night'
+      if (clearWin(l, x, y)) {
+        // «t»: cristal transparente con marco fino; el suelo de detrás queda a la vista
+        return (
+          <g>
+            <rect x={px + 1} y={py + 3} width={T - 2} height={T - 8} rx="2" fill="#bfe8ff" fillOpacity=".14" stroke={OL} strokeWidth="2" />
+            <path d={`M${px + T / 2} ${py + 4}v${T - 10}`} stroke="#e6eaf5" strokeWidth="1.6" strokeOpacity=".85" />
+            <path d={`M${px + 6} ${py + T - 9}l8 -${T - 18}h5l-8 ${T - 18}zM${px + 22} ${py + T - 9}l6 -${T - 18}h3l-6 ${T - 18}z`} fill="#fff" opacity=".3" />
+            <rect x={px} y={py + T - 6} width={T} height="3.5" rx="1.5" fill="#d6dbea" stroke={OL} strokeWidth="1.2" />
+          </g>
+        )
+      }
+      const sky = w === 'a' ? 'dawn' : w === 'b' || w === 'v' ? 'dusk' : w === 'd' || w === 'g' ? 'day' : 'night'
       return (
         <g>
           <rect x={px + 4} y={py + 6} width={T - 8} height={T - 20} rx="3" fill={`url(#plz-${sky})`} stroke={OL} strokeWidth="2" />
+          {/* «v»: ventana luminosa; el cono de luz sobre el suelo lo dibuja PlazaRoom cuando la sala está encendida */}
+          {w === 'v' && <rect x={px + 5} y={py + 7} width={T - 10} height={T - 22} rx="2" fill="#fff3c4" opacity=".55" />}
+          {w === 'v' && <path d={`M${px + 6} ${py + T - 14}l9 -${T - 22}h6l-9 ${T - 22}zM${px + 20} ${py + T - 14}l8 -${T - 22}h4l-8 ${T - 22}z`} fill="#fff" opacity=".35" />}
           {sky === 'night' && (x % 2 === 0 ? <circle cx={px + 25} cy={py + 15} r="4" fill="#f4f1d0" opacity=".9" /> : <circle cx={px + 14} cy={py + 13} r="1.2" fill="#fff" />)}
           {sky === 'night' && <circle cx={px + 28} cy={py + 24} r="1" fill="#fff" />}
           {sky === 'day' && <path d={`M${px + 9} ${py + 17}q2 -5 7 -3q3 -4 7 0q4 0 3 3z`} fill="#fff" opacity=".9" />}
@@ -1836,8 +2082,8 @@ function WallFace({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
           <rect x={px} y={py + 6} width={T} height={T - 16} fill="#f4f6fc" />
           <rect x={px} y={py + 6} width={T} height="2" fill={OL} />
           <rect x={px} y={py + T - 12} width={T} height="2" fill={OL} />
-          {at(-1, 0) !== 'Q' && <rect x={px} y={py + 6} width="2" height={T - 16} fill={OL} />}
-          {at(1, 0) !== 'Q' && <rect x={px + T - 2} y={py + 6} width="2" height={T - 16} fill={OL} />}
+          {!same(-1) && <rect x={px} y={py + 6} width="2" height={T - 16} fill={OL} />}
+          {!same(1) && <rect x={px + T - 2} y={py + 6} width="2" height={T - 16} fill={OL} />}
           <path d={`M${px + 6} ${py + 15}h${10 + rnd(x) * 18}M${px + 6} ${py + 23}h${8 + rnd(x + 3) * 22}`} stroke="#9aa3c4" strokeWidth="2" strokeLinecap="round" />
           {x % 3 === 0 && <path d={`M${px + 22} ${py + 12}l5 8l5 -8`} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
         </g>
@@ -1856,17 +2102,19 @@ function WallFace({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
       )
     case 'O': {
       // puerta de madera con marco, dos paneles y pomo; abierta se ve el hueco y la hoja girada hacia un lado (marca c = cerrada)
-      const shut = l.rot?.[y]?.[x] === 'c' || y === 0
+      const code = l.rot?.[y]?.[x] ?? '.'
+      const shut = DOOR_SHUT.includes(code) || y === 0
+      const pal = doorPal(doorStyle(code))
       return (
         <g>
-          <rect x={px + 2} y={py + 1} width={T - 4} height={T - 4} rx="3" fill="#6b4527" stroke={OL} strokeWidth="2" />
+          <rect x={px + 2} y={py + 1} width={T - 4} height={T - 4} rx="3" fill={pal.dark} stroke={OL} strokeWidth="2" />
           <rect x={px + 2} y={py + 1} width={T - 4} height="4" rx="2" fill="#fff" opacity=".2" />
-          <rect x={px + 4} y={py + 3} width={T - 8} height={T - 8} rx="2.5" fill="#5a3a20" stroke={OL} strokeWidth="1.5" />
+          <rect x={px + 4} y={py + 3} width={T - 8} height={T - 8} rx="2.5" fill={pal.frame} stroke={OL} strokeWidth="1.5" />
           {shut ? (
             <>
-              <rect x={px + 7} y={py + 6} width={T - 14} height={T - 14} rx="1" fill="#c9a06a" stroke={OL} strokeWidth="1.5" />
-              <rect x={px + 10} y={py + 9} width={T - 20} height="8" rx="1" fill="#b48a55" stroke="#5a3a20" strokeWidth="1" />
-              <rect x={px + 10} y={py + 20} width={T - 20} height="7" rx="1" fill="#b48a55" stroke="#5a3a20" strokeWidth="1" />
+              <rect x={px + 7} y={py + 6} width={T - 14} height={T - 14} rx="1" fill={pal.wood} stroke={OL} strokeWidth="1.5" />
+              <rect x={px + 10} y={py + 9} width={T - 20} height="8" rx="1" fill={pal.inset} stroke={pal.frame} strokeWidth="1" />
+              <rect x={px + 10} y={py + 20} width={T - 20} height="7" rx="1" fill={pal.inset} stroke={pal.frame} strokeWidth="1" />
               <rect x={px + T - 11} y={py + 6} width="4" height={T - 14} fill={SH} />
               <rect x={px + 8} y={py + 7} width="2" height={T - 16} fill="#fff" opacity=".22" />
               <circle cx={px + T - 12} cy={py + 19} r="2.2" fill="#f0c860" stroke={OL} strokeWidth="1" />
@@ -1875,7 +2123,7 @@ function WallFace({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
           ) : (
             <>
               <rect x={px + 7} y={py + 6} width={T - 14} height={T - 14} fill="#120c20" />
-              <path d={`M${px + 7} ${py + 6}l8 3v${T - 20}l-8 3z`} fill="#c9a06a" stroke={OL} strokeWidth="1.5" strokeLinejoin="round" />
+              <path d={`M${px + 7} ${py + 6}l8 3v${T - 20}l-8 3z`} fill={pal.wood} stroke={OL} strokeWidth="1.5" strokeLinejoin="round" />
               <circle cx={px + 13} cy={py + 20} r="1.4" fill="#f0c860" stroke={OL} strokeWidth=".8" />
             </>
           )}
@@ -1944,8 +2192,10 @@ function WallTile({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
   const px = x * T
   const py = y * T
   const wall = (dx: number, dy: number): boolean => solid(l, x + dx, y + dy)
-  if (wall(0, 1)) {
-    const cap = c === 'E' ? '#7a5648' : c === 'G' ? '#5f7f99' : '#3f4350'
+  // esquina: el tramo horizontal arranca sobre un tabique fino hacia abajo; se pinta con cara de pared (como el resto del tramo) recortada al ancho del tabique, en vez de una tapa maciza
+  const corner = wall(0, 1) && (wall(-1, 0) || wall(1, 0)) && !wall(-1, 1) && !wall(1, 1) && (y === 0 || !wall(0, -1))
+  if (wall(0, 1) && !corner) {
+    const cap = c === 'E' ? '#7a5648' : c === 'G' ? '#5f7f99' : c === 'w' ? '#5a3b27' : c === 't' ? '#c9d1d8' : '#3f4350'
     const vertical = wall(0, -1) || wall(0, 1)
     const thin = !wall(-1, 0) && !wall(1, 0)
     return (
@@ -1954,21 +2204,29 @@ function WallTile({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
         <g transform={thin ? `translate(${px + T / 2} 0) scale(.42 1) translate(${-(px + T / 2)} 0)` : undefined}>
         <rect x={px} y={py} width={T} height={T} fill={cap} />
         {c === 'E' && <path d={`M${px} ${py + 10}h${T}M${px} ${py + 20}h${T}M${px} ${py + 30}h${T}`} stroke="#000" strokeOpacity=".22" />}
+        {c === 'w' && <path d={`M${px + 10} ${py}v${T}M${px + 20} ${py}v${T}M${px + 30} ${py}v${T}`} stroke="#000" strokeOpacity=".25" />}
+        {c === 't' && <path d={`M${px} ${py + 13}h${T}M${px} ${py + 26}h${T}M${px + 13} ${py}v${T}M${px + 26} ${py}v${T}`} stroke="#8f9aa5" strokeOpacity=".7" />}
         {c === 'G' && (vertical ? <rect x={px + 15} y={py} width="10" height={T} fill="#9fdcff" opacity=".35" /> : <rect x={px} y={py + 15} width={T} height="10" fill="#9fdcff" opacity=".35" />)}
         <rect x={px} y={py} width={T} height="2" fill="#fff" opacity=".1" />
         {!wall(0, -1) && <rect x={px} y={py} width={T} height="4" fill="#fff" opacity=".22" />}
         {!wall(-1, 0) && <rect x={px} y={py} width="3" height={T} fill="#fff" opacity=".12" />}
         {!wall(1, 0) && <rect x={px + T - 4} y={py} width="4" height={T} fill="#000" opacity=".25" />}
         </g>
-        {c === 'k' && <circle cx={px + T / 2} cy={py + T / 2} r="7" fill={lamps.has(`${x},${y}`) ? '#ffd166' : '#6b7088'} stroke={OL} strokeWidth="1.8" />}
+        {decoOf(l, x, y) === 'k' && <circle cx={px + T / 2} cy={py + T / 2} r="7" fill={lamps.has(`${x},${y}`) ? '#ffd166' : '#6b7088'} stroke={OL} strokeWidth="1.8" />}
       </g>
     )
   }
+  const cl = corner ? { x0: wall(-1, 0) ? 0 : 0.29 * T, x1: wall(1, 0) ? T : 0.71 * T } : null
   return (
     <g>
-      {c === 'E' ? <rect x={px} y={py} width={T} height={T} fill="#7a4a3c" /> : <rect x={px} y={py} width={T} height={T} style={{ fill: mix(10, '#727886') }} />}
+      {cl && <rect x={px} y={py} width={T} height={T} fill="#857f7a" />}
+      <g clipPath={cl ? `url(#plz-cr-${x}-${y})` : undefined}>
+      {cl && <clipPath id={`plz-cr-${x}-${y}`}><rect x={px + cl.x0} y={py} width={cl.x1 - cl.x0} height={T} /></clipPath>}
+      {c in WALL_FILL ? <rect x={px} y={py} width={T} height={T} fill={WALL_FILL[c]} /> : <rect x={px} y={py} width={T} height={T} style={{ fill: mix(10, '#727886') }} />}
       <rect x={px} y={py} width={T} height="5" fill="#fff" opacity=".12" />
-      {c !== 'E' && (
+      {c === 'w' && <path d={`M${px + 10} ${py + 5}v${T}M${px + 20} ${py + 5}v${T}M${px + 30} ${py + 5}v${T}M${px} ${py + 24}h${T}`} stroke="#000" strokeOpacity=".28" />}
+      {c === 't' && <path d={`M${px} ${py + 12}h${T}M${px} ${py + 23}h${T}M${px} ${py + 34}h${T}M${px + 13} ${py + 5}v${T}M${px + 26} ${py + 5}v${T}`} stroke="#8f9aa5" strokeOpacity=".8" />}
+      {!(c in WALL_FILL) && (
         <>
           <rect x={px} y={py} width={T} height="7" fill="#000" opacity=".16" />
           <rect x={px} y={py + 7} width={T} height="1.6" fill="#fff" opacity=".4" />
@@ -1978,9 +2236,13 @@ function WallTile({ l, x, y, lamps }: { l: PlazaLayout; x: number; y: number; la
       )}
       <path d={`M${px} ${py + 5}v${T - 12}`} stroke="#000" strokeOpacity=".16" />
       <WallFace l={l} x={x} y={y} lamps={lamps} />
+      </g>
     </g>
   )
 }
+
+/** Color de la cara de las paredes con material propio: E ladrillo · w panel de madera · t azulejo. */
+const WALL_FILL: Record<string, string> = { E: '#7a4a3c', w: '#8a5a36', t: '#dfe5ea' }
 
 /** Parte baja de la cara de una pared (zócalo y rodapié): cae sobre la fila de suelo de debajo y da la altura de la pared. */
 function WallBase({ c, x, y }: { c: string; x: number; y: number }): ReactNode {
@@ -1990,8 +2252,8 @@ function WallBase({ c, x, y }: { c: string; x: number; y: number }): ReactNode {
   const h = T * 0.42
   return (
     <g>
-      <rect x={px} y={py} width={T} height={h} fill={c === 'E' ? '#7a4a3c' : undefined} style={c === 'E' ? undefined : { fill: mix(10, '#727886') }} />
-      {c !== 'E' && (
+      <rect x={px} y={py} width={T} height={h} fill={WALL_FILL[c]} style={c in WALL_FILL ? undefined : { fill: mix(10, '#727886') }} />
+      {!(c in WALL_FILL) && (
         <>
           <rect x={px} y={py + h - 9} width={T} height="9" style={{ fill: mix(12, '#565b68') }} />
           <rect x={px} y={py + h - 10.5} width={T} height="2" fill="#e9dcc8" />
@@ -2008,14 +2270,16 @@ const Floor = memo(function Floor({ l, lamps }: { l: PlazaLayout; lamps: Readonl
   const tiles: ReactNode[] = []
   for (let y = 0; y < PLAZA_ROWS; y++) {
     for (let x = 0; x < PLAZA_COLS; x++) {
-      tiles.push(solid(l, x, y) ? <WallTile key={`${x},${y}`} l={l} x={x} y={y} lamps={lamps} /> : <FloorTile key={`${x},${y}`} l={l} x={x} y={y} />)
+      tiles.push(solid(l, x, y) && !clearWin(l, x, y) ? <WallTile key={`${x},${y}`} l={l} x={x} y={y} lamps={lamps} /> : <FloorTile key={`${x},${y}`} l={l} x={x} y={y} />)
     }
   }
   // la altura de la pared: su zócalo se pinta después del suelo para que lo tape
   for (let y = 0; y < PLAZA_ROWS - 1; y++) {
     for (let x = 0; x < PLAZA_COLS; x++) {
       const c = l.obj[y]![x]!
-      if (solid(l, x, y) && !solid(l, x, y + 1) && !'GO'.includes(c)) tiles.push(<WallBase key={`b${x},${y}`} c={c} x={x} y={y} />)
+      if (solid(l, x, y) && !solid(l, x, y + 1) && !'GO'.includes(c) && !clearWin(l, x, y)) tiles.push(<WallBase key={`b${x},${y}`} c={c} x={x} y={y} />)
+      else if (solid(l, x, y) && !solid(l, x, y + 1)) tiles.push(<WallTall key={`t${x},${y}`} l={l} x={x} y={y} lamps={lamps} />)
+      else if (c === 'O' && !solid(l, x, y) && doorHoriz(l, x, y)) tiles.push(<g key={`d${x},${y}`} transform={stretchAt(y * T)}><DoorTile l={l} x={x} y={y} /></g>)
     }
   }
   return (

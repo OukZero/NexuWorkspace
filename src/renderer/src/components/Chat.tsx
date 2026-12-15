@@ -387,6 +387,11 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
     ui.toast('Terminal abierta: completa el inicio de sesión en el navegador y luego pulsa "Reintentar mensaje"')
   }
 
+  const install = async (): Promise<void> => {
+    await ui.run('claude:install')
+    ui.toast('Terminal abierta: espera a que termine la instalación, ciérrala y pulsa "Reintentar mensaje"')
+  }
+
   const retry = async (): Promise<void> => {
     const last = [...messages].reverse().find((m) => m.role === 'user')
     if (!last) return ui.toast('No hay mensaje que reintentar', true)
@@ -540,6 +545,16 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                     <div className="foot" style={{ marginTop: 8 }}>
                       <button className="btn sm primary" onClick={login}>
                         Abrir terminal: claude auth login
+                      </button>
+                      <button className="btn sm" onClick={retry}>
+                        Reintentar mensaje
+                      </button>
+                    </div>
+                  )}
+                  {m.action === 'install' && (
+                    <div className="foot" style={{ marginTop: 8 }}>
+                      <button className="btn sm primary" onClick={install}>
+                        Instalar Claude Code
                       </button>
                       <button className="btn sm" onClick={retry}>
                         Reintentar mensaje

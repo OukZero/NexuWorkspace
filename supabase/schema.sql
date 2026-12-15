@@ -70,6 +70,8 @@ create table if not exists public.plaza_layout (
 );
 -- orientación de las sillas (se añade a las instalaciones anteriores)
 alter table public.plaza_layout add column if not exists rot text[];
+-- estado de las luces de las zonas comunes ("x,y|1|marca" o "zN|0|marca"): sobrevive a que todos se desconecten
+alter table public.plaza_layout add column if not exists lights text[];
 alter table public.plaza_layout enable row level security;
 drop policy if exists "oficina visible" on public.plaza_layout;
 create policy "oficina visible" on public.plaza_layout for select to authenticated using (true);
@@ -79,50 +81,62 @@ drop policy if exists "oficina editada por el equipo" on public.plaza_layout;
 create policy "oficina editada por el equipo" on public.plaza_layout for update to authenticated using (true) with check (auth.uid() = updated_by);
 grant select, insert, update on public.plaza_layout to authenticated;
 
--- Copia de la distribución actual de la oficina (muebles, suelos y orientaciones). Solo se inserta si no hay ninguna,
+-- Copia de la distribución actual de la oficina (muebles, suelos y orientaciones; 28 filas, con salón y cocina). Solo se inserta si no hay ninguna,
 -- así que volver a ejecutar este archivo no pisa los cambios. Para restaurarla: delete from public.plaza_layout; y ejecutar de nuevo.
 insert into public.plaza_layout (id, obj, floor, rot) values (1,
   array[
     'EEQQQQkRE##NNkR#NNkR#NNR#NN#######',
-    '.F....BBAG.TT.#.UU.#.TT.#WW.Gpeeeb',
-    '.........G.CC.#.CC.#.CC.#HH.Gc...c',
-    '........VGGOOG#GOOG#GOOG#OOGG..CC.',
-    '...CCC...G..........A...L...G..MM.',
-    '.Z.MMM...G....P.............G..CC.',
-    '...CCC..sG...............Z..G.....',
-    '.........O..................O....L',
+    '.F....BBA#.TT.#.UU.#.TT.#WW.#peeeb',
+    '.........#.CC.#.CC.#.CC.#HH.#c...c',
+    '.4......V#GOOG#GOOG#GOOG#OOG#..CC.',
+    '...CCC...#.........0A...l...#..MM.',
+    '.Z.MMM...#....P.............#..CC.',
+    '...CCC...O..................O.....',
     '.........O..................O.....',
-    '....X....#.....q..X.........G.....',
-    '.........#..................G..CC.',
-    '..WW.UU..#...gg............AG..MM.',
-    '..HH.JJ..#...gac.BBA........G..CC.',
-    '.........#...gcg...S...CCC..G.....',
-    '.A......L#.........S..KKKKK.GZ...A',
-    '.........#....F....Z........G.....',
+    '.........#..................#.....',
+    '....X....######O####ttOOttttt.....',
+    '.........#X.......d.t...56.2t..CC.',
+    '..WW.UU..#..ga......t.......t..MM.',
+    '..HH.JJ..#..g...BBBAt..C..JKt..CC.',
+    '.........#.......S..t.C&..JKt.....',
+    '.A......L#.....S...St.....JKtZ...A',
+    '.........#.....S.I.St.....JKt.....',
+    '.........#.....^...^t....KKKt.....',
+    '.Z.....BB#s.........t......Pt.....',
+    '...CCC...######O#N####OO#G##Gu...p',
+    '...MMM...G..................#..Z..',
+    '...CCC...O..................#.....',
+    '.......F.O.........F.......A#.....',
     '#OO###OO##rOOR#OOjj#OO##rOO##.....',
-    'u..##....#....#..BX#..A#....k.....',
-    'a...#....#S..b#....#...#S..pku...p',
-    '..CW#...U#S...#I..Z#..U#S..Ik..Z..',
-    '..CW#...C#...H#IH.S#..C#..HIk.....',
-    'X..K#X...#XgDD#I.qS#L..#X.qIk.....'
+    'u..##A..B#....#..BX#..A#....#.....',
+    'a...#S..q#S..b#....#...#S..p#u...p',
+    'h.CW#S...#S...#I..Z#..U#S..I#..Z..',
+    'c.CW#.C..#...H#IH.S#..C#..HI#.....',
+    'XsgK#TTTL#XgDD#I.qS#L..#X.qI#.....'
   ],
   array[
     '..................................',
     'wwwwwwwww....................ggggg',
     'wwwwwwwww....................wwwww',
     'wwrrrrrww....................wwwww',
-    'wwrrrrrww...........rrrrrr...wwwww',
-    'wwrrrrrww...........rrrrrr...wwwww',
-    'wwrrrrrww...........rrrrrr...wwwww',
+    'wwrrrrrww.rrrrrrrrrrrrrrrrrr.wwwww',
+    'wwrrrrrww.rrrrrrrrrrrrrrrrrr.wwwww',
+    'wwrrrrrww....................wwwww',
     'wwrrrrrww....................wwwww',
     'wwwwwwwww....................wwwww',
     'wwwwwwwww....................wwwww',
-    'wwwwwwwww....................wwwww',
-    'wwwwwwwww............ttttttt.wwwww',
-    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
-    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
-    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
-    'wwwwwwwww.....rrrrrr.ttttttt.wwwww',
+    'wwwwwwwww............ccccccc.wwwww',
+    'wwwwwwwww...r.uuuuuu.ccccccc.wwwww',
+    'wwwwwwwww...ruuuuuuurccccccc.wwwww',
+    'wwwwwwwww...ruuuuuuurccccccc.wwwww',
+    'wwwwwwwww...ruuuuuuurccccccc.wwwww',
+    'wwwwwwwww...ruuuuuuurccccccc.wwwww',
+    'wwwwwwwww...ruuuuuuurccccccc.ggggg',
+    'wwrrrrrww...ruuuuuuurccccccc.ggggg',
+    'wwrrrrrww....................ggggg',
+    'wwrrrrrww....................ggggg',
+    'wwrrrrrww....................ggggg',
+    'wwrrrrrww....................ggggg',
     '.............................ggggg',
     'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg',
     'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg',
@@ -131,28 +145,34 @@ insert into public.plaza_layout (id, obj, floor, rot) values (1,
     'wwww.rrrr.wwww.rrrrwwww.rrrr.ggggg'
   ],
   array[
+    '...........vv...vv................',
     '..................................',
     '..................................',
+    '...........cc........cc..cc.......',
     '..................................',
     '..................................',
+    '............................c.....',
+    '............................c.....',
+    '..................................',
+    '..........ffrffMffff..GG..k.......',
     '..................................',
     '..................................',
+    '.......................d...3......',
+    '......................r....3......',
+    '...............3...1.......3......',
+    '...............3.ķ.1......33......',
+    '.........................223......',
     '..................................',
+    '...............M......GG..........',
     '..................................',
+    '.........b........................',
+    '.........b........................',
+    '......c.....c.............c.......',
     '..................................',
-    '..................................',
-    '..................................',
-    '..................................',
-    '..................................',
-    '...................1..............',
-    '...................1..............',
-    '..................................',
-    '............c.............c.......',
-    '..................................',
-    '..........3.............3.........',
-    '..rȰ......3.............3..ķ......',
-    '..rȰ...........āl.1........Ĕ......',
-    '............ųĞ.ŋ..1........ķ......'
+    '.....3....3.............3.........',
+    '..rȰ.3....3.............3..ķ......',
+    '..rȰ..d........āl.1........Ĕ......',
+    '.....AAA....ųĞ.ŋ..1........ķ......'
   ]
 ) on conflict (id) do nothing;
 
@@ -169,12 +189,15 @@ grant select on public.plaza_admins to authenticated;
 
 -- Oficinas con dueño: una por habitación y una por persona; guarda la mascota para verla cuando el dueño no está
 create table if not exists public.plaza_offices (
-  room int primary key check (room between 1 and 6),
+  room int primary key check (room between 1 and 10),
   owner_id uuid not null unique references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 40),
   pet jsonb check (pg_column_size(pet) < 1000),
   claimed_at timestamptz not null default now()
 );
+-- migración: ampliar el rango de habitaciones (1–6 → 1–10) en tablas ya creadas
+alter table public.plaza_offices drop constraint if exists plaza_offices_room_check;
+alter table public.plaza_offices add constraint plaza_offices_room_check check (room between 1 and 10);
 alter table public.plaza_offices enable row level security;
 drop policy if exists "oficinas visibles" on public.plaza_offices;
 create policy "oficinas visibles" on public.plaza_offices for select to authenticated using (true);

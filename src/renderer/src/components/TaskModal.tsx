@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import type { LaunchItem, Priority, RecurrenceType, Status, Subtask, Task, UndoPayload } from '../../../shared/types'
+import type { FolderGroup, LaunchItem, Priority, RecurrenceType, Status, Subtask, Task, UndoPayload } from '../../../shared/types'
 import { taskTemplatesOf } from '../../../shared/templates'
 import { useDB } from '../store'
 import { DOW, PRIO, STATUS, baseName } from '../utils'
 import { useUi } from '../ui'
+import { useRedmineProgress } from './RedmineBar'
 import { LaunchEditor } from './LaunchEditor'
 import { Select } from './Select'
+
+const newId = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
 const REC: Array<[RecurrenceType, string]> = [
   ['none', 'No se repite'],
@@ -38,7 +41,10 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
   const [rmProject, setRmProject] = useState(t.rmProject ?? '')
   const [rmIssue, setRmIssue] = useState(t.rmIssue ?? '')
   const [launch, setLaunch] = useState<LaunchItem[]>(t.launch ?? [])
+  const [newGroup, setNewGroup] = useState<FolderGroup | null>(null)
   const catalog = db.settings.redmineCatalog ?? {}
+  const rmProg = useRedmineProgress()
+  const rmRunning = !!rmProg?.running
   // proyectos y tareas leídos de Redmine; las tareas se filtran por el proyecto elegido. Se suman los valores ya usados en otras tareas.
   const rmOptions = (k: 'rmProject' | 'rmIssue'): Array<{ value: string; label: string }> => {
     const used = db.tasks.filter((x) => k === 'rmProject' || !rmProject || x.rmProject === rmProject).map((x) => x[k]?.trim())
@@ -46,7 +52,6 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
     return [...new Set([...fromRedmine, ...used].filter((x): x is string => !!x))].sort().map((v) => ({ value: v, label: v }))
   }
   const loadCatalog = async (): Promise<void> => {
-    ui.toast('Leyendo proyectos y tareas de Redmine… puede tardar un poco')
     const r = await ui.run('redmine:catalog')
     if (r) ui.toast(`Cargados ${r.projects} proyectos y ${r.issues} tareas abiertas${r.closed ? ` (${r.closed} cerradas quitadas)` : ''}${r.openFilter ? ' (solo abiertas, verificado con Redmine)' : '. No hay un filtro de abiertas que Redmine pueda verificar: pueden venir cerradas'}`, !r.openFilter)
     if (r?.dump) ui.toast(`Respuestas de Redmine guardadas en: ${r.dump}`)
@@ -82,6 +87,22 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
     if (!p) return
     setFolder(p)
     if (!project) setProject(baseName(p))
+  }
+
+  // grupo nuevo desde la propia tarea: se guarda y queda marcado, sin ir a la sección «Carpetas»
+  const addGroupFolder = async (): Promise<void> => {
+    const p = await ui.run('folder:pick')
+    if (!p || !newGroup) return
+    if (newGroup.folders.some((f) => f.path.toLowerCase() === p.toLowerCase())) return ui.toast('Esa carpeta ya está en el grupo', true)
+    setNewGroup({ ...newGroup, name: newGroup.name || baseName(p), folders: [...newGroup.folders, { path: p, access: 'write' }] })
+  }
+  const saveGroup = async (): Promise<void> => {
+    if (!newGroup) return
+    if (!newGroup.name.trim()) return ui.toast('Ponle un nombre al grupo', true)
+    if (!newGroup.folders.length) return ui.toast('Añade al menos una carpeta', true)
+    await ui.run('group:save', { ...newGroup, name: newGroup.name.trim() })
+    setGroupIds((p) => [...p, newGroup.id])
+    setNewGroup(null)
   }
 
   const save = async (): Promise<void> => {
@@ -239,12 +260,24 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
           <input value={project} onChange={(e) => setProject(e.target.value)} />
         </div>
       </div>
-      <label>
-        Redmine · dónde se imputan las horas de esta tarea{' '}
-        <button className="btn sm" type="button" title="Abre Redmine con tu sesión y lee todos los proyectos y sus tareas" onClick={() => void loadCatalog()}>
-          ↻ Cargar proyectos y tareas
+      <div className="rm-head">
+        <label>Redmine · dónde se imputan las horas de esta tarea</label>
+        <button className={`rm-load ${rmRunning ? 'busy' : ''}`} type="button" disabled={rmRunning} title="Lee de Redmine todos los proyectos y sus tareas abiertas" onClick={() => void loadCatalog()}>
+          <span className="rm-load-ic" aria-hidden>↻</span>
+          {rmRunning ? 'Leyendo…' : Object.keys(catalog).length ? 'Actualizar desde Redmine' : 'Traer de Redmine'}
         </button>
-      </label>
+      </div>
+      {rmProg?.running && (
+        <div className="rm-mini" role="status">
+          <div className="rm-mini-t">
+            <span>{rmProg.step}</span>
+            {rmProg.total > 0 && <b>{Math.min(100, Math.round((rmProg.done / rmProg.total) * 100))}%</b>}
+          </div>
+          <div className={`rm-bar-track ${rmProg.total > 0 ? '' : 'ind'}`}>
+            <div className="rm-bar-fill" style={{ width: rmProg.total > 0 ? `${Math.min(100, (rmProg.done / rmProg.total) * 100)}%` : '35%' }} />
+          </div>
+        </div>
+      )}
       <div className="grid2">
         <Select
           ariaLabel="Proyecto de Redmine"
@@ -266,7 +299,7 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
           options={[{ value: '', label: '— Tarea de Redmine (#123 - nombre) —' }, ...rmOptions('rmIssue')]}
         />
       </div>
-      <label>Carpeta del proyecto</label>
+      <label>Carpeta del proyecto <span className="meta">· opcional: sin carpeta la tarea sirve para contar y imputar horas</span></label>
       <div className="folder">
         <input value={folder} placeholder="C:\proyectos\mi-app" onChange={(e) => setFolder(e.target.value)} />
         <button className="btn" onClick={pick}>
@@ -293,7 +326,38 @@ export function TaskModal({ task: t }: { task: Partial<Task> }): ReactNode {
           ))}
         </div>
       ) : (
-        <div className="meta">Aún no hay grupos. Créalos en la sección «Carpetas».</div>
+        <div className="meta">Aún no hay grupos: crea el primero aquí.</div>
+      )}
+      {newGroup ? (
+        <div className="tm-grp">
+          <input value={newGroup.name} placeholder="Nombre del grupo (p. ej. Proyecto cliente X)" aria-label="Nombre del grupo" onChange={(e) => setNewGroup({ ...newGroup, name: e.target.value })} />
+          {newGroup.folders.map((f) => (
+            <div key={f.path} className="tm-grp-row">
+              <span className="tm-grp-p" title={f.path}>{f.path}</span>
+              <button
+                type="button"
+                className="btn sm"
+                title="Con «Solo lectura», Claude puede leer pero no editar esa carpeta"
+                onClick={() => setNewGroup({ ...newGroup, folders: newGroup.folders.map((x) => (x.path === f.path ? { ...x, access: x.access === 'write' ? 'read' : 'write' } : x)) })}
+              >
+                {f.access === 'write' ? '✎ Leer y modificar' : '👁 Solo lectura'}
+              </button>
+              <button type="button" className="icon" aria-label="Quitar carpeta" onClick={() => setNewGroup({ ...newGroup, folders: newGroup.folders.filter((x) => x.path !== f.path) })}>
+                ✕
+              </button>
+            </div>
+          ))}
+          <div className="tm-grp-act">
+            <button type="button" className="btn sm" onClick={() => void addGroupFolder()}>＋ Añadir carpeta…</button>
+            <span className="sp" />
+            <button type="button" className="btn sm" onClick={() => setNewGroup(null)}>Cancelar</button>
+            <button type="button" className="btn sm primary" onClick={() => void saveGroup()}>Crear grupo</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setNewGroup({ id: newId(), name: '', folders: [] })}>
+          ＋ Crear grupo de carpetas
+        </button>
       )}
       </details>
       {(t.log ?? []).length > 0 && (

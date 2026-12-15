@@ -831,7 +831,11 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     else if (spawnErr || (code !== 0 && !chat.gotResult)) {
       const cmd = provider === 'copilot' ? db.settings.copilotCmd : provider === 'gemini' ? db.settings.geminiCmd : db.settings.claudeCmd
       const hint = provider === 'copilot' ? ' Si no has iniciado sesión: copilot login.' : provider === 'gemini' ? ' Define GEMINI_API_KEY (variable de entorno de usuario) y reinicia la app.' : ''
-      const m = sysMsg(spawnErr?.message || err.trim() || `${name} terminó con código ${code}. ¿Responde "${cmd} --version" en PowerShell?${hint}`)
+      // comando inexistente: con shell:true cmd.exe responde «no se reconoce…» (código 1) en vez de lanzar ENOENT
+      const missing = provider === 'claude' && (spawnErr as NodeJS.ErrnoException | undefined)?.code !== 'EPERM' && /ENOENT|no se reconoce|not recognized|command not found/i.test(`${spawnErr?.message ?? ''} ${err}`)
+      const m = missing
+        ? { ...sysMsg('Claude Code no está instalado en este equipo (o no está en el PATH). Instálalo con un clic y vuelve a reintentar el mensaje.'), action: 'install' as const }
+        : sysMsg(spawnErr?.message || err.trim() || `${name} terminó con código ${code}. ¿Responde "${cmd} --version" en PowerShell?${hint}`)
       if (provider === 'copilot') delete m.action // el botón de inicio de sesión es de Claude (claude auth login)
       chat.messages.push(m)
       failed = m.text
