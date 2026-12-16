@@ -2592,3 +2592,13 @@ html .dialog.assistant .as-head { padding-right: 44px; }
   .plaza-peer[data-gest="think"]:not([data-walk="1"], [data-sit="1"]) .hd { animation: gz-tilt 2.8s ease-in-out; }
   .plaza-peer[data-gest="think"]:not([data-walk="1"], [data-sit="1"]) .arm.r { animation: gz-think 2.8s ease-in-out; }
 }
+
+/* Mi personaje: pestañas superiores (Personaje · Estilo · Mascota) */
+.lk-tabs { position: sticky; top: 69px; z-index: 3; display: flex; gap: 6px; padding: 10px 20px; background: #13151b; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.lk-tabs button { flex: 1; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 12px; background: rgba(255, 255, 255, .03); color: var(--muted); font-size: 13px; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.lk-tabs button:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
+.lk-tabs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-weight: 600; }
+.lk-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lk .tm-subtabs { top: 126px; }
+.lk .tm-pane { top: 190px; }
+.lk .tm-subtabs button { font-size: 13px; padding: 7px 4px; }

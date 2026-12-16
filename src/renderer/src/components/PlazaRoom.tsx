@@ -1011,6 +1011,7 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
   devsRef.current = devs
   const [devOpen, setDevOpen] = useState(false)
   const [lookOpen, setLookOpen] = useState(false)
+  const [lookTab, setLookTab] = useState<'personaje' | 'estilo' | 'mascota'>('personaje')
   useEscape(() => setLookOpen(false), lookOpen)
   // pizarra de diagramas compartida: se abre sola si otra persona de la llamada empieza a dibujar
   const [boardOpen, setBoardOpen] = useState(false)
@@ -1792,6 +1793,8 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
     if (!el) return
     // listener no pasivo para poder impedir el scroll de la página
     const onWheel = (e: WheelEvent) => {
+      // los diálogos (Mi personaje, tablón…) viven dentro del escenario: la rueda tiene que desplazarlos, no hacer zoom al mapa
+      if ((e.target as Element | null)?.closest?.('[role="dialog"], .hud-menu, .plaza-chat')) return
       e.preventDefault()
       zoomTo(vwRef.current.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY)
     }
@@ -2217,11 +2220,8 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
     const ts = Date.now()
     const rest = (mediaRef.current.lights ?? []).filter((e) => !keys.includes(e[0]))
     setMedia({ lights: [...rest, ...keys.map((k) => [k, on ? 1 : 0, ts] as [string, number, number])].slice(-40) })
-    // las de zonas comunes (no despachos) se guardan en el servidor
-    const common = keys.filter((k) => {
-      const z = k[0] === 'z' ? Number(k.slice(1)) : plazaLightZone(...(k.split(',').map(Number) as [number, number]))
-      return z > PLAZA_DESK_ROOMS.length
-    })
+    // todas se guardan en el servidor (también las de los despachos) para que no se apaguen al salir su autor
+    const common = keys
     if (common.length) {
       for (const k of common) savedLights.current.set(k, [on ? 1 : 0, ts])
       void window.api.call('social:lightsSave', [...savedLights.current].map(([k, [v, t]]) => `${k}|${v}|${t}`)).catch(() => undefined)
@@ -2255,14 +2255,12 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       return plazaLightZone(x!, y!)
     }
     // Todo sale de datos compartidos (presencia), nunca de relojes locales, para que todos vean lo mismo:
-    // gana el último interruptor de cada lámpara y el de un despacho (1–6) solo vale mientras su autor siga dentro de él,
-    // así se apaga solo al quedar vacío y no revive al volver a entrar.
+    // gana el último interruptor de cada lámpara; todos (también los de los despachos) se guardan en el servidor y no se apagan al salir.
     const latest = new Map<string, [number, number]>()
-    for (const [k, v] of savedLights.current) if (zoneOf(k) > PLAZA_DESK_ROOMS.length) latest.set(k, v)
-    for (const [k, v, ts, at] of entries) {
+    for (const [k, v] of savedLights.current) latest.set(k, v)
+    for (const [k, v, ts] of entries) {
       const z = zoneOf(k)
       if (z < 1 || z > PLAZA_LIGHT_ZONES) continue
-      if (z <= PLAZA_DESK_ROOMS.length && at !== z) continue
       const c = latest.get(k)
       if (!c || ts > c[1]) latest.set(k, [v, ts])
     }
@@ -2760,17 +2758,27 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
                 <div><b>Mi personaje</b><small>Así te ven tus compañeros en la oficina y el equipo</small></div>
                 <CloseX onClick={() => setLookOpen(false)} />
               </header>
-              <section className="lk-sec">
-                <h4>Estilo de dibujo</h4>
-                <CharStylePicker />
-              </section>
-              <section className="lk-sec">
-                <PetEditor pet={pet} onChange={changePet} onCall={callPet} />
-              </section>
-              <section className="lk-sec">
-                <h4>Personalización</h4>
-                <MyCharacterEditor wide />
-              </section>
+              <nav className="lk-tabs" role="tablist" aria-label="Secciones">
+                {([['personaje', '🧑 Personaje', 'Cara, pelo, ropa y extras'], ['estilo', '🎨 Estilo de dibujo', 'Cómo se dibuja tu personaje'], ['mascota', '🐾 Mascota', 'Tu compañero en la oficina']] as const).map(([k, l, d]) => (
+                  <button key={k} role="tab" aria-selected={lookTab === k} className={lookTab === k ? 'on' : ''} onClick={() => setLookTab(k)} title={d}>{l}</button>
+                ))}
+              </nav>
+              {lookTab === 'estilo' && (
+                <section className="lk-sec">
+                  <h4>Estilo de dibujo</h4>
+                  <CharStylePicker />
+                </section>
+              )}
+              {lookTab === 'mascota' && (
+                <section className="lk-sec">
+                  <PetEditor pet={pet} onChange={changePet} onCall={callPet} />
+                </section>
+              )}
+              {lookTab === 'personaje' && (
+                <section className="lk-sec">
+                  <MyCharacterEditor wide />
+                </section>
+              )}
             </div>
           </div>
         )}

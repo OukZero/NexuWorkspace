@@ -50,11 +50,13 @@ function muted(hex: string): string {
 
 export function look(c: TeamCharacter, s: PlazaStyle): Look {
   const o1 = muted(c.outfitColor ?? OUTFIT_COLOR[c.outfit] ?? '#4f5d7a')
-  const pants = c.pantsColor ?? (c.outfit === 'traje' ? '#262a35' : c.outfit === 'overol' ? '#4a5a74' : '#33384a')
+  // con vestido o falda las piernas van al aire (el pantalón elegido no se aplica)
+  const skirted = c.outfit === 'vestido' || c.outfit === 'vestidoLargo' || c.outfit === 'falda'
+  const pants = skirted ? c.skin : c.pantsColor ?? (c.outfit === 'traje' ? '#262a35' : c.outfit === 'overol' ? '#4a5a74' : '#33384a')
   const shoeKind = c.shoes ?? 'zapatillas'
   const shoe = c.shoesColor ?? (shoeKind === 'zapatillas' ? '#d9d4c9' : '#3a332e')
   const belt = c.belt && c.belt !== 'ninguno' ? (c.beltColor ?? '#2b2f3a') : null
-  return { s, st: s === 'chibi' ? LINE_CHIBI : s === 'clasico' ? LINE : {}, skin: c.skin, hc: c.hairColor ?? '#2b2f4a', eye: c.eyeColor ?? '#1a1c28', o1, o2: darken(o1), pants, pants2: darken(pants, 0.8), short: c.pants === 'corto', shoe, shoeKind, belt, beltKind: c.belt && c.belt !== 'ninguno' ? c.belt : 'fino', c, f: c.gender === 'mujer' }
+  return { s, st: s === 'chibi' ? LINE_CHIBI : s === 'clasico' ? LINE : {}, skin: c.skin, hc: c.hairColor ?? '#2b2f4a', eye: c.eyeColor ?? '#1a1c28', o1, o2: darken(o1), pants, pants2: darken(pants, 0.8), short: !skirted && c.pants === 'corto', shoe, shoeKind, belt, beltKind: c.belt && c.belt !== 'ninguno' ? c.belt : 'fino', c, f: c.gender === 'mujer' }
 }
 
 /* ───────── piezas ───────── */
@@ -206,6 +208,76 @@ function OutfitFront({ L }: { L: Look }): ReactNode {
           <rect x="37" y="46" width="6" height="14" rx="2" fill="#5e3838" {...L.st} />
         </>
       )
+    // prendas de mujer y otras que antes no se dibujaban en la plaza (solo en la ficha del editor)
+    case 'blusa':
+      return (
+        <>
+          <path d="M26 43 l6 9 l6 -9 l-3 -1 l-3 4 l-3 -4z" fill="#fff" stroke={OL} strokeWidth=".9" strokeLinejoin="round" />
+          <path d="M32 52 v16" stroke={o2} strokeWidth="1.2" />
+          <circle cx="32" cy="56" r=".9" fill="#fff" /><circle cx="32" cy="61" r=".9" fill="#fff" />
+        </>
+      )
+    case 'top':
+      return (
+        <>
+          <path d="M22 43 v-3 M42 43 v-3" stroke={o2} strokeWidth="2" />
+          <path d="M21 58 h22 v12 h-22z" fill={L.skin} />
+          <path d="M22 58 q10 4 20 0" stroke={OL} strokeWidth=".9" fill="none" />
+          <path d="M24 45 q8 5 16 0" stroke="#fff" strokeWidth="1.6" fill="none" opacity=".7" />
+        </>
+      )
+    case 'vestido':
+      return (
+        <>
+          <path d="M25 44 q7 6 14 0" stroke={o2} strokeWidth="3" fill="none" strokeLinecap="round" />
+          <path d="M20 57 h24" stroke={o2} strokeWidth="2.6" />
+          <path d="M26 59 l-3 12 M32 59 v12 M38 59 l3 12" stroke="#000" strokeOpacity=".14" strokeWidth="1.4" />
+        </>
+      )
+    case 'vestidoLargo':
+      return (
+        <>
+          <path d="M24 44 q8 8 16 0" stroke={o2} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+          <path d="M22 58 h20" stroke={o2} strokeWidth="2.2" />
+          <path d="M26 60 l-2 12 M32 60 v13 M38 60 l2 12" stroke="#000" strokeOpacity=".18" strokeWidth="1.4" />
+          <path d="M26 46 l3 10 M38 46 l-3 10" stroke="#fff" strokeOpacity=".25" strokeWidth="1.2" />
+        </>
+      )
+    case 'falda':
+      return (
+        <>
+          <path d="M20 43 h24 v14 h-24z" fill="#fff" />
+          <path d="M26 43 l6 8 l6 -8" stroke={OL} strokeWidth=".9" fill="none" strokeLinejoin="round" />
+          <path d="M32 51 v6" stroke="#8a92aa" strokeWidth="1" />
+          <path d="M20 57 h24 v2 h-24z" fill={o2} />
+          <path d="M24 60 v11 M28 60 v11 M32 60 v12 M36 60 v11 M40 60 v11" stroke="#000" strokeOpacity=".16" strokeWidth="1.2" />
+        </>
+      )
+    case 'kimono':
+      return (
+        <>
+          <path d="M26 43 l12 16 M38 43 l-12 16" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+          <rect x="21" y="58" width="22" height="6" rx="1.5" fill="#ffd166" stroke={OL} strokeWidth=".8" />
+        </>
+      )
+    case 'hawaiana':
+      return (
+        <>
+          <path d="M25 43 l7 8 l7 -8" stroke="#fff" strokeWidth="2" fill="none" strokeLinejoin="round" />
+          <g fill="#ffd166"><circle cx="26" cy="54" r="1.8" /><circle cx="37" cy="58" r="1.8" /><circle cx="29" cy="64" r="1.8" /></g>
+          <g fill="#ff7a9c"><circle cx="38" cy="50" r="1.5" /><circle cx="24" cy="61" r="1.5" /><circle cx="34" cy="66" r="1.5" /></g>
+        </>
+      )
+    case 'armadura':
+      return (
+        <>
+          <path d="M22 44 h20 v10 q-10 5 -20 0z" fill="#9aa3b8" stroke={OL} strokeWidth=".9" strokeLinejoin="round" />
+          <path d="M32 44 v14 M22 58 h20" stroke="#5d6577" strokeWidth="1.2" />
+          <circle cx="32" cy="50" r="1.6" fill="#ffd166" />
+        </>
+      )
+    case 'camiseta':
+      return <path d="M26 43 q6 7 12 0" stroke={o2} strokeWidth="2.6" fill="none" strokeLinecap="round" />
     case 'rayas':
       return <path d="M21 50 h22 M21 56 h22 M21 62 h22" stroke="#5b73f0" strokeWidth="2.4" />
     case 'jersey':
@@ -230,6 +302,31 @@ function OutfitFront({ L }: { L: Look }): ReactNode {
     default:
       return null
   }
+}
+
+/** Prendas de una pieza (vestido/falda): largo del bajo y arranque; el resto de prendas no llevan falda. */
+const SKIRTS: Record<string, { top: number; hem: number }> = {
+  vestido: { top: 60, hem: 79 },
+  vestidoLargo: { top: 60, hem: 91 },
+  falda: { top: 57, hem: 76 }
+}
+
+/** Falda acampanada que cubre las piernas: sin ella el vestido parecía solo una camiseta larga. */
+function Skirt({ view, L }: { view: View; L: Look }): ReactNode {
+  const sk = SKIRTS[L.c.outfit]
+  if (!sk) return null
+  const d = sk.hem - sk.top
+  const t = view === 's' ? 7 : 10 // semiancho en la cintura
+  const h = view === 's' ? 10 : 16 // semiancho en el bajo
+  const long = L.c.outfit === 'vestidoLargo'
+  const path = `M${32 - t} ${sk.top} h${2 * t} q${(h - t) * 0.5 + 2} ${d / 2} ${h - t} ${d} q-${h} 3 -${2 * h} 0 q${(h - t) * 0.5 - 2} -${d / 2} ${h - t} -${d}z`
+  return (
+    <g>
+      <path d={path} fill={L.o1} {...L.st} />
+      {view !== 's' && <path d={`M${32 - h * 0.55} ${sk.top + 3} l-${h * 0.2} ${d - 4} M32 ${sk.top + 3} v${d - 2} M${32 + h * 0.55} ${sk.top + 3} l${h * 0.2} ${d - 4}`} stroke="#000" strokeOpacity=".14" strokeWidth="1.3" fill="none" />}
+      <path d={`M${32 - h + 1} ${sk.hem - 1} q${h - 1} 4 ${2 * h - 2} 0`} stroke={L.o2} strokeWidth={long ? 2 : 1.6} fill="none" strokeLinecap="round" />
+    </g>
+  )
 }
 
 function Torso({ view, L }: { view: View; L: Look }): ReactNode {
@@ -628,6 +725,7 @@ function ViewBody({ view, L }: { view: View; L: Look }): ReactNode {
       {view === 's' && <Arm x={28} side="l" L={L} dim />}
       {L.s === 'kawaii' ? <g transform="translate(0 96) scale(1 .78) translate(0 -96)"><Legs view={view} L={L} /></g> : <Legs view={view} L={L} />}
       <Torso view={view} L={L} />
+      <Skirt view={view} L={L} />
       {view === 's' ? <Arm x={28} side="r" L={L} /> : (
         <>
           <Arm x={L.f ? 15.5 : 13.5} side="l" L={L} />

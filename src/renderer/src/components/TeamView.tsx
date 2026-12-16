@@ -114,7 +114,7 @@ const swatchRow = (list: string[], cur: string | undefined, on: (v: string) => v
 
 /** Editor del personaje del usuario (vista previa, nombre, pestañas Cara/Pelo/Ropa). Lo usan el diálogo del Equipo y Apariencia. */
 export function CharacterEditor({ char: ch, onChange, wide }: { char: TeamCharacter; onChange: (p: Partial<TeamCharacter>) => void; wide?: boolean }): ReactNode {
-  const [tab, setTab] = useState<'cara' | 'pelo' | 'ropa'>('cara')
+  const [tab, setTab] = useState<'cara' | 'pelo' | 'ropa' | 'extras'>('cara')
   const typing = useTyping()
   const field = (label: string, body: ReactNode): ReactNode => <div className="tm-field"><span className="tm-lbl">{label}</span>{body}</div>
   const random = (): void => {
@@ -142,9 +142,9 @@ export function CharacterEditor({ char: ch, onChange, wide }: { char: TeamCharac
       <div className="tm-main">
       {/* por pestañas: con tantas opciones, una sola columna se volvía interminable */}
       <div className="tm-subtabs" role="tablist">
-        {(['cara', 'pelo', 'ropa'] as const).map((k) => (
+        {(['cara', 'pelo', 'ropa', 'extras'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            {k === 'cara' ? 'Cara' : k === 'pelo' ? 'Pelo' : 'Ropa y extras'}
+            {k === 'cara' ? '🙂 Cara' : k === 'pelo' ? '💇 Pelo' : k === 'ropa' ? '👕 Ropa' : '🎩 Extras'}
           </button>
         ))}
       </div>
@@ -165,6 +165,8 @@ export function CharacterEditor({ char: ch, onChange, wide }: { char: TeamCharac
         {field('Color de ropa', swatchRow(OUTFIT_COLORS, ch.outfitColor ?? OUTFIT_COLOR[ch.outfit], (outfitColor) => onChange({ outfitColor }), 'Ropa'))}
         {field('Pantalón', optsRow(PANTS, ch.pants ?? 'largo', (pants) => onChange({ pants })))}
         {field('Color del pantalón', swatchRow(PANTS_COLORS, ch.pantsColor ?? PANTS_COLORS[0]!, (pantsColor) => onChange({ pantsColor }), 'Pantalón'))}
+      </>}
+      {tab === 'extras' && <>
         {field('Calzado', optsRow(SHOES, ch.shoes ?? 'zapatillas', (shoes) => onChange({ shoes, shoesColor: undefined })))}
         {field('Color del calzado', swatchRow(SHOE_COLORS, ch.shoesColor ?? ((ch.shoes ?? 'zapatillas') === 'zapatillas' ? SHOE_COLORS[0]! : SHOE_COLORS[1]!), (shoesColor) => onChange({ shoesColor }), 'Calzado'))}
         {field('Cinturón', optsRow(BELT, ch.belt ?? 'ninguno', (belt) => onChange({ belt })))}

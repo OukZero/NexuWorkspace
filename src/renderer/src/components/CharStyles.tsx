@@ -100,6 +100,18 @@ export function gearLayer(c: TeamCharacter, hc: string, o1: string, o2: string, 
   )
 }
 
+/** Falda acampanada (centro x=75): cubre las piernas desde la cintura hasta el bajo. */
+function skirt(top: number, hem: number, hw: number, o1: string, o2: string): ReactNode {
+  const d = hem - top
+  return (
+    <>
+      <path d={`M55 ${top} h40 q${hw - 20 + 4} ${d / 2} ${hw - 20} ${d} q-${hw} 8 -${hw * 2} 0 q${hw - 20 - 4 + 0} -${d / 2} ${hw - 20} -${d}z`} fill={o1} />
+      <path d={`M${75 - hw + 2} ${hem - 1} q${hw - 2} 9 ${hw * 2 - 4} 0`} stroke={o2} strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d={`M62 ${top + 4} l-${(hw - 20) * 0.5} ${d - 6} M75 ${top + 4} v${d - 4} M88 ${top + 4} l${(hw - 20) * 0.5} ${d - 6}`} stroke="rgba(0,0,0,.14)" strokeWidth="1.6" fill="none" />
+    </>
+  )
+}
+
 /** Ropa sobre el torso; se dibuja para un cuello en y=98 y se desplaza con translate. */
 export function outfitLayer(c: TeamCharacter, o1: string, o2: string): ReactNode {
   const shade = 'rgba(0,0,0,.14)'
@@ -116,7 +128,7 @@ export function outfitLayer(c: TeamCharacter, o1: string, o2: string): ReactNode
     case 'bufanda': return <><path d="M56 98 q19 14 38 0 v10 q-19 14 -38 0z" fill="#ff7a9c" /><rect x="84" y="106" width="11" height="28" rx="4" fill="#e0557a" /><path d="M62 104 q13 9 26 0" stroke={shade} strokeWidth="2" fill="none" /></>
     case 'rayas': return <g stroke={darken(o1, 0.55)} strokeWidth="3.5">{[106, 116, 126, 136].map((y) => <path key={y} d={`M${50 + (y - 100) * 0.1} ${y} H${100 - (y - 100) * 0.1}`} />)}</g>
     case 'hawaiana': return <><path d="M62 98 l13 16 l13 -16 l-5 -4 l-8 8 l-8 -8z" fill={o2} /><g fill="#ffd166"><circle cx="58" cy="118" r="3" /><circle cx="90" cy="126" r="3" /><circle cx="72" cy="134" r="3" /></g><g fill="#ff7a9c"><circle cx="82" cy="112" r="2.5" /><circle cx="64" cy="128" r="2.5" /></g></>
-    case 'vestido': return <><path d="M62 98 q13 12 26 0" stroke={o2} strokeWidth="4" fill="none" /><path d="M50 138 q25 8 50 0 l4 8 q-29 10 -58 0z" fill={o2} /><path d="M60 126 h30" stroke={o2} strokeWidth="3" /></>
+    case 'vestido': return <><path d="M62 98 q13 12 26 0" stroke={o2} strokeWidth="4" fill="none" />{skirt(126, 154, 33, o1, o2)}<path d="M55 126 h40" stroke={o2} strokeWidth="3.5" /></>
     case 'kimono': return <><path d="M62 98 l22 40" stroke="#fff" strokeWidth="5" /><path d="M88 98 l-22 40" stroke={o2} strokeWidth="5" /><rect x="50" y="124" width="50" height="9" fill="#ffd166" /></>
     case 'armadura': return <><path d="M60 98 q15 12 30 0 v8 q-15 12 -30 0z" fill="#c9cfe0" stroke={shade} /><path d="M52 112 h46 M52 126 h46" stroke={o2} strokeWidth="2.5" /><circle cx="75" cy="119" r="4" fill="#ffd166" /></>
     case 'camiseta': return <path d="M62 98 q13 10 26 0" fill="none" stroke={o2} strokeWidth="3" />
@@ -124,8 +136,8 @@ export function outfitLayer(c: TeamCharacter, o1: string, o2: string): ReactNode
     // prendas de mujer: blusa con cuello y botones, top corto con tirantes, vestido largo y falda plisada
     case 'blusa': return <><path d="M62 98 l13 12 l13 -12 l-5 -4 l-8 7 l-8 -7z" fill="#fff" opacity=".9" /><path d="M75 110 v26" stroke={o2} strokeWidth="1.5" /><g fill={o2}><circle cx="75" cy="118" r="1.5" /><circle cx="75" cy="126" r="1.5" /></g><path d="M52 136 q23 6 46 0" stroke={o2} strokeWidth="3" fill="none" /></>
     case 'top': return <><path d="M60 98 q15 16 30 0" stroke={o2} strokeWidth="5" fill="none" strokeLinecap="round" /><path d="M64 100 v-8 M86 100 v-8" stroke={o2} strokeWidth="3" /><path d="M56 124 q19 6 38 0" stroke={shade} strokeWidth="2" fill="none" /></>
-    case 'vestidoLargo': return <><path d="M62 98 q13 12 26 0" stroke={o2} strokeWidth="4" fill="none" /><path d="M54 120 q21 8 42 0 l10 30 q-31 12 -62 0z" fill={o2} /><path d="M58 122 h34" stroke="#fff" strokeWidth="2.5" opacity=".7" /><path d="M66 128 l-5 20 M75 130 v20 M84 128 l5 20" stroke={shade} strokeWidth="1.5" /></>
-    case 'falda': return <><path d="M62 99 q13 9 26 0" stroke="#fff" strokeWidth="4" fill="none" opacity=".85" /><path d="M52 122 h46 l8 22 q-31 10 -62 0z" fill={o2} /><path d="M60 124 l-4 20 M68 124 l-2 21 M75 124 v21 M82 124 l2 21 M90 124 l4 20" stroke={shade} strokeWidth="1.5" /></>
+    case 'vestidoLargo': return <><path d="M62 98 q13 12 26 0" stroke={o2} strokeWidth="4" fill="none" />{skirt(124, 162, 34, o1, o2)}<path d="M55 124 h40" stroke="#fff" strokeWidth="2.5" opacity=".7" /></>
+    case 'falda': return <><path d="M62 99 q13 9 26 0" stroke="#fff" strokeWidth="4" fill="none" opacity=".85" />{skirt(122, 148, 30, o1, o2)}<path d="M55 122 h40" stroke={o2} strokeWidth="3.5" /></>
     case 'santa': return <><path d="M62 98 q13 10 26 0" fill="none" stroke="#f4f1ea" strokeWidth="6" strokeLinecap="round" /><rect x="71" y="104" width="8" height="38" rx="3" fill="#f4f1ea" /><rect x="52" y="124" width="46" height="9" fill="#1d1d28" /><rect x="68" y="122" width="14" height="13" rx="2" fill="#ffd166" stroke="#a8842f" strokeWidth="1.2" /><rect x="72" y="126" width="6" height="5" fill="#1d1d28" /></>
     default: return null
   }
@@ -152,6 +164,8 @@ function BodyAvatar({ c, size, live, mode }: { c: TeamCharacter; size: number; l
   const armR = fem ? 'M92 104 q12 12 10 36 q-2 5 -8 3 q0 -14 -6 -28z' : 'M98 104 q14 12 12 38 q-3 6 -11 3 q0 -16 -7 -30z'
   const lx = mode === 'chibi' ? 51 : mode === 'plano' ? 54 : 52
   const sk2 = darken(c.skin, 0.86)
+  // con vestido o falda las piernas van al aire
+  const legFill = c.outfit === 'vestido' || c.outfit === 'vestidoLargo' || c.outfit === 'falda' ? c.skin : '#2b2f4a'
   const ey = kawaii ? 66 : mode === 'chibi' ? 62 : 63
   const blush = (c.face === 'rubor' ? 0.55 : 0.28)
   return (
@@ -174,7 +188,7 @@ function BodyAvatar({ c, size, live, mode }: { c: TeamCharacter; size: number; l
           </>
         ) : (
           <>
-            <rect x={fem ? 61 : 58} y="138" width={fem ? 12 : 14} height="22" rx="6" fill="#2b2f4a" {...S} /><rect x={fem ? 77 : 78} y="138" width={fem ? 12 : 14} height="22" rx="6" fill="#2b2f4a" {...S} />
+            <rect x={fem ? 61 : 58} y="138" width={fem ? 12 : 14} height="22" rx="6" fill={legFill} {...S} /><rect x={fem ? 77 : 78} y="138" width={fem ? 12 : 14} height="22" rx="6" fill={legFill} {...S} />
             <rect x={fem ? 56 : 53} y="156" width={fem ? 19 : 22} height="10" rx="5" fill="#f2f4ff" {...S} /><rect x="75" y="156" width={fem ? 19 : 22} height="10" rx="5" fill="#f2f4ff" {...S} />
             <rect x="67" y="90" width="16" height="14" rx="5" fill={sk2} {...S} />
             <path d={torso} fill={o1} {...S} />
