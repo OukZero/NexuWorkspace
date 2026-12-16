@@ -44,6 +44,22 @@ const FEM_GA: Band[] = [[28, 3, 12, 8], [31, 2, 13, 6], [33, 4, 11, 10]]
 const FEM_GA_SIDE: Band[] = [[28, 4, 13, 7], [32, 2, 14, 5], [34, 3, 13, 7]]
 const FEM_LASH = (xl: number, xr: number, y: number): ReactNode => <>{R(xl, y, 1, 1, OL)}{R(xr, y, 1, 1, OL)}</>
 
+/** Falda de vestido/falda en píxeles: filas que se ensanchan hasta el bajo; `y0` es la primera fila bajo la cintura. */
+const PX_SKIRT_ROWS: Record<string, number> = { vestido: 6, vestidoLargo: 10, falda: 5 }
+function PxSkirt({ L, y0, side }: { L: Look; y0: number; side: boolean }): ReactNode {
+  const n = PX_SKIRT_ROWS[L.c.outfit]
+  if (!n) return null
+  const rows: ReactNode[] = []
+  for (let i = 0; i < n; i++) {
+    const hw = (side ? 4 : 6) + Math.floor(i / (side ? 3 : 2))
+    const last = i === n - 1
+    const c = last ? L.o2 : L.o1
+    rows.push(<g key={i}>{R(16 - hw, y0 + i, hw * 2, 1, c)}{R(16 - hw, y0 + i, 1, 1, OL)}{R(16 + hw - 1, y0 + i, 1, 1, OL)}{last && R(16 - hw, y0 + i, hw * 2, 1, OL, 0.35)}</g>)
+    if (!side && i % 2 === 1 && !last) rows.push(<g key={`f${i}`}>{R(16, y0 + i, 1, 1, '#000', 0.14)}</g>)
+  }
+  return <>{rows}</>
+}
+
 function Leg({ x, w = 4, fill, toe = 0, side, L }: { x: number; w?: number; fill: string; toe?: number; side: 'l' | 'r'; L: Look }): ReactNode {
   if (L.f && w === 4) w = 3
   return (
@@ -154,6 +170,23 @@ function Outfit({ L }: { L: Look }): ReactNode {
           {R(15, 27, 2, 2, '#ffd166')}
         </>
       )
+    // prendas de mujer y otras que antes no se dibujaban en la plaza
+    case 'blusa':
+      return <>{R(13, 20, 2, 2, '#fff')}{R(17, 20, 2, 2, '#fff')}{R(15, 22, 2, 11, o2, 0.55)}</>
+    case 'top':
+      return <>{R(11, 28, 10, 5, L.skin)}{R(12, 20, 1, 2, o2)}{R(19, 20, 1, 2, o2)}{R(11, 28, 10, 1, OL)}</>
+    case 'vestido':
+      return <>{R(10, 26, 12, 1, o2)}{R(12, 28, 1, 5, '#000', 0.15)}{R(15, 28, 1, 5, '#000', 0.15)}{R(19, 28, 1, 5, '#000', 0.15)}</>
+    case 'vestidoLargo':
+      return <>{R(13, 20, 6, 1, o2)}{R(10, 26, 12, 1, o2)}{R(13, 28, 1, 5, '#000', 0.2)}{R(18, 28, 1, 5, '#000', 0.2)}</>
+    case 'falda':
+      return <>{R(10, 20, 12, 6, '#fff')}{R(10, 26, 12, 1, o2)}{R(12, 28, 1, 5, '#000', 0.18)}{R(15, 28, 1, 5, '#000', 0.18)}{R(19, 28, 1, 5, '#000', 0.18)}</>
+    case 'kimono':
+      return <>{R(13, 20, 1, 2, '#fff')}{R(14, 22, 1, 2, '#fff')}{R(15, 24, 2, 2, '#fff')}{R(18, 20, 1, 2, '#fff')}{R(17, 22, 1, 2, '#fff')}{R(10, 26, 12, 2, '#ffd166')}</>
+    case 'armadura':
+      return <>{R(11, 20, 10, 6, '#9aa3b8')}{R(15, 20, 2, 8, '#5d6577')}{R(11, 26, 10, 1, '#5d6577')}</>
+    case 'camiseta':
+      return <>{R(14, 20, 4, 1, o2)}{R(15, 21, 2, 1, o2)}</>
     default:
       return R(13, 20, 6, 1, o2)
   }
@@ -498,6 +531,22 @@ function GOutfit({ L }: { L: Look }): ReactNode {
           {R(17, 34, 2, 1, '#ffd166')}
         </>
       )
+    case 'blusa':
+      return <>{R(13, 28, 2, 2, '#fff')}{R(17, 28, 2, 2, '#fff')}{R(15, 30, 2, 7, o2, 0.55)}</>
+    case 'top':
+      return <>{R(12, 34, 8, 3, L.skin)}{R(12, 28, 1, 2, o2)}{R(19, 28, 1, 2, o2)}{R(12, 34, 8, 1, OL)}</>
+    case 'vestido':
+      return <>{R(11, 33, 10, 1, o2)}{R(13, 34, 1, 3, '#000', 0.15)}{R(16, 34, 1, 3, '#000', 0.15)}{R(19, 34, 1, 3, '#000', 0.15)}</>
+    case 'vestidoLargo':
+      return <>{R(14, 28, 4, 1, o2)}{R(11, 33, 10, 1, o2)}{R(14, 34, 1, 3, '#000', 0.2)}{R(18, 34, 1, 3, '#000', 0.2)}</>
+    case 'falda':
+      return <>{R(11, 28, 10, 5, '#fff')}{R(11, 33, 10, 1, o2)}{R(13, 34, 1, 3, '#000', 0.18)}{R(16, 34, 1, 3, '#000', 0.18)}{R(19, 34, 1, 3, '#000', 0.18)}</>
+    case 'kimono':
+      return <>{R(13, 28, 1, 2, '#fff')}{R(14, 30, 1, 2, '#fff')}{R(15, 32, 2, 1, '#fff')}{R(18, 28, 1, 2, '#fff')}{R(17, 30, 1, 2, '#fff')}{R(11, 33, 10, 2, '#ffd166')}</>
+    case 'armadura':
+      return <>{R(12, 28, 8, 5, '#9aa3b8')}{R(15, 28, 2, 7, '#5d6577')}{R(12, 33, 8, 1, '#5d6577')}</>
+    case 'camiseta':
+      return <>{R(14, 28, 4, 1, o2)}{R(15, 29, 2, 1, o2)}</>
     default:
       return R(14, 28, 4, 1, o2)
   }
@@ -726,6 +775,7 @@ export function GatherBody({ view, L }: { view: View; L: Look }): ReactNode {
           {view === 'd' && <GOutfit L={L} />}
         </>
       )}
+      <PxSkirt L={L} y0={36} side={side} />
       {L.belt && (
         <>
           {R(side ? 12 : 11, L.beltKind === 'ancho' ? 34 : 35, side ? 8 : 10, L.beltKind === 'ancho' ? 2 : 1, L.belt)}
@@ -765,6 +815,7 @@ export function PixelBody({ view, L }: { view: View; L: Look }): ReactNode {
           {view === 'd' && <Outfit L={L} />}
         </>
       )}
+      <PxSkirt L={L} y0={33} side={side} />
       {L.belt && (<>{R(side ? 12 : 10, 31, side ? 8 : 12, L.beltKind === 'ancho' ? 3 : 2, L.belt)}{view !== 'u' && L.beltKind !== 'fino' && R(15, 31, 2, L.beltKind === 'ancho' ? 3 : 2, '#e0c878')}</>)}
       {side ? <Arm x={14} side="r" L={L} /> : (<><Arm x={L.f ? 8 : 6} side="l" L={L} /><Arm x={L.f ? 21 : 22} side="r" L={L} /></>)}
       <Head view={view} L={L} />
