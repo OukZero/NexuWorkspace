@@ -1,6 +1,7 @@
 import { api } from '../../api'
 import { commit, getDb } from '../../db'
 import * as spotify from './service'
+import { getLyrics } from './lyrics'
 
 export function registerSpotifyIpc(): void {
   api('spotify:status', async () => {
@@ -16,12 +17,14 @@ export function registerSpotifyIpc(): void {
     s.spotifyClientId = id
     s.spotifyFocusUri = focus
     s.spotifyAuto = c.auto
+    if (c.lyricsBar !== undefined) s.spotifyLyricsBar = c.lyricsBar
     commit()
     return spotify.getStatus()
   })
   api('spotify:connect', () => spotify.connect())
   api('spotify:disconnect', () => spotify.disconnect())
   api('spotify:now', () => spotify.now())
+  api('spotify:lyrics', (title, artist, dur) => getLyrics(title, artist, dur))
   api('spotify:control', (a) => spotify.control(a))
   api('spotify:devices', () => spotify.listDevices())
   api('spotify:volume', (v) => spotify.setVolume(v))

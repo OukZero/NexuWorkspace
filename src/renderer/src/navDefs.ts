@@ -8,6 +8,7 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
   {
     title: 'Hoy',
     items: [
+      ['modules', '▣', 'Módulos'],
       ['today', '⌂', 'Inicio'],
       ['guide', '❓', 'Guía'],
       ['board', '▦', 'Tablero'],
@@ -18,8 +19,8 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
   {
     title: 'Tiempo',
     items: [
-      ['hours', '⏱', 'Horas'],
-      ['redmine', '✓', 'Redmine'],
+      ['hours', '⏱', 'Imputación de horas'],
+      ['redmine', '✓', 'Calendario Redmine'],
       ['dashboard', '▤', 'Productividad'],
       ['usage', '◔', 'Consumo IA']
     ]

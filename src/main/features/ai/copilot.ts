@@ -1,4 +1,5 @@
 // Ejecución del CLI de GitHub Copilot (`copilot -p --output-format json`) y lectura de su uso.
+import { execFile } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -74,6 +75,37 @@ export function buildInvocation(o: {
     usageFile,
     sessionId
   }
+}
+
+export interface CopilotStatus {
+  installed: boolean
+  version?: string
+  /** null = no se pudo saber (el CLI no ofrece un comando de estado) */
+  loggedIn: boolean | null
+}
+
+/** ¿Hay sesión iniciada? Se mira el archivo de configuración del CLI y las variables de token; es una estimación. */
+function copilotLoggedIn(): boolean | null {
+  if (process.env['COPILOT_GITHUB_TOKEN'] || process.env['GH_TOKEN'] || process.env['GITHUB_TOKEN']) return true
+  try {
+    const raw = fs.readFileSync(path.join(os.homedir(), '.copilot', 'config.json'), 'utf8')
+    // el archivo admite comentarios //; se buscan las claves sin analizar el JSON entero
+    if (/"(logged_in_users|last_logged_in_user)"\s*:\s*(\[\s*\{|\{)/.test(raw)) return true
+    return /"(logged_in_users|last_logged_in_user)"/.test(raw) ? false : null
+  } catch {
+    return null
+  }
+}
+
+/** Comprueba que el comando de Copilot existe (`--version`) y estima si hay sesión. */
+export function checkCopilot(cmd: string): Promise<CopilotStatus> {
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `& ${psq(cmd)} --version`], { timeout: 15000, windowsHide: true }, (err, stdout) => {
+      const version = String(stdout ?? '').split(/\r?\n/).find((l) => l.trim())?.trim()
+      if (err || !version) return resolve({ installed: false, loggedIn: null })
+      resolve({ installed: true, version, loggedIn: copilotLoggedIn() })
+    })
+  })
 }
 
 /** Lee (y borra) el archivo de uso de una ejecución; null si no se generó. */

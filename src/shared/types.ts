@@ -166,6 +166,17 @@ export interface RedmineLine {
   /** Cambios guardados a mano para esta línea y ese día. */
   draft?: RedmineDraft
   drafted?: boolean
+  /** Línea creada a mano (sin tarea de Nexu): sus horas se editan directamente. */
+  manual?: boolean
+}
+
+export interface RedmineManualLine {
+  id: string
+  project: string
+  issue: string
+  activity: string
+  hours: number
+  comment: string
 }
 
 /** Lo que el usuario corrige en una línea de la previsualización de Redmine; los campos que faltan usan el valor automático. */
@@ -679,6 +690,8 @@ export interface Settings {
   meetingRemindMin?: number
   spotifyFocusUri?: string
   spotifyAuto?: boolean
+  /** Letra en dos líneas bajo el reproductor de la barra superior (activada si no se dice lo contrario). */
+  spotifyLyricsBar?: boolean
   /** Dispositivo elegido para reproducir (id y nombre: el id cambia en el reproductor web, el nombre sirve de respaldo). */
   spotifyDeviceId?: string
   spotifyDeviceName?: string
@@ -700,6 +713,8 @@ export interface Settings {
   updateToken?: string
   /** Copia de la apariencia (temas, tipografía, menú…); la interfaz la valida al leerla. */
   appearance?: Record<string, unknown>
+  /** Perfil de uso elegido (qué módulos se muestran), módulos extra activados a mano y si se pregunta al abrir. */
+  profile?: { mode?: string; extras?: string[]; ask?: boolean }
 }
 
 export interface TelegramStatus {
@@ -852,6 +867,11 @@ export interface SpotifyNow {
   device?: string
   /** Volumen del dispositivo (0-100); no viene si el dispositivo no permite cambiarlo desde la API. */
   volume?: number
+}
+/** Letra de una canción: sincronizada (tiempo en ms por línea) o, si no existe, texto plano. */
+export interface SpotifyLyrics {
+  synced?: { t: number; text: string }[]
+  plain?: string
 }
 export type SpotifyAction = 'play' | 'pause' | 'next' | 'prev' | 'focus'
 /** Dispositivo en el que puede sonar Spotify (este equipo, el móvil, un altavoz…). */
@@ -1133,6 +1153,8 @@ export interface DB {
   commands?: string[]
   /** Cambios a mano en la imputación de Redmine, por día y por línea (se quitan al imputar). */
   rmDrafts?: Record<string, Record<string, RedmineDraft>>
+  /** Imputaciones manuales pendientes por día (no vienen del timer). */
+  rmManual?: Record<string, RedmineManualLine[]>
   limits?: RateLimits
   heartbeat?: number
   lastDailyDay?: string
@@ -1404,6 +1426,8 @@ export interface IpcChannels {
   'mini:hide': { args: []; ret: void } // oculta la ventana flotante hasta la próxima vez que se minimice la principal
   'claude:login': { args: []; ret: void }
   'claude:install': { args: []; ret: void } // terminal con el instalador oficial de Claude Code
+  'copilot:status': { args: []; ret: { installed: boolean; version?: string; loggedIn: boolean | null } } // ¿existe el CLI y hay sesión?
+  'copilot:login': { args: []; ret: void } // terminal con `copilot login`
   'claude:open': { args: [string]; ret: void }
   'vscode:open': { args: [string]; ret: void }
   'chat:send': { args: [string, string, Attachment[]?, ChatContext?]; ret: true }
@@ -1539,10 +1563,12 @@ export interface IpcChannels {
   'fintoc:refresh': { args: [string]; ret: FintocRefreshResult }
   'fintoc:movements': { args: [FintocMovementsQuery]; ret: FintocMovements }
   'spotify:status': { args: []; ret: SpotifyStatus }
-  'spotify:save': { args: [{ clientId: string; focusUri: string; auto: boolean }]; ret: SpotifyStatus }
+  'spotify:save': { args: [{ clientId: string; focusUri: string; auto: boolean; lyricsBar?: boolean }]; ret: SpotifyStatus }
   'spotify:connect': { args: []; ret: SpotifyStatus }
   'spotify:disconnect': { args: []; ret: SpotifyStatus }
   'spotify:now': { args: []; ret: SpotifyNow | null }
+  /** Letra de la canción (título, artista, duración en ms); null si no se encuentra. */
+  'spotify:lyrics': { args: [string, string, number?]; ret: SpotifyLyrics | null }
   'spotify:control': { args: [SpotifyAction]; ret: void }
   'spotify:devices': { args: []; ret: SpotifyDevice[] }
   'spotify:volume': { args: [number]; ret: void } // volumen 0-100 del dispositivo activo
@@ -1556,6 +1582,8 @@ export interface IpcChannels {
   'spotify:play': { args: [string]; ret: void }
   /** Añade una canción (spotify:track:…) a la cola. */
   'spotify:queue': { args: [string]; ret: void }
+  'redmine:manualAdd': { args: [string, Omit<RedmineManualLine, 'id'>]; ret: void } // día y línea nueva
+  'redmine:manualDel': { args: [string, string]; ret: void } // día e id
   'redmine:login': { args: []; ret: void }
   'redmine:days': { args: [string, string]; ret: RedmineDay[] }
   'redmine:send': { args: [string, string[], Record<string, number>, Record<string, string>?]; ret: RedmineResult }

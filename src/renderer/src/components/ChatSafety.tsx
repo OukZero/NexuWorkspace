@@ -6,6 +6,7 @@ import type { CheckDef, CheckResult } from '../../../shared/types'
 import { profilesOf } from '../../../shared/templates'
 import { useDB } from '../store'
 import { useUi } from '../ui'
+import { G } from './glyphs'
 import { Menu } from './Menu'
 import { Select } from './Select'
 
@@ -134,7 +135,7 @@ export function ChecksButton({ taskId, convId }: { taskId: string; convId: strin
   return (
     <>
       <Menu
-        trigger={busy ? `⟳ ${busy}…` : '▶ Probar'}
+        trigger={busy ? <>⟳ {busy}…</> : <><G n="play" size={13} /> Probar</>}
         title="Ejecuta las pruebas, la compilación o el lint del proyecto"
         items={defs.map((d) => ({ label: d.name, icon: '▶', hint: d.cmd, disabled: !!busy, onSelect: () => void run(d.name) }))}
       />

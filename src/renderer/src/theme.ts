@@ -2,6 +2,7 @@
 // Todo vive en un solo objeto `Appearance`: tema (día/noche/estilos/colores propios), acento, tipografía, forma,
 // movimiento, burbujas del chat, resaltado de código, tema por horario, menú lateral y color por proyecto.
 import { useSyncExternalStore } from 'react'
+import { moduleOn } from './modes'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type Density = 'comfortable' | 'compact'
@@ -420,7 +421,7 @@ const DEFAULT_LOOK: Look = {
   radius: 'soft', shadow: 1, bubbles: 'solid', syntax: 'auto'
 }
 /** Secciones fijas en la barra superior por defecto; el resto va en el botón «+». */
-export const DEFAULT_PINNED = ['today', 'guide', 'board', 'chat', 'hours', 'notes', 'meetings', 'groups', 'social']
+export const DEFAULT_PINNED = ['modules', 'today', 'guide', 'board', 'chat', 'hours', 'notes', 'meetings', 'groups', 'social']
 
 export const DEFAULT_APPEARANCE: Appearance = {
   ...DEFAULT_LOOK,
@@ -894,7 +895,7 @@ export function navOrder<T extends { id: string }>(items: T[], includeHidden = f
     const i = order.indexOf(id)
     return i < 0 ? 1000 + items.findIndex((x) => x.id === id) : i
   }
-  return [...items].filter((x) => includeHidden || !A.nav.hidden.includes(x.id)).sort((a, b) => rank(a.id) - rank(b.id))
+  return [...items].filter((x) => includeHidden || (!A.nav.hidden.includes(x.id) && moduleOn(x.id))).sort((a, b) => rank(a.id) - rank(b.id))
 }
 
 /** Aplica la apariencia antes del primer pintado y la mantiene sincronizada entre ventanas. */

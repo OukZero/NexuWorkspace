@@ -20,6 +20,7 @@ const SETUP: Step[] = [
   { title: 'Tu jornada', items: ['Horas objetivo por día, pausa por inactividad y recordatorios', 'Qué se abre al hacer click en una tarea y el prompt inicial'], go: 'settings', tab: 'general' },
   { title: 'Apariencia', items: ['Tema, colores y tipografía', 'Orden del menú y qué secciones se ven'], go: 'settings', tab: 'apariencia' },
   { title: 'Chat e IA', items: ['Necesitas Claude Code (o Copilot) instalado y con sesión iniciada en tu equipo', 'Elige proveedor, modelo y qué comandos puede ejecutar sin preguntar'], go: 'settings', tab: 'ia' },
+  { title: 'Skills', items: ['Capacidades extra de Claude: probar la interfaz en un navegador, diseño, MCP, documentos…', 'Instala las recomendadas con un click; Claude las usa solo cuando hacen falta'], go: 'settings', tab: 'skills' },
   { title: 'Integraciones', items: ['Redmine: dirección y actividad por defecto', 'GitHub: token opcional para issues y PR', 'Telegram, Spotify y calendario de Outlook, solo si los usas'], go: 'settings', tab: 'integraciones' },
   { title: 'Sistema y datos', items: ['Terminal, bandeja e inicio con Windows', 'Exporta o haz copias de seguridad de tus datos'], go: 'settings', tab: 'sistema' }
 ]

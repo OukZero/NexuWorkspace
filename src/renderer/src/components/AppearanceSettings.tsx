@@ -107,7 +107,27 @@ const SEC_ICONS: Record<string, string> = {
 }
 
 /** Sección de Apariencia con el aspecto de una tarjeta de Ajustes: icono, título y subtítulo. */
+const SEC_PART: Record<string, string> = {
+  Tema: 'apariencia',
+  Fondo: 'apariencia',
+  'Acento y colores': 'apariencia',
+  'Mis temas': 'apariencia',
+  'Cambio de tema': 'apariencia',
+  'Tipografía': 'interfaz',
+  'Forma y densidad': 'interfaz',
+  'Menú lateral y ventana': 'interfaz',
+  'Animaciones y sonido': 'efectos',
+  'Acompañante': 'personaje',
+  'Chat y código': 'interfaz',
+  'Disposiciones': 'interfaz',
+  'Menú superior': 'interfaz',
+  'Color por proyecto y cliente': 'interfaz',
+  'Mi personaje': 'personaje'
+}
+let curPart = 'apariencia'
+
 function Sec({ icon, title, sub, children }: { icon: string; title: string; sub?: string; children: ReactNode }): ReactNode {
+  if (SEC_PART[title] && SEC_PART[title] !== curPart) return null
   return (
     <section className="set-card">
       <header className="set-card-h">
@@ -144,7 +164,8 @@ function download(name: string, text: string): void {
 const slug = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tema'
 
 /** Pantalla «Apariencia»: todo se aplica al instante y se guarda solo (también en las copias de seguridad). */
-export function AppearanceSettings(): ReactNode {
+export function AppearanceSettings({ part = 'apariencia' }: { part?: string }): ReactNode {
+  curPart = part
   const a = useAppearance()
   const db = useDB()
   const ui = useUi()
@@ -374,7 +395,7 @@ export function AppearanceSettings(): ReactNode {
       </Sec>
 
       {/* ---------------- forma ---------------- */}
-      <Sec icon="forma" title="Forma y movimiento" sub="Esquinas, sombras, densidad y animaciones">
+      <Sec icon="forma" title="Forma y densidad" sub="Esquinas, sombras y espaciado">
       <div className="ap-row">
         <label>Esquinas</label>
         <Seg<Radius> label="Esquinas" value={a.radius} onChange={(radius) => update({ radius })} options={[['sharp', 'Rectas'], ['soft', 'Suaves'], ['round', 'Redondas']]} />
@@ -387,8 +408,11 @@ export function AppearanceSettings(): ReactNode {
         <label>Densidad</label>
         <Seg<Density> label="Densidad" value={a.density} onChange={(density) => update({ density })} options={[['comfortable', 'Cómoda'], ['compact', 'Compacta']]} />
       </div>
+      </Sec>
+
+      <Sec icon="cambio" title="Animaciones y sonido" sub="Movimiento, sonidos, fondo animado y eventos del calendario">
       <label className="tpl-check">
-        <input type="checkbox" style={{ width: 'auto' }} checked={a.motion} onChange={(e) => update({ motion: e.target.checked })} />
+        <input type="checkbox" style={{ width: 'auto' }} checked={a.motion}onChange={(e) => update({ motion: e.target.checked })} />
         Animaciones y transiciones (desactívalas si te cansan o para mayor rendimiento)
       </label>
       <label className="tpl-check">
@@ -425,6 +449,9 @@ export function AppearanceSettings(): ReactNode {
           {SEASONS.map((s) => <option key={s.id} value={s.id}>{s.emoji} {s.name}</option>)}
         </select>
       </div>
+      </Sec>
+
+      <Sec icon="menu" title="Acompañante" sub="Personaje que te acompaña en una esquina de la ventana">
       <label className="tpl-check">
         <input type="checkbox" style={{ width: 'auto' }} checked={a.companion} onChange={(e) => update({ companion: e.target.checked })} />
         Personaje acompañante siempre visible
@@ -446,6 +473,9 @@ export function AppearanceSettings(): ReactNode {
           </div>
         </>
       )}
+      </Sec>
+
+      <Sec icon="disp" title="Menú lateral y ventana" sub="Dónde va el menú y qué pasa al minimizar">
       <div className="ap-row">
         <label>Menú lateral</label>
         <Seg<Appearance['dock']> label="Menú lateral" value={a.dock} onChange={(dock) => update({ dock })} options={[['left', 'Fijo a la izquierda'], ['right', 'Barra derecha que se esconde']]} />

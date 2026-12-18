@@ -66,6 +66,8 @@ export function registerTimeIpc(): void {
   })
 
   api('redmine:lines', (day) => redmine.lines(day))
+  api('redmine:manualAdd', (day, l) => redmine.manualAdd(day, l))
+  api('redmine:manualDel', (day, id) => redmine.manualDel(day, id))
   api('redmine:draft', (day, key, draft) => redmine.saveDraft(day, key, draft))
   api('redmine:aiComment', (day, key) => redmine.aiComment(day, key))
   api('redmine:login', () => redmine.openLogin())

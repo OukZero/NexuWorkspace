@@ -836,7 +836,11 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
       const m = missing
         ? { ...sysMsg('Claude Code no está instalado en este equipo (o no está en el PATH). Instálalo con un clic y vuelve a reintentar el mensaje.'), action: 'install' as const }
         : sysMsg(spawnErr?.message || err.trim() || `${name} terminó con código ${code}. ¿Responde "${cmd} --version" en PowerShell?${hint}`)
-      if (provider === 'copilot') delete m.action // el botón de inicio de sesión es de Claude (claude auth login)
+      // con Copilot el botón de inicio de sesión abre `copilot login` (lo decide el chat según el proveedor); «install» es solo de Claude
+      if (provider === 'copilot') {
+        if (m.action === 'install') delete m.action
+        else if (/not logged in|authenticat|login|credentials|token/i.test(`${err} ${spawnErr?.message ?? ''}`)) m.action = 'login'
+      }
       chat.messages.push(m)
       failed = m.text
     } else {

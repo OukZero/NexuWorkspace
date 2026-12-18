@@ -707,7 +707,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
         }
         const struck = view.from !== null && view.hit !== null
         const fxOn = view.at ?? view.hit ?? view.heal ?? view.by
-        const undoButton = m.draft.size > 0 && <button className="duel-back" onClick={undo}>← Rehacer la elección anterior</button>
+        const undoButton = m.draft.size > 0 && <button className="btn sm duel-back" onClick={undo}>← Rehacer la elección anterior</button>
         return (
           <div className="duel" role="dialog" aria-label="Combate">
             <div className={`duel-field ${WINTER_SCENE}${doubles ? ' doubles' : ''}${struck ? ' striking' : ''}${struck && view.strong ? ' quake' : ''}`}>
@@ -782,7 +782,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
                       )
                     })}
                   </div>
-                  <button className="duel-back" onClick={() => patch({ menu: 'main' })}>← Volver</button>
+                  <button className="btn sm duel-back" onClick={() => patch({ menu: 'main' })}>← Volver</button>
                 </div>
               )}
               {view.menu === 'target' && (
@@ -799,7 +799,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
                       </button>
                     )
                   })}
-                  <button className="duel-back" onClick={() => patch({ menu: 'moves' })}>← Volver</button>
+                  <button className="btn sm duel-back" onClick={() => patch({ menu: 'moves' })}>← Volver</button>
                 </div>
               )}
               {view.menu === 'team' && (
@@ -828,7 +828,7 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
                       )
                     })}
                   </div>
-                  {!forced ? <button className="duel-back" onClick={() => patch({ menu: 'main' })}>← Volver</button> : undoButton}
+                  {!forced ? <button className="btn sm duel-back" onClick={() => patch({ menu: 'main' })}>← Volver</button> : undoButton}
                 </div>
               )}
               {info && infoPanel(shown(slot), rival)}

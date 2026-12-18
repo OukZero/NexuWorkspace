@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CommandPolicy, MiniFormat, OpenMode, Provider, Settings, SummaryMode, TerminalKind, TerminalMode } from '../../../shared/types'
 import { NO_COPILOT, providerName } from '../../../shared/provider'
@@ -14,18 +14,55 @@ import { ProfilesEditor, TaskTemplatesEditor } from './ListEditors'
 import { UpdateCard } from './UpdateCard'
 import { MeetingsStorageSettings } from './MeetingsStorageSettings'
 import { AppearanceSettings } from './AppearanceSettings'
+import { SkillsWindow } from './SkillsWindow'
 import { ALL_CONTEXT, CONTEXT_HINT, CONTEXT_LABEL, DEFAULT_CONTEXT, profilesOf, taskTemplatesOf, templatesOf } from '../../../shared/templates'
 
-type Tab = 'general' | 'apariencia' | 'ia' | 'integraciones' | 'sistema' | 'datos'
+type Tab = 'general' | 'apariencia' | 'interfaz' | 'efectos' | 'personaje' | 'ia' | 'prompts' | 'skills' | 'permisos' | 'reuniones' | 'integraciones' | 'apps' | 'sistema' | 'datos'
 
-const TABS: { id: Tab; label: string; hint: string }[] = [
-  { id: 'general', label: 'General', hint: 'Jornada, avisos y qué pasa al abrir una tarea' },
-  { id: 'apariencia', label: 'Apariencia', hint: 'Temas, colores, tipografía, menú y colores por proyecto' },
-  { id: 'ia', label: 'Chat e IA', hint: 'Claude, Copilot, permisos de comandos y contexto' },
-  { id: 'integraciones', label: 'Integraciones', hint: 'Redmine, git, Telegram, Spotify y calendario' },
-  { id: 'sistema', label: 'Sistema', hint: 'Terminal, bandeja e inicio con Windows' },
+const TABS: { id: Tab; label: string; hint: string; group?: string }[] = [
+  { id: 'general', label: 'General', hint: 'Jornada, avisos y qué pasa al abrir una tarea', group: 'Tu trabajo' },
+  { id: 'reuniones', label: 'Reuniones', hint: 'Grabación y transcripción local de reuniones' },
+  { id: 'apariencia', label: 'Tema y color', hint: 'Modo, estilo, fondo, acento y tus temas guardados', group: 'Personalización' },
+  { id: 'interfaz', label: 'Interfaz', hint: 'Tipografía, formas, menú, disposiciones y color por proyecto' },
+  { id: 'efectos', label: 'Animación y sonido', hint: 'Movimiento, sonidos, fondo animado y eventos del calendario' },
+  { id: 'personaje', label: 'Personaje', hint: 'Tu avatar y tu acompañante' },
+  { id: 'ia', label: 'Chat e IA', hint: 'Proveedores, límites de la cuenta y contexto de los chats', group: 'Inteligencia artificial' },
+  { id: 'prompts', label: 'Prompts y agentes', hint: 'Plantillas, perfiles, skills y tareas tipo' },
+  { id: 'skills', label: 'Skills', hint: 'Capacidades extra de Claude: las que ya tienes y el catálogo oficial de Anthropic' },
+  { id: 'permisos', label: 'Permisos', hint: 'Qué pueden ejecutar Claude y Copilot sin preguntar' },
+  { id: 'integraciones', label: 'Redmine y Git', hint: 'Redmine, git y GitHub', group: 'Conexiones' },
+  { id: 'apps', label: 'Apps conectadas', hint: 'Telegram, Spotify y calendario de Outlook' },
+  { id: 'sistema', label: 'Sistema', hint: 'Cuenta, terminal, bandeja e inicio con Windows', group: 'Equipo' },
   { id: 'datos', label: 'Tus datos', hint: 'Exportar, importar y copias de seguridad' }
 ]
+
+// En qué pestaña va cada tarjeta (las que no figuran aquí se ven siempre dentro de su bloque).
+const CARD_TAB: Record<string, Tab> = {
+  'Jornada y avisos': 'general',
+  'Al abrir una tarea': 'general',
+  'Reuniones': 'reuniones',
+  'Proveedores de IA': 'ia',
+  'Límites de la cuenta': 'ia',
+  'Contexto automático': 'ia',
+  'Contexto de los chats': 'ia',
+  'Prompt inicial': 'prompts',
+  'Plantillas de prompts': 'prompts',
+  'Perfiles de agente': 'prompts',
+  'Tareas tipo': 'prompts',
+  'Revisión de código': 'prompts',
+  'Permisos de comandos': 'permisos',
+  'Redmine': 'integraciones',
+  'Git y GitHub': 'integraciones',
+  'Telegram': 'apps',
+  'Spotify': 'apps',
+  'Calendario de Outlook': 'apps'
+}
+let curTab: Tab = 'general'
+const inBlock = (t: Tab, b: 'general' | 'ia' | 'integraciones'): boolean =>
+  b === 'general' ? t === 'general' || t === 'prompts'
+  : b === 'ia' ? ['ia', 'prompts', 'permisos', 'reuniones'].includes(t)
+  : t === 'integraciones' || t === 'apps'
+const LOOK_TABS: Tab[] = ['apariencia', 'interfaz', 'efectos', 'personaje']
 
 // Fuera del componente: al cambiar de pantalla lo escrito sin guardar se conserva hasta guardar o descartar.
 let draft: Settings | null = null
@@ -50,7 +87,15 @@ const ICONS: Record<string, string> = {
   telegram: 'M21 4L3 11l6 2.2L11.5 20l3.2-4.2 4.8 3.7z M9 13.2l4.5-3.2',
   spotify: 'M9 18V6l10-2v12 M9 18a2.5 2.5 0 1 1-2-2.4 M19 16a2.5 2.5 0 1 1-2-2.4',
   calendario: 'M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4',
-  card: 'M5 5h14v14H5z M9 9h6M9 13h6'
+  card: 'M5 5h14v14H5z M9 9h6M9 13h6',
+  interfaz: 'M4 5h16v14H4z M4 9h16 M9 9v10',
+  efectos: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z',
+  personaje: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 3.6-7 8-7s8 3 8 7',
+  skills: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  prompts: 'M5 4h14v12H9l-4 4z M9 8h6M9 12h4',
+  permisos: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4',
+  reuniones: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v4',
+  apps: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z'
 }
 function Icon({ n, size = 16 }: { n: string; size?: number }): ReactNode {
   return (
@@ -62,6 +107,7 @@ function Icon({ n, size = 16 }: { n: string; size?: number }): ReactNode {
 
 /** Tarjeta de sección: icono + título + subtítulo (+ insignia) y los campos debajo. */
 function Card({ icon = 'card', title, sub, badge, tone, children }: { icon?: string; title: string; sub?: string; badge?: string; tone?: 'ok' | 'warn'; children: ReactNode }): ReactNode {
+  if (CARD_TAB[title] && CARD_TAB[title] !== curTab) return null
   return (
     <section className="set-card">
       <header className="set-card-h">
@@ -255,6 +301,7 @@ export function SettingsView(): ReactNode {
   }
 
   const cur = TABS.find((t) => t.id === tab)!
+  curTab = tab
 
   return (
     <>
@@ -262,10 +309,13 @@ export function SettingsView(): ReactNode {
         <nav className="settings-nav" aria-label="Secciones de ajustes">
           <div className="settings-tabs">
             {TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-                <Icon n={t.id} />
-                {t.label}
-              </button>
+              <Fragment key={t.id}>
+                {t.group && <div className="settings-group">{t.group}</div>}
+                <button className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+                  <Icon n={t.id} />
+                  {t.label}
+                </button>
+              </Fragment>
             ))}
           </div>
           <div className="settings-foot">Todo se guarda localmente</div>
@@ -274,9 +324,10 @@ export function SettingsView(): ReactNode {
           <h2 className="settings-title">{cur.label}</h2>
           <div className="settings-hint">{cur.hint}</div>
 
-          {tab === 'apariencia' && <AppearanceSettings />}
+          {LOOK_TABS.includes(tab) && <AppearanceSettings part={tab} />}
+          {tab === 'skills' && <SkillsWindow embedded />}
 
-          {tab === 'general' && (
+          {inBlock(tab, 'general') && (
             <>
             <Card icon="general" title="Jornada y avisos" sub="Horas objetivo, inactividad y recordatorios">
             <div className="grid2">
@@ -343,7 +394,7 @@ export function SettingsView(): ReactNode {
             </>
           )}
 
-          {tab === 'ia' && (
+          {inBlock(tab, 'ia') && (
             <>
             <Card
               icon="ia"
@@ -486,19 +537,6 @@ export function SettingsView(): ReactNode {
 
             </div>
             </Card>
-            <Card icon="integraciones" title="Skills" sub="Capacidades extra de Claude">
-            <div className="grid2">
-              <div style={wide}>
-                <div className="meta" style={{ marginBottom: 8 }}>
-                  Capacidades extra de Claude publicadas por Anthropic (documentos, diseño, pruebas…). Se administran en una ventana aparte.
-                </div>
-                <button className="btn" disabled={(s.defaultProvider ?? 'claude') === 'copilot'} title={(s.defaultProvider ?? 'claude') === 'copilot' ? NO_COPILOT : undefined} onClick={() => void window.api.call('window:skills')}>
-                  Abrir catálogo de skills
-                </button>
-              </div>
-
-            </div>
-            </Card>
             <Card icon="card" title="Tareas tipo" sub="Plantillas que rellenan una tarea nueva">
             <div className="grid2">
               <div style={wide}>
@@ -616,16 +654,16 @@ export function SettingsView(): ReactNode {
             </>
           )}
 
-          {tab === 'integraciones' && (
+          {inBlock(tab, 'integraciones') && (
             <>
               <div className="meta" style={{ marginBottom: 14 }}>
-                Redmine y Git se guardan con el botón «Guardar» de abajo; Telegram, Spotify y el calendario tienen cada uno el suyo.
+                {tab === 'apps' ? 'Telegram, Spotify y el calendario tienen cada uno su propio botón de guardar.' : 'Redmine y Git se guardan con el botón «Guardar» de abajo.'}
               </div>
               <Card icon="integraciones" title="Redmine" sub="Dirección y actividad por defecto">
               <div className="grid2">
                 <div>
                   <label>Dirección de Redmine</label>
-                  <input value={s.redmineUrl} placeholder="https://redmine.tuempresa.com" onChange={(e) => set('redmineUrl', e.target.value)} />
+                  <input value={s.redmineUrl} readOnly title="Dirección fija" />
                 </div>
                 <div>
                   <label>Actividad por defecto</label>
@@ -786,7 +824,7 @@ export function SettingsView(): ReactNode {
             </>
           )}
 
-          {tab !== 'datos' && tab !== 'apariencia' && (
+          {tab !== 'datos' && tab !== 'skills' && !LOOK_TABS.includes(tab) && (
             <div className={'settings-bar' + (dirty ? ' dirty' : '')} role="region" aria-label="Guardar ajustes">
               <span className="settings-bar-t">
                 {dirty ? (

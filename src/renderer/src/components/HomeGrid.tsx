@@ -25,16 +25,18 @@ const RANGES: [string, string][] = [['7', '7 días'], ['14', '14 días'], ['30',
 const METRICS: [string, string][] = [['today', 'Horas hoy'], ['week', 'Horas semana'], ['month', 'Horas mes'], ['open', 'Tareas abiertas'], ['done', 'Hechas hoy']]
 
 export const DEFAULT_LAYOUT: WItem[] = [
+  // lo esencial arriba: tarea en foco con su timer, consumo de IA y las tareas; el resto, debajo
   { id: 'focus', type: 'focus', x: 0, y: 0, w: 8, h: 4 },
-  { id: 'day', type: 'day', x: 8, y: 0, w: 4, h: 4 },
-  { id: 'line', type: 'line', x: 0, y: 4, w: 12, h: 3 },
-  { id: 'tasks', type: 'tasks', x: 0, y: 7, w: 12, h: 4 },
-  { id: 'ai', type: 'ai', x: 0, y: 11, w: 4, h: 3 },
-  { id: 'week', type: 'week', x: 4, y: 11, w: 4, h: 3 },
-  { id: 'git', type: 'git', x: 8, y: 11, w: 4, h: 3 },
+  { id: 'ai', type: 'ai', x: 8, y: 0, w: 4, h: 4 },
+  { id: 'tasks', type: 'tasks', x: 0, y: 4, w: 12, h: 5 },
+  { id: 'day', type: 'day', x: 0, y: 9, w: 4, h: 3 },
+  { id: 'week', type: 'week', x: 4, y: 9, w: 4, h: 3 },
+  { id: 'git', type: 'git', x: 8, y: 9, w: 4, h: 3 },
+  { id: 'line', type: 'line', x: 0, y: 12, w: 12, h: 3 },
 ]
 
-const KEY = 'homeLayout'
+// versión nueva de la clave: así el diseño por defecto actualizado sustituye al anterior guardado
+const KEY = 'homeLayout2'
 export function loadLayout(): WItem[] {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null') as WItem[] | null

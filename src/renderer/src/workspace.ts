@@ -36,7 +36,7 @@ export const KIND_LABEL: Record<PaneKind, string> = {
   panel: 'Inicio',
   tasks: 'Tareas de hoy',
   board: 'Tablero',
-  hours: 'Horas',
+  hours: 'Imputación de horas',
   notes: 'Notas',
   music: 'Música',
   whatsapp: 'WhatsApp',

@@ -15,6 +15,7 @@ export function SpotifySettings({ card }: { card?: boolean }): ReactNode {
   const [clientId, setClientId] = useState(s.spotifyClientId ?? '')
   const [focusUri, setFocusUri] = useState(s.spotifyFocusUri ?? '')
   const [auto, setAuto] = useState(!!s.spotifyAuto)
+  const [lyricsBar, setLyricsBar] = useState(s.spotifyLyricsBar !== false)
   const [st, setSt] = useState<SpotifyStatus | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -23,7 +24,7 @@ export function SpotifySettings({ card }: { card?: boolean }): ReactNode {
   }, [])
 
   const save = async (): Promise<SpotifyStatus | undefined> => {
-    const r = await ui.run('spotify:save', { clientId, focusUri, auto })
+    const r = await ui.run('spotify:save', { clientId, focusUri, auto, lyricsBar })
     if (r) {
       setSt(r)
       setSpotifyStatus(r)
@@ -79,6 +80,10 @@ export function SpotifySettings({ card }: { card?: boolean }): ReactNode {
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           Pomodoro: reproducir al empezar el foco y pausar en los descansos
         </label>
+        <label className="mu-check">
+          <input type="checkbox" checked={lyricsBar} onChange={(e) => setLyricsBar(e.target.checked)} />
+          Mostrar la letra en dos líneas bajo el reproductor de la barra superior
+        </label>
         <div className="mu-hr" />
         <div className="mu-cfg-btns">
           <button className="btn sm" onClick={() => void save().then((r) => r && ui.toast('Spotify guardado'))}>
@@ -122,6 +127,12 @@ export function SpotifySettings({ card }: { card?: boolean }): ReactNode {
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', color: 'var(--text)' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={auto} onChange={(e) => setAuto(e.target.checked)} />
             Con el pomodoro: reproducir al empezar el foco y pausar en los descansos
+          </label>
+        </div>
+        <div style={{ gridColumn: 'span 2' }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', color: 'var(--text)' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={lyricsBar} onChange={(e) => setLyricsBar(e.target.checked)} />
+            Mostrar la letra en dos líneas bajo el reproductor de la barra superior
           </label>
         </div>
       </div>

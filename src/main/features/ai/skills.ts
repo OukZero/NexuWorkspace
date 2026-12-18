@@ -113,7 +113,14 @@ export function removeSkill(name: string): string {
 export const RECOMMENDED: Record<string, string> = {
   'webapp-testing': 'Probar la interfaz con un navegador y comprobar que los cambios funcionan',
   'frontend-design': 'Diseño visual más cuidado al crear o cambiar pantallas',
-  'skill-creator': 'Crear y mejorar tus propias skills'
+  'skill-creator': 'Crear y mejorar tus propias skills',
+  'mcp-builder': 'Crear servidores MCP para conectar Claude con APIs y herramientas propias',
+  'web-artifacts-builder': 'Prototipar interfaces con React, Tailwind y shadcn/ui',
+  'theme-factory': 'Paletas y temas visuales coherentes para la interfaz',
+  'doc-coauthoring': 'Redactar documentación técnica y especificaciones junto a Claude',
+  docx: 'Crear y editar documentos de Word (informes, entregables)',
+  pdf: 'Leer, rellenar y generar archivos PDF',
+  xlsx: 'Crear y editar hojas de cálculo de Excel'
 }
 
 /** Recomendadas que aún no están instaladas (solo mira el disco: funciona sin conexión). */

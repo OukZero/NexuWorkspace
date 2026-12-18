@@ -246,7 +246,7 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
   )
 
   const focusEl = (
-        <section className="bc hm-focus">
+        <section className="bc hm-focus hm-hero">
           <div className="hm-focus-h">
             <div className="eyebrow">Enfoque ahora</div>
             {focusOptions.length > 1 && (
@@ -254,13 +254,14 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
             )}
           </div>
           {focus ? (
-            <>
+            <div className="hm-hero-body">
               <div className="hm-ring">
-                <Ring value={ringVal} size={220} stroke={14}>
+                <Ring value={ringVal} size={132} stroke={10}>
                   <b>{ringMain}</b>
                   <small>{ringSub}</small>
                 </Ring>
               </div>
+              <div className="hm-hero-info">
               <h2 title="Ver el detalle de la tarea" onClick={() => ui.viewTask(focus.id)}>
                 {focus.title}
               </h2>
@@ -280,20 +281,20 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
                 {focus.client && <span className="tag">{focus.client}</span>}
               </div>
               <div className="hm-btns">
-                <button className="btn p wide" onClick={() => ui.openChat(focus.id)}>
-                  <G n="chat" size={15} /> Abrir chat
-                </button>
                 {isRunning ? (
-                  <button className="btn" onClick={() => void ui.run('timer:pause')}>
-                    <G n="pause" size={14} /> Pausar
+                  <button className="btn p wide" onClick={() => void ui.run('timer:pause')}>
+                    <G n="pause" size={15} /> Pausar timer
                   </button>
                 ) : (
-                  <button className="btn" onClick={() => void (db.paused === focus.id ? ui.run('timer:resume') : ui.run('timer:start', focus.id))}>
-                    <G n="play" size={14} /> {db.paused === focus.id ? 'Reanudar' : 'Iniciar'}
+                  <button className="btn p wide" onClick={() => void (db.paused === focus.id ? ui.run('timer:resume') : ui.run('timer:start', focus.id))}>
+                    <G n="play" size={15} /> {db.paused === focus.id ? 'Reanudar timer' : 'Iniciar timer'}
                   </button>
                 )}
                 <button className="btn" disabled={!run} onClick={() => void ui.run('timer:stop')}>
                   <G n="stop" size={14} /> Detener
+                </button>
+                <button className="btn" onClick={() => ui.openChat(focus.id)}>
+                  <G n="chat" size={15} /> Chat
                 </button>
                 <button className="btn" disabled={!folder} title={folder ? undefined : 'Asigna una carpeta a la tarea para abrir la terminal'} onClick={() => ui.openTerminal(focus.id)}>
                   <G n="terminal" size={15} /> Terminal
@@ -302,7 +303,8 @@ export function Panel({ compact }: { compact?: boolean }): ReactNode {
                   <G n="code" size={15} /> Código
                 </button>
               </div>
-            </>
+              </div>
+            </div>
           ) : (
             <div className="cempty">
               <b>Nada en foco</b>

@@ -2,7 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { dayKey } from '../../../shared/util'
-import type { RedmineCatalog, RedmineDay, RedmineProgress, RedmineDraft, RedmineLine, RedmineResult } from '../../../shared/types'
+import type { RedmineCatalog, RedmineDay, RedmineProgress, RedmineDraft, RedmineLine, RedmineManualLine, RedmineResult } from '../../../shared/types'
 import { summarizeNotes } from '../ai/summary'
 import { broadcast, commit, getDb } from '../../db'
 
@@ -111,7 +111,7 @@ function buildLines(day: string): { lines: RedmineLine[]; notes: Map<string, str
     out.set(key, l)
   }
   const drafts = db.rmDrafts?.[day] ?? {}
-  const rows = [...out.values()].map(({ ms, ...l }) => {
+  const rows: RedmineLine[] = [...out.values()].map(({ ms, ...l }) => {
     const auto ={ activity: l.activity, hours: Math.max(0.01, Math.round((ms / 3600000) * 100) / 100), comment: shortComment(notes.get(l.key) ?? []) }
     const draft = drafts[l.key]
     return {
@@ -124,7 +124,32 @@ function buildLines(day: string): { lines: RedmineLine[]; notes: Map<string, str
       drafted: !!draft
     }
   })
+  for (const m of db.rmManual?.[day] ?? []) {
+    const key = `manual|${m.id}`
+    rows.push({ key, project: m.project, issue: m.issue, activity: m.activity, hours: m.hours, comment: m.comment, entryIds: [], manual: true })
+  }
   return { lines: rows, notes }
+}
+
+/** Añade una imputación manual (proyecto y tarea elegidos a mano) al día. */
+export function manualAdd(day: string, l: Omit<RedmineManualLine, 'id'>): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Día no válido.')
+  const h = Number(l.hours)
+  if (!l.project?.trim() || !l.issue?.trim()) throw new Error('Elige proyecto y tarea.')
+  if (!(h > 0 && h <= 24)) throw new Error('Las horas deben estar entre 0,25 y 24.')
+  const db = getDb()
+  db.rmManual ??= {}
+  ;(db.rmManual[day] ??= []).push({ id: Math.random().toString(36).slice(2, 10), project: l.project.trim(), issue: l.issue.trim(), activity: l.activity.trim() || db.settings.redmineActivity, hours: r2(h), comment: (l.comment ?? '').trim().slice(0, 1000) })
+  commit()
+}
+
+export function manualDel(day: string, id: string): void {
+  const db = getDb()
+  const list = db.rmManual?.[day]
+  if (!list) return
+  db.rmManual![day] = list.filter((m) => m.id !== id)
+  if (!db.rmManual![day].length) delete db.rmManual![day]
+  commit()
 }
 
 /** Horas del día agrupadas por proyecto + tarea de Redmine + actividad (solo registros terminados y aún no imputados). */
@@ -143,6 +168,17 @@ export async function aiComment(day: string, key: string): Promise<string> {
 export function saveDraft(day: string, key: string, draft: RedmineDraft | null): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !key) throw new Error('Línea no válida.')
   const db = getDb()
+  if (key.startsWith('manual|')) {
+    const m = db.rmManual?.[day]?.find((x) => `manual|${x.id}` === key)
+    if (m && draft) {
+      const h = Number(draft.hours)
+      if (Number.isFinite(h) && h > 0 && h <= 24) m.hours = r2(h)
+      if (draft.activity?.trim()) m.activity = draft.activity.trim().slice(0, 120)
+      if (draft.comment !== undefined) m.comment = draft.comment.trim().slice(0, 1000)
+      commit()
+    }
+    return
+  }
   db.rmDrafts ??= {}
   const byDay = (db.rmDrafts[day] ??= {})
   if (!draft) delete byDay[key]
@@ -517,6 +553,7 @@ export async function send(day: string, keys: string[], hours: Record<string, nu
         const e = db.entries.find((x) => x.id === id)
         if (e) e.rmSent = Date.now()
       }
+      if (l.manual) manualDel(day, l.key.slice(7))
       if (db.rmDrafts?.[day]) delete db.rmDrafts[day][l.key] // ya imputada: su borrador ya no hace falta
       commit()
       remaining -= hours

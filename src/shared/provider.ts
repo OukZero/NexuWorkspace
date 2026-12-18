@@ -12,6 +12,16 @@ export function providerName(p?: Provider): string {
   return NAMES[p ?? 'claude']
 }
 
+// programas cuyo subcomando importa: «git checkout» se aprueba aparte de «git push»
+const SUBCOMMAND = new Set(['git', 'npm', 'npx', 'pnpm', 'yarn', 'dotnet', 'docker', 'kubectl', 'gh', 'az', 'aws'])
+
+/** Regla que «Permitir siempre» agrega para un comando: el programa y, si procede, su subcomando. */
+export function commandRule(command: string): string | undefined {
+  const [first, second] = command.trim().split(/\s+/)
+  if (!first) return undefined
+  return SUBCOMMAND.has(first) && second && !second.startsWith('-') ? `${first} ${second}` : first
+}
+
 /** Texto del tooltip de las funciones que solo existen con Claude. */
 export const NO_COPILOT = 'No es posible utilizar esta funcionalidad con GitHub Copilot por defecto'
 

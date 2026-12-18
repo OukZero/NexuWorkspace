@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SkillInfo } from '../../../shared/types'
 
-export function SkillsWindow(): ReactNode {
+export function SkillsWindow({ embedded = false }: { embedded?: boolean }): ReactNode {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null)
   const [err, setErr] = useState('')
   const [q, setQ] = useState('')
@@ -55,9 +55,9 @@ export function SkillsWindow(): ReactNode {
   }
 
   return (
-    <div className="skills-win">
-      <header>
-        <h1>Skills</h1>
+    <div className={'skills-win' + (embedded ? ' embedded' : '')}>
+      <header className={embedded ? 'set-card skills-head' : undefined}>
+        {!embedded && <h1>Skills</h1>}
         <p className="meta">
           Catálogo oficial de Anthropic (<code>anthropics/skills</code>). Se instalan en <code>~/.claude/skills</code>; Claude las usa solo cuando la tarea las necesita. Aplican a las conversaciones nuevas con Claude.
         </p>
@@ -82,7 +82,7 @@ export function SkillsWindow(): ReactNode {
         {skills === null && <div className="meta">Cargando catálogo…</div>}
         {skills && !shown.length && !err && <div className="meta">No hay skills que coincidan.</div>}
         {shown.map((s) => (
-          <div key={s.name} className="skill-card">
+          <div key={s.name} className={'skill-card' + (embedded ? ' set-card' : '')}>
             <div className="skill-main">
               <b>{s.name}</b> {s.installed && <span className="chip">instalada</span>} {s.custom && <span className="chip">propia</span>} {s.recommended && <span className="chip">recomendada</span>}
               <div className="meta">{s.description || 'Sin descripción'}</div>

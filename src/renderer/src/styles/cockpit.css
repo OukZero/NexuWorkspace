@@ -852,9 +852,6 @@ html .composer.cbox { container-type: inline-size; }
 
 /* ---------- Redmine ---------- */
 .rm-card { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: calc(14px * var(--rs, 1)); }
-.rm-pill { border-radius: calc(10px * var(--rs, 1)); background: var(--panel); border: 1px solid var(--line2); }
-.rm-pill:hover:not(:disabled) { background: var(--raised); }
-.rm-pill.ghost { background: transparent; border-color: transparent; }
 
 /* ---------- Espacio ---------- */
 .wsx-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1547,7 +1544,6 @@ html .subbar .tab.plus { padding: 6px 9px; background: none; border-style: dashe
 .rm-month button { width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 8px; color: var(--muted); font-size: inherit; }
 .rm-month button:first-child svg { transform: scaleX(-1); }
 .rm-month button:hover { background: var(--raised); color: var(--text); }
-.rm-pill { height: auto; padding: 5px 9px; gap: 7px; border-radius: 8px; border-color: var(--line2); font-size: 12px; box-shadow: none; }
 .rm-pill i { display: inline-grid; place-items: center; font-style: normal; }
 .rm-alert { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--warn) 35%, transparent); background: color-mix(in srgb, var(--warn) 5%, transparent); color: #f1d493; font-size: 12.5px; }
 .rm-link { padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--accent) 70%, #fff); font: inherit; cursor: pointer; }
@@ -1926,15 +1922,15 @@ html[data-preset="nexoclaro"] .bc { border-color: var(--line); box-shadow: 0 1px
 .hr-segs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 6px; }
 .hr-segs i { height: 7px; border-radius: 4px; background: var(--line); }
 .hr-segs i.on { background: var(--accent); }
-.hr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); gap: 16px; align-items: start; }
+.hr-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .hr-main, .hr-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .hr-main > .bc, .hr-side > .bc { margin: 0; }
-.hr-side .hr-export { flex-direction: column; align-items: stretch; margin-top: 0; }
-.hr-side .hr-export .hr-grow { display: none; }
-.hr-side .hr-export .hr-field { width: 100%; }
-.hr-side .hr-export .btn { width: 100%; justify-content: center; }
-@container (max-width: 1000px) { .hr-grid { grid-template-columns: 1fr; } .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { .hr-grid { grid-template-columns: 1fr; } .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* resumen y exportación van arriba, en una franja horizontal bajo los indicadores: a la vista al entrar */
+.hr-side { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.hr-side .hr-sum { max-height: 160px; }
+.hr-side .hr-export { flex-direction: row; align-items: flex-end; margin-top: 0; }
+@container (max-width: 1000px) { .hr-grid { grid-template-columns: 1fr; } .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hr-side { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .hr-grid { grid-template-columns: 1fr; } .hr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hr-side { grid-template-columns: 1fr; } }
 /* Diseño: mismo input que el chat (chips arriba, pie con acciones, atajos debajo) */
 html .design-chat .composer.cbox { margin: 8px 14px 0; }
 html .design-chat .composer-hint { padding: 6px 16px 10px; }

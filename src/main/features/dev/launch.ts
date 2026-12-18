@@ -112,6 +112,12 @@ export function openLogin(): void {
   openTerminal({ ps: `$Host.UI.RawUI.WindowTitle = 'Claude: iniciar sesión'; & ${getDb().settings.claudeCmd} auth login`, title: 'Claude: iniciar sesión' })
 }
 
+/** Terminal visible con `copilot login` (flujo de dispositivo: muestra un código y abre el navegador). */
+export function openCopilotLogin(): void {
+  const cmd = getDb().settings.copilotCmd.trim() || 'copilot'
+  openTerminal({ ps: `$Host.UI.RawUI.WindowTitle = 'Copilot: iniciar sesión'; & ${cmd} login`, title: 'Copilot: iniciar sesión' })
+}
+
 /** Terminal visible con el instalador oficial de Claude Code; al terminar queda abierta para ver el resultado. */
 export function openInstall(): void {
   openTerminal({
