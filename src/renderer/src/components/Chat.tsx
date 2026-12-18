@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import * as Popover from '@radix-ui/react-popover'
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
 import type { Attachment, ChatMode, ContextKind, Provider, PromptTemplate, TeamAgent } from '../../../shared/types'
 import { AgentsPanel } from './AgentsPanel'
@@ -10,7 +11,9 @@ import { findTask, useDB } from '../store'
 import { readTerminal } from '../terminals'
 import { baseName, hhmm } from '../utils'
 import { useUi } from '../ui'
+import { showSettingsTab } from './SettingsView'
 import { ContextBar, SessionLimit, TemplateMenu, TokenMeter } from './ChatExtras'
+import { AllowChips, CopilotQuota, CopilotStatus, ProviderPicker, modelHint, readCopilotModel, saveCopilotModel } from './CopilotHelp'
 import { ChecksButton, LimitBanner, ProfileSelect, WorktreeBar } from './ChatSafety'
 import { IconStop } from './icons'
 import { G } from './glyphs'
@@ -141,6 +144,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   const [reviewing, setReviewing] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [agentsOpen, setAgentsOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false) // menú «Más» del compositor (agentes y contexto)
   const [agentTo, setAgentTo] = useState<TeamAgent | null>(null) // agente al que va el siguiente mensaje
   const box = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -338,7 +342,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
     .filter(Boolean)
   const modelOptions: SelectOption[] =
     provider === 'copilot'
-      ? [{ value: '', label: 'Modelo: predeterminado' }, ...copilotModels.map((m) => ({ value: m, label: m }))]
+      ? [{ value: '', label: 'Modelo: predeterminado' }, ...copilotModels.map((m) => ({ value: m, label: `${m} · ${modelHint(m)}` }))]
       : provider === 'gemini'
         ? [
           // «auto» del CLI se queda colgado sin respuesta con clave de API: se usa un modelo concreto
@@ -363,6 +367,16 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
     if (msg) ui.toast(msg)
   }
 
+  const [copied, setCopied] = useState<number | null>(null)
+  const copyMsg = async (i: number, text: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(i)
+      setTimeout(() => setCopied((c) => (c === i ? null : c)), 1400)
+    } catch {
+      ui.toast('No se pudo copiar', true)
+    }
+  }
   const rewind = async (msgTs: number): Promise<void> => {
     const cp = chat?.checkpoints?.find((c) => c.msgTs === msgTs)
     if (!cp) return
@@ -383,9 +397,16 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   }
 
   const login = async (): Promise<void> => {
-    await ui.run('claude:login')
+    await ui.run(provider === 'copilot' ? 'copilot:login' : 'claude:login')
     ui.toast('Terminal abierta: completa el inicio de sesión en el navegador y luego pulsa "Reintentar mensaje"')
   }
+
+  // con Copilot, un chat nuevo recupera el último modelo elegido (si no se fijó otro)
+  useEffect(() => {
+    if (provider !== 'copilot' || !chat || chat.model || chat.sessionId || chat.messages.length) return
+    const last = readCopilotModel()
+    if (last && copilotModels.includes(last)) void window.api.call('chat:config', convId, { model: last })
+  }, [provider, chat?.model, chat?.sessionId, chat?.messages.length, convId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const install = async (): Promise<void> => {
     await ui.run('claude:install')
@@ -427,6 +448,13 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
       <G n="sparkle" />
     </button>
   )
+  // modo efectivo (misma regla que ModeHint): su explicación vive en el tooltip del selector
+  const effAsk = (chat?.mode ?? 'default') === 'ask' || ((chat?.mode ?? 'default') === 'default' && db.settings.commandPolicy !== 'all')
+  const modeTip = !effAsk
+    ? '⚡ Agent: edita archivos y ejecuta comandos sin preguntar.'
+    : provider === 'copilot'
+      ? '🔐 Ask: Copilot no puede preguntar, así que solo ejecuta los comandos permitidos en Ajustes. Si rechaza uno, aparecerá para permitirlo.'
+      : '🔐 Ask: Claude pregunta antes de editar o ejecutar.'
   const checksBtn = chat?.kind !== 'review' ? <ChecksButton taskId={taskId} convId={convId} /> : null
   const baseItems: MenuItem[] = [
             { label: 'Editar tarea', icon: '✎', onSelect: () => task && ui.editTask(task) },
@@ -504,18 +532,13 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               <div className="empty">
                 <div>{chat?.kind === 'diagram' ? `Describe el diagrama que necesitas o pide cambios sobre el actual. ${ai} responderá con uno nuevo que puedes aplicar al lienzo.` : `Conversación nueva para esta tarea. ${ai} trabajará en la carpeta del proyecto y puede editar archivos.`}</div>
                 {chat?.kind !== 'design' && chat?.kind !== 'review' && chat?.kind !== 'diagram' && (
-                  <div className="quick-acts">
-                    {QUICK_STARTS.map(([label, text]) => (
-                      <button key={label} className="btn sm" onClick={() => (setInput(text), area.current?.focus())}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <ProviderPicker convId={convId} taskId={taskId} provider={provider} locked={!!chat?.sessionId} onNew={(id) => ui.openChat(taskId, id)} />
                 )}
+                {provider === 'copilot' && chat?.kind !== 'design' && <CopilotStatus />}
               </div>
             )}
             {messages.map((m, i) => (
-              <div key={i} className={`mrow ${m.role}`}>
+              <div key={i} className={`mrow ${m.role}${i > 0 && messages[i - 1].role === m.role ? ' cont' : ''}`}>
                 {m.role === 'assistant' && (
                   <span className="ch-av ai" aria-hidden>
                     <G n="sparkle" size={14} />
@@ -544,7 +567,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                   {m.action === 'login' && (
                     <div className="foot" style={{ marginTop: 8 }}>
                       <button className="btn sm primary" onClick={login}>
-                        Abrir terminal: claude auth login
+                        {provider === 'copilot' ? 'Abrir terminal: copilot login' : 'Abrir terminal: claude auth login'}
                       </button>
                       <button className="btn sm" onClick={retry}>
                         Reintentar mensaje
@@ -558,6 +581,13 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                       </button>
                       <button className="btn sm" onClick={retry}>
                         Reintentar mensaje
+                      </button>
+                    </div>
+                  )}
+                  {m.text.trim() && (
+                    <div className="mtools">
+                      <button className="mcopy" title="Copiar el mensaje (Markdown)" onClick={() => void copyMsg(i, m.text)}>
+                        <G n={copied === i ? 'check' : 'copy'} size={13} /> {copied === i ? 'Copiado' : 'Copiar'}
                       </button>
                     </div>
                   )}
@@ -620,27 +650,6 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               </div>
             )}
           </div>
-          <div className={`suggest ${running || input.trim() ? 'hidden' : ''}`}>
-            {templates
-              .filter((t) => t.pinned)
-              .map((t) => (
-                <button key={t.id} title={t.text} onClick={() => pickTemplate(t)}>
-                  {t.name}
-                </button>
-              ))}
-            {COMMAND_CHIPS.map((c) => (
-              <button
-                key={c}
-                onClick={() => {
-                  setInput(c)
-                  area.current?.focus()
-                }}
-              >
-                {c}
-              </button>
-            ))}
-            <TemplateMenu templates={templates} onPick={pickTemplate} />
-          </div>
           {tplMatches.length > 0 && (
             <div className="suggest slash tpl">
               {tplMatches.map((t) => (
@@ -667,7 +676,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
             </div>
           )}
           <div
-            className={`composer cbox ${dragging ? 'drag' : ''} ${running ? 'working' : ''}`}
+            className={`composer cbox ${dragging ? 'drag' : ''} ${running ? 'working' : ''} ${messages.length === 0 ? 'fresh' : ''}`}
             onDragOver={(e) => {
               e.preventDefault()
               setDragging(true)
@@ -675,27 +684,123 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
           >
+            {/* atajos dentro de la tarjeta: visibles con la conversación vacía o al enfocar el compositor */}
+            {!running && !input.trim() && (
+              <div className="cquick">
+                {chat?.kind !== 'design' && chat?.kind !== 'review' && chat?.kind !== 'diagram' &&
+                  messages.length === 0 &&
+                  QUICK_STARTS.map(([label, text]) => (
+                    <button key={label} type="button" onClick={() => (setInput(text), area.current?.focus())}>
+                      {label}
+                    </button>
+                  ))}
+                {templates
+                  .filter((t) => t.pinned)
+                  .map((t) => (
+                    <button key={t.id} type="button" title={t.text} onClick={() => pickTemplate(t)}>
+                      {t.name}
+                    </button>
+                  ))}
+                {COMMAND_CHIPS.map((c) => (
+                  <button key={c} type="button" onClick={() => (setInput(c), area.current?.focus())}>
+                    {c}
+                  </button>
+                ))}
+                <TemplateMenu templates={templates} onPick={pickTemplate} />
+              </div>
+            )}
+            <div className="cmain">
+              <button type="button" className="cbtn attach" title="Adjuntar archivos o fotos (también puedes pegar o arrastrar)" aria-label="Adjuntar" onClick={() => void pickFiles()}>
+                <G n="files" size={18} />
+              </button>
+              {/* ajustes de la conversación, agentes y contexto: un solo menú para que la barra quede limpia */}
+              <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
+                <Popover.Trigger asChild>
+                  <button
+                    type="button"
+                    className={`cbtn more${moreOpen || agentTo || ctxKinds.length ? ' on' : ''}`}
+                    title="Proveedor, modelo, perfil, agentes y contexto"
+                    aria-label="Más opciones"
+                    aria-expanded={moreOpen}
+                  >
+                    <G n="more" size={18} />
+                  </button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content className="cmore-pop" side="top" align="start" sideOffset={8} collisionPadding={12}>
+                    <div className="cbar" role="group" aria-label="Configuración de la conversación">
+              <label className="cfg-field">
+                <span>Perfil</span>
+                <ProfileSelect convId={convId} />
+              </label>
+                    </div>
+              {chat?.kind !== 'design' && chat?.sessionId && provider !== 'gemini' && !running && (
+                <ProviderPicker convId={convId} taskId={taskId} provider={provider} locked compact onNew={(id) => ui.openChat(taskId, id)} />
+              )}
+                    <button type="button" className="cmore-item" onClick={() => { setMoreOpen(false); setAgentsOpen(true) }}>
+                      🤖 Agentes
+                      {agentTo && <span className="ag-chip" style={{ ['--c' as string]: agentTo.color }}>→ {agentTo.name}</span>}
+                    </button>
+                    <button type="button" className="cmore-item" title="Capacidades extra de Claude: pruebas con navegador, diseño, MCP, documentos…" onClick={() => { setMoreOpen(false); showSettingsTab('skills'); ui.go('settings') }}>
+                      ⚡ Skills
+                    </button>
+                    {chat?.kind !== 'design' && (
+                      <div className="cmore-item cmore-ctx">
+                        <ContextBar taskId={taskId} kinds={ctxKinds} onChange={setCtxKinds} terminalText={terminalText} />
+                      </div>
+                    )}
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+              {agentsOpen && <AgentsPanel value={agentTo?.id ?? ''} onPick={(a) => { setAgentTo(a); setAgentsOpen(false) }} onClose={() => setAgentsOpen(false)} />}
             <textarea
               ref={area}
               rows={1}
               value={input}
-              placeholder={`Escribe a ${ai}…   #  plantillas   /  comandos`}
+              placeholder={`Escribe a ${ai}…`}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKey}
               onPaste={onPaste}
             />
-            <div className="cfoot">
-              <button className="ib clip" title="Adjuntar archivos o fotos (también puedes pegar o arrastrar)" aria-label="Adjuntar" onClick={() => void pickFiles()}>
-                <G n="files" size={16} />
+              <button
+                className={`btn primary send ${running ? 'stop' : ''}`}
+                disabled={!running && !input.trim() && !files.length}
+                title={running ? `${ai} está respondiendo… · Detener` : 'Enviar (Enter)'}
+                onClick={() => (running ? void ui.run('chat:cancel', convId) : void send())}
+              >
+                {running ? (
+                  <>
+                    <IconStop /> Detener
+                  </>
+                ) : (
+                  <>
+                    <G n="send" size={14} stroke={2.2} /> Enviar
+                  </>
+                )}
               </button>
-              <button className={`cfg-btn${agentsOpen || agentTo ? ' on' : ''}`} title="Ver agentes del equipo y dirigirles el mensaje" aria-expanded={agentsOpen} onClick={() => setAgentsOpen((o) => !o)}>
-                🤖 {agentTo ? <span className="ag-chip" style={{ ['--c' as string]: agentTo.color }}>→ {agentTo.name}</span> : 'Agentes'}
-              </button>
-              {agentsOpen && <AgentsPanel value={agentTo?.id ?? ''} onPick={(a) => { setAgentTo(a); setAgentsOpen(false) }} onClose={() => setAgentsOpen(false)} />}
-              {chat?.kind !== 'design' && <ContextBar taskId={taskId} kinds={ctxKinds} onChange={setCtxKinds} terminalText={terminalText} />}
-            <div className="cfg-row inline">
-                {chat?.kind !== 'design' && (
-                  <label className="cfg-field"><span>Proveedor</span>
+            </div>
+            <div className="cmeta">
+              {chat?.kind !== 'review' && (
+                <label className="cfg-field">
+                  <span>Modo</span>
+                  <Select
+                    className={`mini-sel mode-sel ${effAsk ? 'm-ask' : 'm-agent'}`}
+                    ariaLabel="Modo"
+                    title={modeTip}
+                    disabled={running}
+                    value={chat?.mode ?? 'default'}
+                    onChange={(v) => void ui.run('chat:config', convId, { mode: v as ChatMode })}
+                    options={[
+                      ...(chat?.mode ? [] : [{ value: 'default', label: 'Según Ajustes' }]),
+                      { value: 'agent', label: '⚡ Agent' },
+                      { value: 'ask', label: '🔐 Ask' }
+                    ]}
+                  />
+                </label>
+              )}
+              {chat?.kind !== 'design' && (
+                <label className="cfg-field">
+                  <span>Proveedor</span>
                   <Select
                     className="mini-sel"
                     ariaLabel="Proveedor"
@@ -709,72 +814,31 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                       { value: 'gemini', label: 'Gemini (clave de API)' }
                     ]}
                   />
-                  </label>
-                )}
-                <label className="cfg-field"><span>Perfil</span><ProfileSelect convId={convId} /></label>
-                {chat?.kind !== 'review' && (
-                  <label className="cfg-field"><span>Modo</span>
-                  <Select
-                    className="mini-sel mode-sel"
-                    ariaLabel="Modo"
-                    title={provider === 'copilot' ? 'Agent: usa todos los comandos sin preguntar. Ask: solo los permitidos en Ajustes (Copilot no puede preguntar)' : 'Agent: edita y ejecuta sin pedir permiso. Ask: pregunta antes de editar o ejecutar'}
-                    disabled={running}
-                    value={chat?.mode ?? 'default'}
-                    onChange={(v) => void ui.run('chat:config', convId, { mode: v as ChatMode })}
-                    options={[
-                      ...(chat?.mode ? [] : [{ value: 'default', label: 'Según Ajustes' }]),
-                      { value: 'agent', label: '⚡ Agent' },
-                      { value: 'ask', label: '🔐 Ask' }
-                    ]}
-                  />
-                  </label>
-                )}
-                <label className="cfg-field"><span>Modelo</span>
-                  <Select
-                    className="mini-sel"
-                    ariaLabel="Modelo"
-                    disabled={running}
-                    value={chat?.model ?? ''}
-                    onChange={(v) => void ui.run('chat:config', convId, { model: v })}
-                    options={modelOptions}
-                    menuMinWidth={220}
-                    searchable
-                    creatable
-                  />
                 </label>
-            </div>
+              )}
+              <label className="cfg-field">
+                <span>Modelo</span>
+                <Select
+                  className="mini-sel"
+                  ariaLabel="Modelo"
+                  disabled={running}
+                  value={chat?.model ?? ''}
+                  onChange={(v) => {
+                    if (provider === 'copilot') saveCopilotModel(v)
+                    void ui.run('chat:config', convId, { model: v })
+                  }}
+                  options={modelOptions}
+                  menuMinWidth={220}
+                  searchable
+                  creatable
+                />
+              </label>
               <span className="cfoot-sp" />
-              {running && <span className="cfoot-run">{ai} está respondiendo…</span>}
-              <button
-                className={`btn primary send ${running ? 'stop' : ''}`}
-                disabled={!running && !input.trim() && !files.length}
-                title={running ? `${ai} está respondiendo… · Detener` : 'Enviar (Enter)'}
-                onClick={() => (running ? void ui.run('chat:cancel', convId) : void send())}
-              >
-                {running ? (
-                  <IconStop />
-                ) : (
-                  <>
-                    <G n="send" size={14} stroke={2.2} /> Enviar
-                  </>
-                )}
-              </button>
+              {provider === 'copilot' && <CopilotQuota />}
+              {running ? <span className="cfoot-run">{ai} está respondiendo…</span> : <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
             </div>
           </div>
-          <div className="composer-hint">
-            <span>
-              <kbd>↵</kbd> enviar
-            </span>
-            <span>
-              <kbd>⇧ ↵</kbd> nueva línea
-            </span>
-            <span>
-              <kbd>#</kbd> plantillas
-            </span>
-            <span>
-              <kbd>/</kbd> comandos
-            </span>
-          </div>
+          <AllowChips chat={chat} provider={provider} />
         </div>
       </section>
       <SidePanel convId={convId} mode={embedded ? 'drawer' : 'dock'} />

@@ -6,14 +6,15 @@ import { taskColor, useAppearance } from '../theme'
 import { G } from './glyphs'
 
 export const PANEL_LABEL: Record<string, string> = {
+  modules: 'Módulos',
   today: 'Inicio',
   guide: 'Guía',
   social: 'Social',
   fintoc: 'Fintoc',
   board: 'Tablero',
   workspace: 'Espacio',
-  hours: 'Horas',
-  redmine: 'Redmine',
+  hours: 'Imputación',
+  redmine: 'Calendario Redmine',
   history: 'Historial',
   usage: 'Consumo',
   dashboard: 'Productividad',
@@ -203,8 +204,12 @@ export function ConvTabs({ taskId, active, mode, unread, onMode, onSelect, onClo
         </button>
       )}
       {onPop && (
-        <button className="tab plus" title={docked ? 'Devolver esta tarea a la ventana principal' : 'Sacar esta tarea a una ventana aparte'} onClick={onPop}>
-          <G n="popout" size={14} />
+        <button
+          className={`btn sm tab-pop${docked ? ' p' : ''}`}
+          title={docked ? 'Cierra esta ventana y devuelve la tarea y su conversación a la aplicación principal' : 'Abre esta tarea y su conversación en una ventana propia (para tenerla en otra pantalla). Desde allí podrás devolverla'}
+          onClick={onPop}
+        >
+          <G n={docked ? 'back' : 'popout'} size={13} /> {docked ? 'Volver a la app' : 'Ventana aparte'}
         </button>
       )}
       {mode === 'chat' && !listMode && hidden > 0 && <span className="sublabel">{hidden} cerrada{hidden > 1 ? 's' : ''}</span>}

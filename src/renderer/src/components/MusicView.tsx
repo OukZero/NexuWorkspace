@@ -6,6 +6,7 @@ import { G } from './glyphs'
 import { DevicePicker } from './DevicePicker'
 import { VolumeControl } from './VolumeControl'
 import { SpotifySearch } from './SpotifySearch'
+import { SpotifyLyrics } from './SpotifyLyrics'
 import { SpotifySettings } from './SpotifySettings'
 
 export const fmtMs = (ms: number): string => {
@@ -140,6 +141,7 @@ export function MusicView({ compact }: { compact?: boolean }): ReactNode {
             </div>
           </section>
         )}
+        {connected && n && <SpotifyLyrics title={n.title} artist={n.artist} durationMs={n.durationMs} pos={pos} />}
         {connected && <SpotifySearch />}
       </div>
       <SpotifySettings card />

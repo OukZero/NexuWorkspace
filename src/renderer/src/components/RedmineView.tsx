@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { RedmineDay } from '../../../shared/types'
 import { useDB } from '../store'
@@ -61,19 +61,24 @@ export function RedmineView(): ReactNode {
   const days = useMemo(() => rawDays.map((d) => ({ ...d, max: d.max > 0 ? target : 0 })), [rawDays, target])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // id de la última petición: si el usuario cambia de mes antes de que llegue la anterior, esa respuesta se descarta
+  const reqSeq = useRef(0)
 
   const load = useCallback(async (): Promise<void> => {
     const [y, m] = month.split('-').map(Number)
     const last = new Date(y, m, 0).getDate()
+    const req = ++reqSeq.current
     setLoading(true)
     setError('')
     // se llama directo (no con ui.run) para dejar también el error en pantalla
     const r = await window.api.call('redmine:days', `${month}-01`, `${month}-${String(last).padStart(2, '0')}`).catch((e: Error) => {
-      setError(e.message)
+      if (req === reqSeq.current) setError(e.message)
       return null
     })
+    if (req !== reqSeq.current) return
     setLoading(false)
-    if (r) setDays(r)
+    // se ordena por fecha para que la cuadrícula siempre salga en orden cronológico
+    if (r) setDays([...r].sort((a, b) => a.day.localeCompare(b.day)))
   }, [month])
 
   useEffect(() => {
@@ -111,7 +116,8 @@ export function RedmineView(): ReactNode {
   const pct = (h: number): string => `${Math.min(100, (h / yMax) * 100)}%`
 
   const [y, m] = month.split('-').map(Number)
-  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7 // el calendario empieza en lunes
+  // el calendario empieza en lunes; el desfase se calcula del primer día de los datos que se pintan, no del mes seleccionado
+  const lead = days.length ? (new Date(`${days[0].day}T00:00:00`).getDay() + 6) % 7 : 0
 
   return (
     <>
@@ -127,17 +133,17 @@ export function RedmineView(): ReactNode {
             <G n="chevron" size={15} />
           </button>
         </div>
-        <button className="rm-pill" disabled={month === today.slice(0, 7)} onClick={() => setMonth(today.slice(0, 7))}>
+        <button className="btn sm rm-pill" disabled={month === today.slice(0, 7)} onClick={() => setMonth(today.slice(0, 7))}>
           Hoy
         </button>
         <span className="grow" />
-        <button className="rm-pill" disabled={loading} onClick={() => void load()}>
+        <button className="btn sm rm-pill" disabled={loading} onClick={() => void load()}>
           <i className={loading ? 'spin' : ''}>
             <G n="reset" size={13} />
           </i>{' '}
           {loading ? 'Leyendo…' : 'Actualizar'}
         </button>
-        <button className="rm-pill ghost" onClick={() => void ui.run('redmine:login')}>
+        <button className="btn sm ghost rm-pill" onClick={() => void ui.run('redmine:login')}>
           <G n="popout" size={13} /> Abrir Redmine
         </button>
       </div>
@@ -152,6 +158,35 @@ export function RedmineView(): ReactNode {
             </button>{' '}
             para ver tus horas imputadas.
           </span>
+        </div>
+      )}
+
+      {days.length > 0 && (
+        <div className="rm-card rm-calcard">
+          <div className="rm-h">
+            <span className="rm-eb rm-cal-t">Calendario de Redmine <small>revisa qué días tienes imputados</small></span>
+            <span className="rm-keys">
+              {(['full', 'over', 'part', 'none', 'future'] as State[]).map((s) => (
+                <span key={s}>
+                  <i className={`sw s-${s}`} /> {LABEL[s]}
+                </span>
+              ))}
+            </span>
+          </div>
+          <div className="rm-cal">
+            {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((n, i) => (
+              <em key={i}>{n}</em>
+            ))}
+            {Array.from({ length: lead }, (_, i) => (
+              <span key={`b${i}`} />
+            ))}
+            {days.map((d, i) => (
+              <div key={d.day} className={`rm-day s-${states[i]} ${d.day === today ? 'today' : ''}`} title={`${d.day} · ${LABEL[states[i]]}`}>
+                <b>{Number(d.day.slice(8))}</b>
+                <small>{d.spent ? `${r2(d.spent)} h` : d.max ? `0/${r2(d.max)}` : ''}</small>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -201,7 +236,7 @@ export function RedmineView(): ReactNode {
 
       <div className="rm-card">
         <div className="rm-h">
-          <span className="rm-eb">Horas por día</span>
+          <span className="rm-eb">Horas por día (detalle)</span>
           <span className="rm-keys">
             <i style={{ background: 'var(--accent2)' }} /> Redmine
             <i className="ghost" /> Nexu sin enviar
@@ -217,7 +252,7 @@ export function RedmineView(): ReactNode {
                 <div key={d.day} className={`rm-col s-${s} ${d.day === today ? 'today' : ''}`} title={`${DOW[new Date(`${d.day}T00:00:00`).getDay()]} ${d.day.slice(8)} · Redmine ${r2(d.spent)} h de ${r2(d.max)} h${mm ? ` · Shutoki ${r2(mm.total)} h (${r2(mm.pending)} sin enviar)` : ''}`}>
                   <div className="rm-plot">
                     {d.max > 0 && <div className="rm-target" style={{ bottom: pct(d.max) }} />}
-                    {d.spent > 0 && <div className="rm-bar" style={{ height: pct(d.spent) }} />}
+                    {d.spent > 0 && <div className="rm-hbar" style={{ height: pct(d.spent) }} />}
                     {mm && mm.pending > 0.004 && <div className="rm-ghost" style={{ bottom: pct(d.spent), height: pct(mm.pending) }} />}
                   </div>
                   <span>{d.day.slice(8)}</span>
@@ -241,35 +276,6 @@ export function RedmineView(): ReactNode {
           )
         )}
       </div>
-
-      {days.length > 0 && (
-        <div className="rm-card">
-          <div className="rm-h">
-            <span className="rm-eb">Calendario</span>
-            <span className="rm-keys">
-              {(['full', 'over', 'part', 'none', 'future'] as State[]).map((s) => (
-                <span key={s}>
-                  <i className={`sw s-${s}`} /> {LABEL[s]}
-                </span>
-              ))}
-            </span>
-          </div>
-          <div className="rm-cal">
-            {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((n, i) => (
-              <em key={i}>{n}</em>
-            ))}
-            {Array.from({ length: lead }, (_, i) => (
-              <span key={`b${i}`} />
-            ))}
-            {days.map((d, i) => (
-              <div key={d.day} className={`rm-day s-${states[i]} ${d.day === today ? 'today' : ''}`} title={`${d.day} · ${LABEL[states[i]]}`}>
-                <b>{Number(d.day.slice(8))}</b>
-                <small>{d.spent ? `${r2(d.spent)} h` : d.max ? `0/${r2(d.max)}` : ''}</small>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </>
   )
 }

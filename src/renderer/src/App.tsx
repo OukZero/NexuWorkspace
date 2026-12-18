@@ -5,6 +5,8 @@ import type { IpcChannels, Task } from '../../shared/types'
 import { workFolder } from '../../shared/util'
 import { NO_COPILOT, activeProvider } from '../../shared/provider'
 import { CLAUDE_ONLY_VIEWS } from './navDefs'
+import { useAppMode } from './modes'
+import { ModePicker } from './components/ModulesView'
 import { EmptyState } from './components/EmptyState'
 import { AddEntryModal } from './components/AddEntryModal'
 import { ChatView } from './components/Chat'
@@ -82,8 +84,9 @@ function loadSaved(): Saved {
 export function App(): ReactNode {
   const db = useDB()
   const focus = useFocusMode()
+  const appMode = useAppMode()
   const saved = useRef(loadSaved()).current
-  const [view, setView] = useState<View>(popTask ? 'chat' : localStorage.getItem(GUIDE_SEEN_KEY) ? 'today' : 'guide') // la primera vez, la guía
+  const [view, setView] = useState<View>(popTask ? 'chat' : localStorage.getItem(GUIDE_SEEN_KEY) ? 'modules' : 'guide') // la primera vez, la guía
   const socialSeen = useRef(false)
   const [panel, setPanel] = useState<View>('today') // última vista del panel (para volver desde una tarea)
   const [taskTabs, setTaskTabs] = useState<string[]>(saved.tasks)
@@ -543,12 +546,13 @@ export function App(): ReactNode {
   const openTasks = db.tasks.filter((t) => !t.archived && (!t.recurrence || t.recurrence.type === 'none') && (t.status === 'today' || t.status === 'doing')).length
   const activeTaskObj = findTask(db, active)
   const SUBS: Record<string, string> = {
+    modules: 'Elige qué módulos usar y para qué sirve cada uno',
     guide: 'Cómo configurar y usar la app',
     board: 'Arrastra las tarjetas entre columnas',
     workspace: 'Divide la pantalla en paneles según lo que necesites ver',
-    hours: 'Revisa el día, corrige y exporta para imputar',
+    hours: 'Elige qué imputar en Redmine y cuántas horas',
     history: 'Todas tus conversaciones, abiertas y cerradas',
-    redmine: 'Horas imputadas y pendientes',
+    redmine: 'Revisa en el calendario qué días tienes imputados',
     usage: 'Consumo de la IA y límites de tu plan',
     dashboard: 'Horas, tareas, foco y consumo de un vistazo',
     whatsapp: 'WhatsApp Web dentro de la app',
@@ -598,6 +602,7 @@ export function App(): ReactNode {
 
   return (
     <UiContext.Provider value={ui}>
+      {!popTask && appMode.picker && <ModePicker />}
       {!popTask && <Rail onSearch={() => setModal({ kind: 'palette' })} />}
       <main>
         <div className="topstack">
@@ -669,7 +674,7 @@ export function App(): ReactNode {
         {!popTask && active && dockOpen && db.settings.terminalMode !== 'external' && (
           <TerminalDock taskId={active} request={termReq} height={dockH} onHeight={setDockH} onClose={() => setDockOpen(false)} />
         )}
-        {active && <StatusBar taskId={active} onOpenGit={() => setModes((s) => ({ ...s, [active]: 'git' }))} />}
+        {!popTask && <StatusBar taskId={active ?? ''} onOpenGit={() => active && setModes((s) => ({ ...s, [active]: 'git' }))} />}
       </main>
       {modal && (
         <div className="modal">

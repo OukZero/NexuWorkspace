@@ -2894,20 +2894,20 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
       </div>
       {/* tus controles, a la vista bajo el mapa (también con el chat oculto) */}
       <div className="plaza-dockbar" role="toolbar" aria-label="Voz, cámara y avisos">
-        <button type="button" className={`pd-btn ${media.mic ? 'live' : ''}`} aria-pressed={!!media.mic} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca">
+        <button type="button" className={`btn sm pd-btn ${media.mic ? 'live' : ''}`} aria-pressed={!!media.mic} onClick={() => void device('mic')} title="Voz de proximidad: te oyen quienes estén cerca">
           {media.mic ? <IconMic /> : <IconMicOff />}
           <span>{media.mic ? 'Voz activa' : 'Activar voz'}</span>
         </button>
-        <button type="button" className={`pd-btn ${media.cam ? 'live' : ''}`} aria-pressed={!!media.cam} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca">
+        <button type="button" className={`btn sm pd-btn ${media.cam ? 'live' : ''}`} aria-pressed={!!media.cam} onClick={() => void device('cam')} title="Cámara: la ven quienes estén cerca">
           {media.cam ? <IconCam /> : <IconCamOff />}
           <span>{media.cam ? 'Cámara activa' : 'Activar cámara'}</span>
         </button>
-        <button type="button" className="pd-btn icon" onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio" aria-label="Dispositivos">
+        <button type="button" className="btn sm pd-btn icon" onClick={() => setDevOpen(true)} title="Elegir micrófono, cámara y salida de audio" aria-label="Dispositivos">
           <IconGear />
         </button>
         <i className="pd-sep" />
         <span className="pd-buzz">
-          <button type="button" className="pd-btn" aria-haspopup="menu" aria-expanded={buzzOpen} onClick={() => setBuzzOpen((v) => !v)} title="Avisa a alguien de que quieres hablarle">
+          <button type="button" className="btn sm pd-btn" aria-haspopup="menu" aria-expanded={buzzOpen} onClick={() => setBuzzOpen((v) => !v)} title="Avisa a alguien de que quieres hablarle">
             <span className="pd-emo" aria-hidden="true">👋</span>
             <span>Dar un toque</span>
           </button>
@@ -3009,10 +3009,10 @@ export function PlazaRoom({ myId, onStats, replyReq }: { myId: string; onStats?:
             {peers.length} {peers.length === 1 ? 'persona' : 'personas'}
           </small>
           <span className="pc-hbtns">
-            <button className="plaza-tool" onClick={() => { const v = dock === 'side' ? 'bottom' : 'side'; setDock(v); localStorage.setItem('plaza-chat-dock', v) }} title={dock === 'side' ? 'Acoplar el chat abajo' : 'Acoplar el chat al costado'} aria-label="Cambiar posición del chat">
+            <button className="ib sm plaza-tool" onClick={() => { const v = dock === 'side' ? 'bottom' : 'side'; setDock(v); localStorage.setItem('plaza-chat-dock', v) }} title={dock === 'side' ? 'Acoplar el chat abajo' : 'Acoplar el chat al costado'} aria-label="Cambiar posición del chat">
               {dock === 'side' ? <IconDockBottom /> : <IconDockSide />}
             </button>
-            <button className="plaza-tool" onClick={() => { const v = !chatOpen; setChatOpen(v); localStorage.setItem('plaza-chat-open', v ? '1' : '0') }} title={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'} aria-label={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'}>
+            <button className="ib sm plaza-tool" onClick={() => { const v = !chatOpen; setChatOpen(v); localStorage.setItem('plaza-chat-open', v ? '1' : '0') }} title={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'} aria-label={chatOpen ? 'Ocultar el chat' : 'Mostrar el chat'}>
               {chatOpen ? <IconX /> : <IconChat />}
             </button>
           </span>

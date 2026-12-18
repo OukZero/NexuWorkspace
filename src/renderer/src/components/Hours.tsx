@@ -278,7 +278,9 @@ export function Hours(): ReactNode {
   return (
     <>
       {header}
-      <div className="hr-stats">
+      {/* eje del módulo: imputar. Arriba y a todo el ancho; el resto es información de apoyo */}
+      <RedminePanel day={day} />
+      <div className="hr-stats sec">
         <div className="bc hr-stat main">
           <span className="eyebrow">Total del día</span>
           <b className="num">
@@ -317,8 +319,6 @@ export function Hours(): ReactNode {
       </div>
       <div className="hr-grid">
       <div className="hr-main">
-      {/* foco principal: lo que se imputa, arriba y a todo el ancho; el borrador y los registros quedan debajo como apoyo */}
-      <RedminePanel day={day} />
       <section className="bc hr-draft">
         <div className="hr-draft-h">
           <div>

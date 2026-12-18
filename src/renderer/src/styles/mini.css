@@ -125,7 +125,6 @@ html body.edge-mode[data-busy="1"] { box-shadow: none; animation: none; }
 .dkc-err { color: var(--danger); }
 .dkc form { display: flex; gap: 6px; }
 .dkc form input { flex: 1; min-width: 0; }
-.dkc form .btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 7px; padding: 0 12px; cursor: pointer; }
 .dkc-empty { color: var(--muted); padding: 10px; text-align: center; font-size: 12px; }
 
 /* ---- chat de la barra: pestañas de tarea/conversación, burbujas con avatar, escribiendo y envío ---- */

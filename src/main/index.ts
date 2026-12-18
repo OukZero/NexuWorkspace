@@ -114,7 +114,7 @@ if (!gotLock) {
       s.skillsPrompted = true
       commit()
       if (!missing.length) return
-      notify({ kind: 'attention', title: 'Skills recomendadas para Claude', body: `Faltan ${missing.length}: ${missing.join(', ')}. Haz click para instalarlas.`, tg: false, onClick: openSkills })
+      notify({ kind: 'attention', title: 'Skills recomendadas para Claude', body: `Faltan ${missing.length}${missing.length > 3 ? '' : `: ${missing.join(', ')}`}. Haz click para verlas e instalarlas.`, tg: false, onClick: openSkills })
     }, 20000)
   }
 

@@ -7,6 +7,7 @@ import { applyPreset, savedLayouts } from '../layout'
 import { showSettingsTab } from './SettingsView'
 import { isWorkTask } from '../utils'
 import { useUi, type View } from '../ui'
+import { moduleOn } from '../modes'
 import { toggleFullscreen } from '../fullscreen'
 import { requestNote, useNotes } from '../notes'
 import { requestWeb } from '../webTabs'
@@ -24,12 +25,13 @@ interface Item {
 }
 
 const VIEWS: Array<[View, string]> = [
+  ['modules', 'Módulos (pantalla principal)'],
   ['today', 'Inicio'],
   ['board', 'Tablero'],
   ['workspace', 'Espacio de trabajo (paneles divididos)'],
-  ['hours', 'Horas'],
+  ['hours', 'Imputación de horas'],
   ['history', 'Historial'],
-  ['redmine', 'Redmine · horas imputadas'],
+  ['redmine', 'Calendario de Redmine'],
   ['dashboard', 'Productividad (dashboard)'],
   ['usage', 'Consumo'],
   ['groups', 'Carpetas'],
@@ -86,7 +88,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }): ReactNode 
         { id: 'a-code', group: 'Acciones', label: `Abrir «${current.title}» en VS Code`, hint: current.folder, run: go(() => void ui.run('vscode:open', current.folder)) }
       )
     }
-    for (const [v, label] of VIEWS) out.push({ id: `v-${v}`, group: 'Ir a', label, run: go(() => ui.go(v)) })
+    for (const [v, label] of VIEWS) if (moduleOn(v)) out.push({ id: `v-${v}`, group: 'Ir a', label, run: go(() => ui.go(v)) })
     for (const t of db.tasks.filter((x) => isWorkTask(x) && x.status !== 'done')) {
       out.push({ id: `t-${t.id}`, group: 'Tareas', label: t.title, hint: [t.client, t.project].filter(Boolean).join(' · '), run: go(() => ui.openTask(t)) })
     }

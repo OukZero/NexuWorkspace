@@ -7,6 +7,7 @@ import { History } from './components/History'
 import { Hours } from './components/Hours'
 import { LearnView } from './components/LearnView'
 import { MeetingsView } from './components/MeetingsView'
+import { ModulesView } from './components/ModulesView'
 import { MusicView } from './components/MusicView'
 import { NotesView } from './components/NotesView'
 import { RedmineView } from './components/RedmineView'
@@ -29,6 +30,7 @@ import type { View } from './ui'
  * porque dependen del estado de las pestañas.
  */
 export const VIEWS: Partial<Record<View, ComponentType>> = {
+  modules: ModulesView,
   board: Board,
   workspace: Workspace,
   hours: Hours,

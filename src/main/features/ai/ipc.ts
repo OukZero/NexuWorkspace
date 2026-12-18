@@ -9,6 +9,8 @@ import { askArch, deleteArch, listArch, saveArch } from './architecture'
 import * as attachments from './attachments'
 import { deleteDiagram, diagramChat, exportDiagram, listDiagrams, saveDiagram } from './diagrams'
 import * as chat from './chat'
+import { checkCopilot } from './copilot'
+import { openCopilotLogin } from '../dev/launch'
 import { listLearning, openLesson, setLessonDone } from './learning'
 import { buildContext, expandVars, repoDirOf, taskById as findTask, withContext } from './context'
 import { addStyleRef, deleteMockup, exportMockup, getStyle, listMockups, removeStyleRef, revealMockups, saveStyle } from './mockups'
@@ -26,6 +28,8 @@ const summarizing = new Set<string>()
 
 /** Chat con la IA, contexto, notas de sesión, diseño (mockups), adjuntos, asistente, skills y uso. */
 export function registerAiIpc(): void {
+  api('copilot:status', () => checkCopilot(getDb().settings.copilotCmd.trim() || 'copilot'))
+  api('copilot:login', () => openCopilotLogin())
   api('assistant:plan', (text) => planAssistant(text))
   api('assistant:read', (url, question) => readAndAnswer(url, question))
 

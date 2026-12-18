@@ -1,3 +1,4 @@
+import { readLastRepo, saveLastRepo } from '../gitRepo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { GitBranches, GitCommit, GitFile, GitRepo, GitStatus, IssueRef, RemoteInfo } from '../../../shared/types'
@@ -94,7 +95,9 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
     void window.api.call('git:repos', taskId).then((r) => {
       if (!alive) return
       setRepos(r)
-      setDir((cur) => (cur && r.some((x) => x.dir === cur) ? cur : (r.find((x) => x.isRepo) ?? r[0])?.dir ?? ''))
+      // se conserva el actual; si no, el último que elegiste (se recuerda entre tareas y sesiones); si no, el primero con Git
+      const last = readLastRepo()
+      setDir((cur) => (cur && r.some((x) => x.dir === cur) ? cur : (r.find((x) => x.isRepo && x.dir === last) ?? r.find((x) => x.isRepo) ?? r[0])?.dir ?? ''))
     })
     return () => {
       alive = false
@@ -361,7 +364,10 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
           <Select
             value={dir}
             ariaLabel="Repositorio"
-            onChange={setDir}
+            onChange={(d) => {
+              setDir(d)
+              saveLastRepo(d)
+            }}
             options={repos.map((r) => ({ value: r.dir, label: r.name + (r.isRepo ? '' : ' (sin Git)'), disabled: !r.isRepo }))}
           />
         )}

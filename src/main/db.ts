@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import type { DB, Settings } from '../shared/types'
+import { REDMINE_URL } from '../shared/util'
 import { readLegacyJson, type Store } from './store'
 import { sqliteStore } from './sqlite-store'
 
@@ -53,7 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultContext: ['task', 'branch', 'notes'],
   autoSessionNotes: true,
   reviewInstructions: '',
-  redmineUrl: '',
+  redmineUrl: REDMINE_URL,
   redmineActivity: 'Work (Office)',
   promptTemplate:
     'Trabaja en esta tarea:\n\n# {{title}}\n\n{{description}}\n\nProyecto: {{project}}\nCliente: {{client}}\n\nAntes de editar, revisa el código relevante y propón un plan breve.'
@@ -88,6 +89,7 @@ function normalize(raw: Partial<DB>): DB {
     ...raw,
     settings: { ...DEFAULT_SETTINGS, ...raw.settings }
   }
+  d.settings.redmineUrl = REDMINE_URL // fija: pisa lo que hubiera guardado
   // las listas de modelos de Copilot de las primeras versiones tenían nombres inventados: se reemplazan por la lista real
   const oldModels = ['auto\nclaude-sonnet-5\ngpt-5.4', 'auto\nclaude-sonnet-5\nclaude-opus-5-5\nclaude-haiku-5-5\ngpt-5.4\ngpt-5.4-mini\ngemini-3-pro']
   if (oldModels.includes(d.settings.copilotModels)) d.settings.copilotModels = DEFAULT_SETTINGS.copilotModels

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import fs from 'fs'
-import { dayKey } from '../shared/util'
+import { dayKey, REDMINE_URL } from '../shared/util'
 import { claudeOnly } from '../shared/provider'
 import type { DB } from '../shared/types'
 import { api } from './api'
@@ -111,7 +111,7 @@ export function registerIpc(): void {
   // ---------- ajustes, actualizaciones y ciclo de vida ----------
   api('settings:save', (s) => {
     const db = getDb()
-    db.settings = { ...db.settings, ...s }
+    db.settings = { ...db.settings, ...s, redmineUrl: REDMINE_URL }
     commit()
     applyLoginItem()
     applyMini()

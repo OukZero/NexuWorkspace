@@ -31,6 +31,7 @@ import { NotificationBell } from './NotificationBell'
 import { CommandsBell } from './CommandsBell'
 import { showSettingsTab } from './SettingsView'
 import { CLAUDE_ONLY_VIEWS, NAV_GROUPS } from '../navDefs'
+import { useAppMode } from '../modes'
 import { NO_COPILOT, activeProvider } from '../../../shared/provider'
 import { BackgroundPicker } from './BackgroundPicker'
 import { G, type GlyphName } from './glyphs'
@@ -45,22 +46,6 @@ const THEMES: Array<[ThemeMode, string]> = [
 function initials(n: string): string {
   const p = n.trim().split(/\s+/).filter(Boolean)
   return (p.length ? p[0][0] + (p[1]?.[0] || '') : '?').toUpperCase()
-}
-
-/** Fecha y hora al pie del riel desplegado; se refresca cada 15 s (sin llamadas externas). */
-function RailClock(): ReactNode {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15_000)
-    return () => clearInterval(t)
-  }, [])
-  const date = now.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
-  return (
-    <div className="rail-clock" aria-label="Fecha y hora">
-      <b>{now.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}</b>
-      <span>{date}</span>
-    </div>
-  )
 }
 
 function Profile({ wide, rail }: { wide?: boolean; rail?: boolean }): ReactNode {
@@ -146,6 +131,10 @@ function Profile({ wide, rail }: { wide?: boolean; rail?: boolean }): ReactNode 
             <button onClick={() => openSettings('apariencia')} title="Temas, menú, esquinas y más">
               <span aria-hidden>🎨</span>
               Personalizar
+            </button>
+            <button onClick={() => openSettings('skills')} title="Capacidades extra de Claude: instálalas con un click">
+              <span aria-hidden>⚡</span>
+              Skills
             </button>
           </div>
           <div className="pm-body">
@@ -250,7 +239,7 @@ function Profile({ wide, rail }: { wide?: boolean; rail?: boolean }): ReactNode 
   )
 }
 
-const NAV_ICON: Record<string, GlyphName> = { today: 'panelhome', workspace: 'workspace', board: 'board', groups: 'folders', history: 'history', chat: 'chats', hours: 'hours', redmine: 'redmine', usage: 'usage', dashboard: 'usage', music: 'music', notes: 'files', meetings: 'volume', arch: 'workspace', diagrams: 'board', learn: 'list', web: 'popout', whatsapp: 'chat', social: 'chats' }
+const NAV_ICON: Record<string, GlyphName> = { modules: 'workspace', today: 'panelhome', workspace: 'workspace', board: 'board', groups: 'folders', history: 'history', chat: 'chats', hours: 'hours', redmine: 'redmine', usage: 'usage', dashboard: 'usage', music: 'music', notes: 'files', meetings: 'volume', arch: 'workspace', diagrams: 'board', learn: 'list', web: 'popout', whatsapp: 'chat', social: 'chats' }
 
 /** Mensajes sin leer de los servicios de mensajería (vista → número), enviados por el proceso principal. */
 function useBadges(): Record<string, number> {
@@ -279,6 +268,7 @@ function useNavModel(): {
   const db = useDB()
   const badges = useBadges()
   const app = useAppearance() // repinta al fijar, reordenar u ocultar secciones
+  useAppMode() // y al cambiar de modo (esencial/completo)
   const ca = ui.chatAlerts
   const chatN = ca.waiting + ca.unread
   const chatTip = (label: string): string => {
@@ -307,8 +297,10 @@ function useNavModel(): {
 
   // Se ordena dentro de cada grupo y los grupos mantienen su posición, para que las separaciones no se mezclen
   const all = NAV_GROUPS.flatMap((g) => navOrder(g.items.map(([id, , label]) => ({ id, label, group: g.title }))))
-  const pinned = all.filter((x) => app.nav.pinned.includes(x.id))
-  const rest = all.filter((x) => !app.nav.pinned.includes(x.id))
+  // «Módulos» siempre queda fijado: es la pantalla principal y desde ahí se llega a todo
+  const isPinned = (id: string): boolean => id === 'modules' || app.nav.pinned.includes(id)
+  const pinned = all.filter((x) => isPinned(x.id))
+  const rest = all.filter((x) => !isPinned(x.id))
   const isOn = (v: string): boolean => ui.view === v || (v === 'chat' && ui.view === 'history')
   const restBadge = rest.reduce((n, x) => n + badgeOf(x.id).n, 0)
   /** Con Copilot, las secciones de Claude quedan deshabilitadas con la explicación en el tooltip. */
@@ -390,9 +382,10 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
                 <span className="tn-glabel" aria-hidden>{group}</span>
               </>
             )}
-            <button className={`tn-i${isOn(v) ? ' on' : ''}`} style={{ '--i': i } as CSSProperties} title={lockTip(v) ?? (v === 'chat' ? chatTip(label) : label)} disabled={!!lockTip(v)} aria-current={ui.view === v ? 'page' : undefined} onClick={() => ui.go(v)}>
+            <button className={`tn-i${isOn(v) ? ' on' : ''}`} style={{ '--i': i } as CSSProperties} title={lockTip(v) ?? (v === 'chat' ? chatTip(label) : label)} aria-disabled={!!lockTip(v)} data-locked={lockTip(v) ? 'true' : undefined} aria-current={ui.view === v ? 'page' : undefined} onClick={() => (lockTip(v) ? ui.toast(`${label}: ${lockTip(v)}`, true, { label: 'Usar Claude', run: () => void window.api.call('settings:save', { defaultProvider: 'claude' }) }) : ui.go(v))}>
               <G n={NAV_ICON[v] ?? 'today'} size={16} />
               <span className="tn-t">{label}</span>
+              {lockTip(v) && <span className="tn-only" aria-hidden>Claude</span>}
               {b.n > 0 ? <span className={`tn-n${b.need ? ' need' : ''}`}>{b.n > 9 ? '9+' : b.n}</span> : b.dot ? <span className="tn-dot" aria-hidden /> : null}
             </button>
             </Fragment>
@@ -448,7 +441,6 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
         <G n="chevron" size={16} />
         <span className="tn-t">Plegar menú</span>
       </button>
-      <RailClock />
       <Profile rail />
     </nav>
   )
@@ -464,17 +456,24 @@ export function TopTools({ onSearch, fullscreen, onFullscreen }: { onSearch: () 
         <span>Buscar o ejecutar…</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <MiniPlayer />
-      <TimerBar />
-      <NotificationBell variant="top" />
-      <CommandsBell variant="top" />
-      <UpdateChip />
-      <button className="ib" title={fullscreen ? 'Salir de pantalla completa (F11)' : 'Pantalla completa (F11)'} aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-pressed={fullscreen} onClick={onFullscreen}>
-        <G n={fullscreen ? 'shrink' : 'expand'} size={16} />
-      </button>
-      <button className="ib tn-quit" title="Cerrar Nexu por completo" aria-label="Cerrar la aplicación" onClick={() => void closeApp()}>
-        <G n="x" size={16} />
-      </button>
+      {/* Tres grupos con separador: en curso (música y timer) · avisos · ventana */}
+      <div className="tb-grp tb-live">
+        <MiniPlayer />
+        <TimerBar />
+      </div>
+      <div className="tb-grp">
+        <NotificationBell variant="top" />
+        <CommandsBell variant="top" />
+        <UpdateChip />
+      </div>
+      <div className="tb-grp tb-win">
+        <button className="ib" title={fullscreen ? 'Salir de pantalla completa (F11)' : 'Pantalla completa (F11)'} aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-pressed={fullscreen} onClick={onFullscreen}>
+          <G n={fullscreen ? 'shrink' : 'expand'} size={16} />
+        </button>
+        <button className="ib tn-quit" title="Cerrar Nexu por completo" aria-label="Cerrar la aplicación" onClick={() => void closeApp()}>
+          <G n="x" size={16} />
+        </button>
+      </div>
     </div>
   )
 }
