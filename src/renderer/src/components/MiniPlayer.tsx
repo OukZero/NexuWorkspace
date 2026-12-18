@@ -8,6 +8,7 @@ import { G } from './glyphs'
 import { useProgress } from './MusicView'
 import { lineAt, useLyrics } from './SpotifyLyrics'
 import { useDB } from '../store'
+import { useAppMode } from '../modes'
 
 /** Reproductor discreto de la barra superior: aparece en cualquier vista si Spotify está conectado. */
 export function MiniPlayer(): ReactNode {
@@ -15,6 +16,7 @@ export function MiniPlayer(): ReactNode {
   const ui = useUi()
   const { pos, dur } = useProgress()
   const db = useDB()
+  const picker = useAppMode().picker
   const showLyr = db.settings.spotifyLyricsBar !== false
   const n0 = sp.now
   const box = useRef<HTMLDivElement>(null)
@@ -58,7 +60,7 @@ export function MiniPlayer(): ReactNode {
       </button>
       <VolumeControl variant="mini" />
       <DevicePicker variant="mini" />
-      {showLyr && n?.playing && at && createPortal((() => {
+      {showLyr && !picker && n?.playing && at && createPortal((() => {
         const synced = lyr?.synced
         const i = synced ? lineAt(synced, pos) : -1
         const a = synced?.[Math.max(i, 0)]
