@@ -31,8 +31,8 @@ html .composer.cbox .cmain textarea {
   box-sizing: border-box;
   border-radius: 16px;
   border: 1px solid var(--ln);
-  background: rgba(0, 0, 0, .22);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .25) !important;
+  background: color-mix(in srgb, var(--panel2) 55%, transparent);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--text) 10%, transparent) !important;
   transition: border-color .15s, background .15s;
   font-size: 14px;
   line-height: 20px;
@@ -40,7 +40,7 @@ html .composer.cbox .cmain textarea {
 }
 html .composer.cbox .cmain textarea:focus {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: rgba(0, 0, 0, .3);
+  background: color-mix(in srgb, var(--panel2) 75%, transparent);
 }
 html .composer.cbox .cmain textarea::placeholder {
   color: var(--muted);
@@ -386,7 +386,7 @@ html .chatpane .mrow.user .mtools { justify-content: flex-end; }
 html[data-motion="off"] .mu-ly p { transition: none; }
 
 /* letra en dos líneas bajo el reproductor de la barra superior: flota, no ocupa sitio en la barra */
-html .mp-lyr { position: fixed; min-width: 260px; width: max-content; max-width: min(420px, 60vw); z-index: 9000;
+html .mp-lyr { position: fixed; min-width: 260px; width: max-content; max-width: min(420px, 60vw); z-index: 8000;
   display: flex; align-items: flex-start; gap: 6px; padding: 7px 8px 7px 12px; border-radius: calc(10px * var(--rs, 1));
   background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); backdrop-filter: blur(10px); }
 .mp-ly-lines { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; animation: mpLy .28s ease both; }
@@ -402,3 +402,17 @@ html[data-motion="off"] .mp-ly-lines { animation: none; }
 html .subbar .tabs.sub .tab-pop { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; white-space: nowrap; flex: none; }
 .miniplayer .mp-lyr-t b { font-size: 11px; font-weight: 800; letter-spacing: -.02em; color: var(--muted); }
 .miniplayer .mp-lyr-t.on b { color: var(--accent); }
+
+/* Módulos: colores del tema (antes eran blancos fijos y en temas claros / con fondo de imagen no se leían) */
+html .mods-hero h2 { background: linear-gradient(90deg, var(--text), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html .mod-what { color: var(--text); opacity: .9; }
+html .mod-why { color: var(--muted); }
+html .mod-name { color: var(--text); }
+html .mod-card, html .mod-quick { background: color-mix(in srgb, var(--panel) 78%, transparent); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+html .mod-card { background: linear-gradient(160deg, color-mix(in srgb, var(--c, var(--accent)) 9%, color-mix(in srgb, var(--panel) 82%, transparent)), color-mix(in srgb, var(--panel) 78%, transparent)); }
+html .mod-sec h3 { color: color-mix(in srgb, var(--c, var(--muted)) 62%, var(--text)); font-weight: 700; }
+html .mod-state { color: var(--muted); }
+html .mods-meter { background: color-mix(in srgb, var(--text) 10%, transparent); }
+html .mods-meter span { color: var(--text); text-shadow: none; font-weight: 700; }
+html .mod-card .mod-act .btn:not(.sm) { background: color-mix(in srgb, var(--c, var(--accent)) 22%, var(--panel)); color: var(--text); border-color: color-mix(in srgb, var(--c, var(--accent)) 55%, transparent); }
+html .mods-note, html .mods-top p { color: var(--muted); }
