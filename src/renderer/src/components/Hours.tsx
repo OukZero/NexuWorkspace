@@ -410,7 +410,7 @@ export function Hours(): ReactNode {
               </div>
             ))
           ) : (
-            <div className="empty">No hay commits (o git no está disponible).</div>
+            <EmptyState kind="folders" title="Sin commits" text="No hay commits en este día, o git no está disponible." />
           )}
         </section>
       )}
@@ -435,7 +435,7 @@ export function Hours(): ReactNode {
               })}
             </div>
           ) : (
-            <div className="empty">Aún no hay tiempo registrado este día.</div>
+            <EmptyState kind="hours" title="Sin tiempo registrado" text="Inicia el timer en una tarea y aparecerá aquí." />
           )}
         </section>
       <section className="bc hr-export">

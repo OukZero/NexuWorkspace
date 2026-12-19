@@ -1,3 +1,4 @@
+import { EmptyState } from './EmptyState'
 import { SocialHelp } from './SocialHelp'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -259,7 +260,7 @@ export function SocialView({ alone = false }: { alone?: boolean }): ReactNode {
           <button className="btn sm" onClick={() => void load()}>Reintentar</button>
         </div>
       )}
-      {!posts.length && !loading && !error && <div className="empty">Aún no hay publicaciones. ¡Escribe la primera!</div>}
+      {!posts.length && !loading && !error && <EmptyState kind="chart" title="Aún no hay publicaciones" text="¡Escribe la primera!" />}
       <div className="soc-feed">
         {posts.map((p) => (
           <article key={p.id} className={`soc-post ${p.mine ? 'mine' : ''}`}>
