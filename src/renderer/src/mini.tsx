@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Mini } from './components/Mini'
+import { Mini } from './components/mini/Mini'
 import { initStore } from './store'
 import { initTheme } from './theme'
-import './styles/mini.css'
+import './styles/features/mini.css'
 
 initTheme()
 

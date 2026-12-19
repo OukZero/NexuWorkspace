@@ -7,7 +7,7 @@ import { setUnreadBadge } from '../../tray'
 
 /**
  * WhatsApp Web dentro de la ventana principal (vista «WhatsApp»), sin IA ni lectura de mensajes por parte de la app.
- * - La página es un <webview> de la interfaz (renderer/components/webHost.tsx) con sesión propia y persistente (el QR se escanea una vez).
+ * - La página es un <webview> de la interfaz (renderer/components/web/webHost.tsx) con sesión propia y persistente (el QR se escanea una vez).
  * - Cada aviso de la página (new Notification) pasa a la campanita y al aviso de Windows.
  * - El número de no leídos sale del título de la página, «(3) WhatsApp»: se muestra en la barra lateral, la barra de tareas y la bandeja.
  * Al salir de la vista la página sigue viva (así siguen llegando los avisos); se destruye al cerrar la ventana principal.

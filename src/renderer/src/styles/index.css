@@ -1,0 +1,41 @@
+/* Punto de entrada de los estilos. EL ORDEN IMPORTA (cascada): no lo reordenes sin revisar.
+   base/       reglas globales y piezas genéricas (botones, tooltip)
+   app/        estilos de la app por zona (antes extra.css, troceado en el mismo orden)
+   shell/      estructura y vistas principales (antes cockpit.css, troceado en el mismo orden)
+   themes/     temas visuales, vidrio y estacionales
+   features/   módulos concretos (equipo, diagramas, aprender…)
+   overrides/  ajustes finales que deben ganar al resto (cargar siempre tarde) */
+@import './base/style.css';
+@import './app/chat-panel.css';
+@import './app/a11y-movimiento.css';
+@import './app/fintoc.css';
+@import './app/componentes.css';
+@import './app/vistas.css';
+@import './app/plaza.css';
+@import './app/duelo.css';
+@import './app/social-ajustes.css';
+@import './app/navegacion.css';
+@import './shell/01-shell.css';
+@import './shell/02-inicio-tareas.css';
+@import './shell/03-chat-dialogos.css';
+@import './shell/04-media-notas-web.css';
+@import './shell/05-modos-responsive.css';
+@import './shell/06-paneles-horas.css';
+@import './shell/07-chat-redmine-menu.css';
+@import './themes/nuevo-diseno.css';
+@import './features/equipo.css';
+@import './themes/sorvo.css';
+@import './themes/glass.css';
+@import './themes/chat-glass.css';
+@import './themes/home-fx.css';
+@import './themes/fx.css';
+@import './themes/ambient.css';
+@import './themes/navidad.css';
+@import './themes/navidad-temas.css';
+@import './themes/navidad-sprites.css';
+@import './features/diagramas.css';
+@import './features/aprender.css';
+@import './overrides/composer.css';
+@import './base/buttons.css';
+@import './base/home.css';
+@import './base/tooltip.css';
