@@ -1,3 +1,4 @@
+import { EmptyState, Skeleton } from './EmptyState'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
@@ -237,9 +238,7 @@ export function FilesView({ taskId, request }: { taskId: string; request: FileRe
                 ⚠ {err}
               </div>
             ) : !content ? (
-              <div className="meta" style={{ padding: 16 }}>
-                Leyendo…
-              </div>
+              <Skeleton label="Leyendo archivo" rows={5} />
             ) : content.binary ? (
               <div className="empty" style={{ margin: 16 }}>
                 Archivo binario ({fmtSize(content.size)}): no se puede mostrar.
@@ -252,9 +251,7 @@ export function FilesView({ taskId, request }: { taskId: string; request: FileRe
             )}
           </>
         ) : (
-          <div className="empty" style={{ margin: 'auto', maxWidth: 380 }}>
-            {err || 'Elige un archivo del árbol para verlo. Solo lectura: para editar, usa «Abrir en VS Code».'}
-          </div>
+          err ? <div className="empty" style={{ margin: 16 }}>⚠ {err}</div> : <div style={{ margin: 'auto', maxWidth: 380 }}><EmptyState kind="folders" title="Elige un archivo" text="Ábrelo desde el árbol para verlo. Solo lectura: para editar, usa «Abrir en VS Code»." /></div>
         )}
       </section>
     </div>

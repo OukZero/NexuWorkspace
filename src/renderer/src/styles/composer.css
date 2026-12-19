@@ -495,3 +495,11 @@ html .dialog.duel-end { width: min(400px, 100%); margin: 0; font-family: var(--f
 html .dialog.duel-end p { font-family: inherit; color: var(--muted); }
 html .dialog.duel-end .confirm-actions { justify-content: center; flex-wrap: wrap; }
 html .dialog.duel-end .confirm-actions .btn { min-width: 110px; justify-content: center; font-family: inherit; }
+
+/* Escala tipográfica fija (usar estos tokens en estilos nuevos) y estados vacíos con entrada suave */
+:root { --fs-xs: 11px; --fs-sm: 12.5px; --fs-md: 13.5px; --fs-lg: 15px; --fs-xl: 18px; --fw-reg: 400; --fw-med: 500; --fw-bold: 700; }
+html .emptystate { animation: es-in .25s var(--ease-out, ease-out) both; }
+html .emptystate b { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+html .emptystate span { font-size: var(--fs-md); }
+@keyframes es-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { html .emptystate { animation: none; } }

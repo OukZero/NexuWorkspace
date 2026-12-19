@@ -52,3 +52,13 @@ export function EmptyState({ kind, title, text, action }: { kind: Kind; title: s
     </div>
   )
 }
+
+/** Esqueleto de carga coherente en toda la app (en lugar de «Cargando…» suelto). */
+export function Skeleton({ label = 'Cargando', rows = 3 }: { label?: string; rows?: number }): ReactNode {
+  const w = ['60%', '100%', '80%', '90%', '70%']
+  return (
+    <div className="skel-list" aria-busy="true" aria-label={label}>
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="skel" style={{ width: w[i % w.length] }} />)}
+    </div>
+  )
+}

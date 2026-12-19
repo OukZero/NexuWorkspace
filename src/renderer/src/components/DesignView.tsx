@@ -1,3 +1,4 @@
+import { EmptyState, Skeleton } from './EmptyState'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Attachment, MockupFile } from '../../../shared/types'
@@ -209,8 +210,8 @@ export function DesignView({ taskId }: { taskId: string }): ReactNode {
               <iframe key={src} title={current?.name} src={src} sandbox="allow-scripts" style={{ width: WIDTH[device], height: frameH, transform: `scale(${scale})` }} />
             </div>
           ) : (
-            <div className="empty" style={{ margin: 'auto', maxWidth: 420 }}>
-              {running ? 'Claude está diseñando…' : 'Aquí verás el mockup. Describe lo que necesitas en el cuadro de abajo.'}
+            <div style={{ margin: 'auto', maxWidth: 420 }}>
+              {running ? <Skeleton label="Claude está diseñando" rows={4} /> : <EmptyState kind="chart" title="Aquí verás el mockup" text="Describe lo que necesitas en el cuadro de abajo." />}
             </div>
           )}
         </div>

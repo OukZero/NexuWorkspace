@@ -1,3 +1,4 @@
+import { Skeleton } from './EmptyState'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TeamAgent, TeamCharacter } from '../../../shared/types'
 import { playSfx } from '../sounds'
@@ -49,7 +50,7 @@ export function CharStylePicker(): ReactNode {
   useEffect(() => {
     void window.api.call('team:get').then(setTeam).catch(() => undefined)
   }, [])
-  if (!team) return <div className="meta">Cargando…</div>
+  if (!team) return <Skeleton />
   const bot = team.agents[0]
   return (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -73,7 +74,7 @@ export function MyCharacterEditor({ wide }: { wide?: boolean } = {}): ReactNode 
   useEffect(() => {
     void window.api.call('team:get').then(setTeam).catch(() => undefined)
   }, [])
-  if (!team) return <div className="meta">Cargando…</div>
+  if (!team) return <Skeleton />
   const change = (p: Partial<TeamCharacter>): void => {
     const next = { ...team, character: { ...team.character, ...p } }
     setTeam(next)

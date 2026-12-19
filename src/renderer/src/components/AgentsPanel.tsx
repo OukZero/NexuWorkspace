@@ -1,3 +1,4 @@
+import { Skeleton } from './EmptyState'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { TeamAgent } from '../../../shared/types'
@@ -20,7 +21,7 @@ export function AgentsPanel({ value, onPick, onClose }: { value: string; onPick:
     <aside className="ag-panel" role="dialog" aria-label="Agentes disponibles">
       <div className="ag-h"><b>Agentes</b><button className="ib" aria-label="Cerrar" onClick={onClose}>✕</button></div>
       <p className="ag-note">Elige uno y tu siguiente mensaje irá a él. Responde dentro de esta conversación (solo lectura).</p>
-      {!agents ? <p className="ag-note">Cargando…</p> : agents.map((a) => (
+      {!agents ? <Skeleton label="Cargando agentes" /> : agents.map((a) => (
         <button key={a.id} className={`ag-item ${a.id === value ? 'on' : ''}`} disabled={!!a.canEdit} style={{ ['--c' as string]: a.color }} title={a.canEdit ? 'Edita código: úsalo desde la pestaña Equipo' : a.prompt.slice(0, 160)} onClick={() => onPick(a.id === value ? null : a)}>
           <span className="ag-bot"><Robot a={a} state="idle" size={44} /></span>
           <span><b>{a.emoji} {a.name}</b><small>{a.canEdit ? 'edita código · solo en Equipo' : a.model}</small></span>

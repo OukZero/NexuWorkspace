@@ -1,3 +1,4 @@
+import { Skeleton } from './EmptyState'
 // Ventana aparte con las skills oficiales de Anthropic: buscar, instalar y quitar.
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -79,7 +80,7 @@ export function SkillsWindow({ embedded = false }: { embedded?: boolean }): Reac
         {err && <div className="skills-err">{err}</div>}
       </header>
       <div className="skills-list">
-        {skills === null && <div className="meta">Cargando catálogo…</div>}
+        {skills === null && <Skeleton label="Cargando catálogo" rows={4} />}
         {skills && !shown.length && !err && <div className="meta">No hay skills que coincidan.</div>}
         {shown.map((s) => (
           <div key={s.name} className={'skill-card' + (embedded ? ' set-card' : '')}>
