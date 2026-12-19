@@ -1,26 +1,27 @@
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
+// Las vistas pesadas se cargan al abrirlas (App.tsx las envuelve en Suspense): el arranque solo carga lo imprescindible.
 import { Board } from './components/tasks/Board'
 import { Dashboard } from './components/home/Dashboard'
-import { GuideView } from './components/layout/GuideView'
+const GuideView = lazy(() => import('./components/layout/GuideView').then((m) => ({ default: m.GuideView })))
 import { Groups } from './components/tasks/Groups'
-import { History } from './components/tasks/History'
-import { Hours } from './components/hours/Hours'
-import { LearnView } from './components/notes/LearnView'
-import { MeetingsView } from './components/notes/MeetingsView'
+const History = lazy(() => import('./components/tasks/History').then((m) => ({ default: m.History })))
+const Hours = lazy(() => import('./components/hours/Hours').then((m) => ({ default: m.Hours })))
+const LearnView = lazy(() => import('./components/notes/LearnView').then((m) => ({ default: m.LearnView })))
+const MeetingsView = lazy(() => import('./components/notes/MeetingsView').then((m) => ({ default: m.MeetingsView })))
 import { ModulesView } from './components/layout/ModulesView'
-import { MusicView } from './components/media/MusicView'
-import { NotesView } from './components/notes/NotesView'
-import { RedmineView } from './components/hours/RedmineView'
-import { SettingsView } from './components/settings/SettingsView'
-import { SocialView } from './components/plaza/SocialView'
-import { ArchitectureView } from './components/git/ArchitectureView'
-import { DiagramsView } from './components/design/DiagramsView'
-import { TeamView } from './components/team/TeamView'
-import { VideosView } from './components/media/VideosView'
-import { FintocView } from './components/fintoc/FintocView'
-import { Usage } from './components/hours/Usage'
-import { WebView } from './components/web/WebView'
-import { WhatsAppView } from './components/media/WhatsAppView'
+const MusicView = lazy(() => import('./components/media/MusicView').then((m) => ({ default: m.MusicView })))
+const NotesView = lazy(() => import('./components/notes/NotesView').then((m) => ({ default: m.NotesView })))
+const RedmineView = lazy(() => import('./components/hours/RedmineView').then((m) => ({ default: m.RedmineView })))
+const SettingsView = lazy(() => import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView })))
+const SocialView = lazy(() => import('./components/plaza/SocialView').then((m) => ({ default: m.SocialView })))
+const ArchitectureView = lazy(() => import('./components/git/ArchitectureView').then((m) => ({ default: m.ArchitectureView })))
+const DiagramsView = lazy(() => import('./components/design/DiagramsView').then((m) => ({ default: m.DiagramsView })))
+const TeamView = lazy(() => import('./components/team/TeamView').then((m) => ({ default: m.TeamView })))
+const VideosView = lazy(() => import('./components/media/VideosView').then((m) => ({ default: m.VideosView })))
+const FintocView = lazy(() => import('./components/fintoc/FintocView').then((m) => ({ default: m.FintocView })))
+const Usage = lazy(() => import('./components/hours/Usage').then((m) => ({ default: m.Usage })))
+const WebView = lazy(() => import('./components/web/WebView').then((m) => ({ default: m.WebView })))
+const WhatsAppView = lazy(() => import('./components/media/WhatsAppView').then((m) => ({ default: m.WhatsAppView })))
 import { Workspace } from './components/layout/Workspace'
 import type { View } from './ui'
 

@@ -1,10 +1,10 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { Login } from './components/layout/Login'
-import { SkillsWindow } from './components/chat/SkillsWindow'
-import { SocialView } from './components/plaza/SocialView'
+const SkillsWindow = lazy(() => import('./components/chat/SkillsWindow').then((m) => ({ default: m.SkillsWindow })))
+const SocialView = lazy(() => import('./components/plaza/SocialView').then((m) => ({ default: m.SocialView })))
 import { initStore, peek } from './store'
 import { hydrate, initTheme } from './theme'
 import { hydrateProfile } from './modes'
@@ -42,7 +42,7 @@ async function boot(): Promise<void> {
   const query = new URLSearchParams(location.search)
   if (query.has('social')) document.title = 'Social · Nexu Workspace' // el título del HTML pisa el de la ventana
   const page = query.has('skills') ? <SkillsWindow /> : query.has('social') ? <main className="soc-window"><SocialView alone /></main> : <App />
-  root.render(<StrictMode><ErrorBoundary>{page}</ErrorBoundary></StrictMode>)
+  root.render(<StrictMode><ErrorBoundary><Suspense fallback={null}>{page}</Suspense></ErrorBoundary></StrictMode>)
 }
 // sin esto, un fallo al arrancar deja solo el fondo y ningún mensaje
 boot().catch((e: unknown) => {

@@ -1,5 +1,5 @@
 import { GUIDE_SEEN_KEY } from './components/layout/GuideView'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { IpcChannels, Task } from '../../shared/types'
 import { workFolder } from '../../shared/util'
@@ -7,7 +7,7 @@ import { NO_COPILOT, activeProvider } from '../../shared/provider'
 import { CLAUDE_ONLY_VIEWS } from './navDefs'
 import { useAppMode } from './modes'
 import { ModePicker } from './components/layout/ModulesView'
-import { EmptyState } from './components/ui/EmptyState'
+import { EmptyState, Skeleton } from './components/ui/EmptyState'
 import { AddEntryModal } from './components/tasks/AddEntryModal'
 import { ChatView } from './components/chat/Chat'
 import { DiffModal } from './components/git/DiffModal'
@@ -19,9 +19,10 @@ import { RedmineBar } from './components/hours/RedmineBar'
 import { ConvTabs, TaskTabs, type TaskMode } from './components/layout/TabBar'
 import { G } from './components/plaza/glyphs'
 import { TaskHead } from './components/tasks/TaskHead'
-import { DesignView } from './components/design/DesignView'
-import { GitView } from './components/git/GitView'
-import { FilesView, type FileRequest } from './components/git/FilesView'
+const DesignView = lazy(() => import('./components/design/DesignView').then((m) => ({ default: m.DesignView })))
+const GitView = lazy(() => import('./components/git/GitView').then((m) => ({ default: m.GitView })))
+import type { FileRequest } from './components/git/FilesView'
+const FilesView = lazy(() => import('./components/git/FilesView').then((m) => ({ default: m.FilesView })))
 import { CommandPalette } from './components/layout/CommandPalette'
 import { Assistant } from './components/layout/Assistant'
 import { TerminalDock, type TermRequest } from './components/chat/TerminalDock'
@@ -41,7 +42,7 @@ import { PANEL_LABEL } from './components/layout/TabBar'
 import { Panel } from './components/layout/Panel'
 import { ConvPane } from './components/chat/ConvPane'
 import { VIEWS } from './views'
-import { SocialDock } from './components/plaza/SocialDock'
+const SocialDock = lazy(() => import('./components/plaza/SocialDock').then((m) => ({ default: m.SocialDock })))
 import { toggleFullscreen, useFullscreen } from './fullscreen'
 import { openConvs } from './conversations'
 import { activeEntry, call, findTask, peek, useDB } from './store'
@@ -663,11 +664,11 @@ export function App(): ReactNode {
             {socialOn && (
               <div className={view === 'social' ? 'soc-on' : undefined} style={{ display: view === 'social' ? 'contents' : 'none' }}>
                 <ErrorBoundary>
-                  <SocialDock />
+                  <Suspense fallback={<Skeleton />}><SocialDock /></Suspense>
                 </ErrorBoundary>
               </div>
             )}
-            {view !== 'social' && <ErrorBoundary key={view}>{content}</ErrorBoundary>}
+            {view !== 'social' && <ErrorBoundary key={view}><Suspense fallback={<Skeleton />}>{content}</Suspense></ErrorBoundary>}
           </section>
           <WebHost />
         </div>
