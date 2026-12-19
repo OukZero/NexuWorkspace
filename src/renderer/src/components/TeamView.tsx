@@ -482,7 +482,7 @@ export function TeamView(): ReactNode {
     return () => clearTimeout(id)
   }, [done])
 
-  if (!team) return <div className="tm-wrap">Cargando…</div>
+  if (!team) return <div className="tm-wrap"><div className="skel-list" aria-busy="true" aria-label="Cargando"><div className="skel" style={{ width: '60%' }} /><div className="skel" /><div className="skel" style={{ width: '80%' }} /></div></div>
 
   // cualquier cambio se guarda al instante: no hay botón «Guardar» que olvidar
   const update = (next: AgentTeam): void => {

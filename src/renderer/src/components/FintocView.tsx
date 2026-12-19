@@ -141,7 +141,7 @@ export function FintocView(): ReactNode {
     setOpenMap(m)
   }
 
-  if (!status) return <div className="meta" style={{ padding: 16 }}>Cargando…</div>
+  if (!status) return <div style={{ padding: 16 }}><div className="skel-list" aria-busy="true" aria-label="Cargando"><div className="skel" style={{ width: '60%' }} /><div className="skel" /><div className="skel" style={{ width: '80%' }} /></div></div>
 
   if (!status.configured)
     return (

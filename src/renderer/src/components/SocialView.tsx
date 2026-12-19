@@ -180,7 +180,7 @@ export function SocialView({ alone = false }: { alone?: boolean }): ReactNode {
     }
   }
 
-  if (!st) return <div className="empty">Cargando…</div>
+  if (!st) return <div className="skel-list" aria-busy="true" aria-label="Cargando"><div className="skel" style={{ width: '60%' }} /><div className="skel" /><div className="skel" style={{ width: '80%' }} /></div>
   if (!st.signedIn) return <SocialLogin onDone={setSt} />
 
   return (
@@ -253,7 +253,12 @@ export function SocialView({ alone = false }: { alone?: boolean }): ReactNode {
           </button>
         </div>
       </form>
-      {error && <div className="soc-msg">⚠ {error}</div>}
+      {error && (
+        <div className="soc-msg state-err" role="alert">
+          <span>⚠ {error}</span>
+          <button className="btn sm" onClick={() => void load()}>Reintentar</button>
+        </div>
+      )}
       {!posts.length && !loading && !error && <div className="empty">Aún no hay publicaciones. ¡Escribe la primera!</div>}
       <div className="soc-feed">
         {posts.map((p) => (
