@@ -136,7 +136,7 @@ export function Board(): ReactNode {
                 <b>{STATUS[st]}</b>
                 <span>{arr.length}</span>
               </header>
-              <div className="kb-cards">{arr.map(card)}</div>
+              <div className="kb-cards">{arr.length ? arr.map(card) : <div className="kb-empty">{drag.current ? 'Suelta aquí' : 'Sin tareas'}</div>}</div>
             </div>
           )
         })}
