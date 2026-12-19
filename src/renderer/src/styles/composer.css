@@ -387,7 +387,7 @@ html[data-motion="off"] .mu-ly p { transition: none; }
 
 /* letra en dos líneas bajo el reproductor de la barra superior: flota, no ocupa sitio en la barra */
 html .mp-lyr { position: fixed; min-width: 260px; width: max-content; max-width: min(420px, 60vw); z-index: 8000;
-  display: flex; align-items: flex-start; gap: 6px; padding: 7px 8px 7px 12px; border-radius: calc(10px * var(--rs, 1));
+  display: flex; align-items: flex-start; gap: 6px; padding: 7px 8px 7px 12px; border-radius: var(--r-md);
   background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); backdrop-filter: blur(10px); }
 .mp-ly-lines { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; animation: mpLy .28s ease both; }
 .mp-ly-lines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
