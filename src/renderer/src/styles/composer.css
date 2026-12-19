@@ -430,3 +430,10 @@ html .skills-head { padding: 14px 16px; } html .skills-head .meta { display: blo
 html .kb-empty { display: grid; place-items: center; min-height: 72px; border: 1px dashed var(--line2); border-radius: var(--r-md); color: var(--muted); font-size: 12px; opacity: .8; }
 html .kb-col.over .kb-empty { border-color: var(--accent); color: var(--text); }
 html .state-err { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--danger, #e5484d) 45%, var(--line)); background: color-mix(in srgb, var(--danger, #e5484d) 10%, var(--panel)); border-radius: var(--r-md); color: var(--text); }
+
+/* ---------- Foco con teclado: contenedores cuyo input interior no tiene borde propio ---------- */
+html :is(.addin, .mu-sbox, .tc-comp, .plaza-compose, .hist-q):focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Movimiento reducido: sin transiciones ni animaciones largas (las repeticiones ya se limitan en extra.css) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
