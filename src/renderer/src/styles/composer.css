@@ -447,3 +447,32 @@ html .plaza-chat header b { font-size: 12.5px; text-transform: none; letter-spac
 html[data-theme="light"] .plaza-zone { background: rgba(255, 255, 255, .72); color: #2a2f45; }
 html .plaza-chat header { gap: 6px; }
 html .plaza-chat header small { font-size: 10.5px; }
+
+/* Plaza: «Mi personaje» y menús siguen el tema (fondo fijo oscuro = letras perdidas en claro) */
+html .look-box, html .look-box.lk { background: var(--panel); color: var(--text); border-color: var(--line); box-shadow: var(--sh-3); }
+html .lk-head, html .lk-tabs { background: var(--panel); border-color: var(--line); }
+html .lk-head small { color: var(--muted); }
+html .lk-tabs button { color: var(--muted); border-color: var(--line); background: transparent; }
+html .lk-tabs button:hover { color: var(--text); background: rgba(var(--w), .06); }
+html .lk-tabs button.on { color: var(--text); }
+html .lk-sec { border-color: var(--line); }
+html .lk-sec h4 { color: var(--muted); }
+html .lk-sec .btn.primary { color: #fff; }
+html .look-box .tm-stage { background-color: var(--panel2); }
+html .pet-kinds button { border-color: var(--line); }
+html .look-box .win-x, html .plaza-chat .win-x { color: var(--text); border-color: var(--line); background: rgba(var(--w), .06); }
+html .look-box .win-x:hover { background: rgba(var(--w), .12); }
+
+/* Plaza: campo del chat sin caja interior, campana con el acento, y diálogos que siguen el tema */
+html .plaza-compose input, html .plaza-compose input:not([type]) { border: 0; background: none; box-shadow: none; padding: 0; width: auto; min-width: 0; height: auto; border-radius: 0; }
+html .plaza-me .pc-icons button:hover { color: var(--text); }
+html .plaza-me .pc-icons button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+html .dev-box, html .soc-help-box { background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: var(--sh-3); }
+html .dev-box select { background: var(--panel2); color: var(--text); border-color: var(--line); }
+html .soc-help-grid ul { color: var(--muted); }
+html .soc-help-foot { color: var(--muted); }
+html .buzz-alert { background: var(--panel); color: var(--text); }
+html .buzz-alert small { color: var(--muted); }
+html .dev-box label { color: var(--muted); }
+html .dev-box button, html .dev-box .win-x { color: var(--text); border-color: var(--line); background: rgba(var(--w), .06); }
+html .dev-box button:hover { background: rgba(var(--w), .12); }
