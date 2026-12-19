@@ -147,6 +147,8 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
   const [view, setView] = useState<View | null>(null)
   const [sure, setSure] = useState(false)
   const [info, setInfo] = useState(false)
+  /** Combate minimizado: se oculta la pantalla completa para seguir usando Nexu (el combate sigue en pie). */
+  const [mini, setMini] = useState(false)
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === '1')
   const inMatch = view !== null
   const viewRef = useRef(view)
@@ -215,6 +217,9 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
   useEffect(() => {
     if (view && open) onClose()
   }, [view, open, onClose])
+  useEffect(() => {
+    if (!view) setMini(false)
+  }, [view])
 
   const patch = (p: Partial<View>): void => setView((v) => (v ? { ...v, ...p } : v))
 
@@ -709,11 +714,13 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
         const fxOn = view.at ?? view.hit ?? view.heal ?? view.by
         const undoButton = m.draft.size > 0 && <button className="btn sm duel-back" onClick={undo}>← Rehacer la elección anterior</button>
         return (
-          <div className="duel" role="dialog" aria-label="Combate">
+          <>
+          <div className={`duel${mini ? ' mini' : ''}`} role="dialog" aria-label="Combate" aria-hidden={mini}>
             <div className={`duel-field ${WINTER_SCENE}${doubles ? ' doubles' : ''}${struck ? ' striking' : ''}${struck && view.strong ? ' quake' : ''}`}>
               <WinterBackground />
               <WinterPlatforms />
               <div className="duel-vs"><span>{sideName(foeSide)}</span> <em>vs</em> <span>{sideName(mySide)}</span><b>Turno {b.turn - (playing.current || b.winner !== null ? 1 : 0)}</b></div>
+              <button className="duel-min" onClick={() => setMini(true)} aria-label="Minimizar el combate" title="Minimizar: sigue usando Nexu y vuelve cuando quieras">⤓</button>
               <button className="duel-sound" disabled={!sound} onClick={toggleMute} aria-pressed={muted || !sound} aria-label="Silenciar el combate" title={!sound ? 'El sonido de la plaza está apagado' : muted ? 'Activar el sonido' : 'Silenciar'}>{muted || !sound ? '🔇' : '🔊'}</button>
               {foeSide.map((i, p) => box(i, 'foe', p))}
               {foeSide.map((i, p) => sprite(i, 'foe', p))}
@@ -860,6 +867,15 @@ export function PlazaDuel({ open, onClose, myId, peers, pet, sound }: { open: bo
               )
             })()}
           </div>
+          {mini && (
+            <button className={`duel-chip${choosingNow ? ' turn' : ''}`} onClick={() => setMini(false)} title="Volver al combate">
+              <span>⚔️</span>
+              <b>{sideName(foeSide)} vs {sideName(mySide)}</b>
+              <small>{view.menu === 'over' ? 'Terminó' : choosingNow ? 'Te toca elegir' : 'Combate en curso'}</small>
+              <i>Volver →</i>
+            </button>
+          )}
+          </>
         )
       })()
     ) : null
