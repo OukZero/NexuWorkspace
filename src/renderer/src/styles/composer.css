@@ -437,3 +437,13 @@ html :is(.addin, .mu-sbox, .tc-comp, .plaza-compose, .hist-q):focus-within { out
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Plaza: barra de voz/cámara y chat siguen el tema (antes: fondo fijo oscuro, botones ilegibles en claro) */
+html .plaza-dockbar { background: var(--panel); border-color: var(--line); box-shadow: var(--sh-2); }
+html .pd-sep { background: var(--line); }
+html .pd-pop.pc-pop { color: var(--text); }
+html .pd-pop button:hover { background: rgba(var(--w), .08); }
+html .plaza-chat header b { font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 650; }
+html[data-theme="light"] .plaza-zone { background: rgba(255, 255, 255, .72); color: #2a2f45; }
+html .plaza-chat header { gap: 6px; }
+html .plaza-chat header small { font-size: 10.5px; }
