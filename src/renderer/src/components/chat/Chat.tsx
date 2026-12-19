@@ -20,7 +20,7 @@ import { G } from '../plaza/glyphs'
 import { setLayout, useLayout } from '../../layout'
 import { setConvsOpen, useConvsPane } from '../../convsPane'
 import { onChatDraft, takeChatDraft } from '../../chatDraft'
-import { getFilesDraft, getInputDraft, saveFilesDraft, saveInputDraft } from '../../inputDrafts'
+import { getFilesDraft, getInputDraft, onInputDraftChange, saveFilesDraft, saveInputDraft } from '../../inputDrafts'
 import { useTaskSlot } from '../../taskSlot'
 import { Markdown } from '../ui/Markdown'
 import { Menu, type MenuItem } from '../ui/Menu'
@@ -138,6 +138,8 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
       saveFilesDraft(convId, next)
       return next
     })
+  // la misma conversación abierta en otra ventana (suelta/principal): se adopta lo que se escribe allí
+  useEffect(() => onInputDraftChange(convId, (t) => setInputState((cur) => (cur === t ? cur : t))), [convId])
   const [ctxKinds, setCtxKinds] = useState<ContextKind[]>([])
   const [terminalText, setTerminalText] = useState('')
   const [noting, setNoting] = useState(false)
