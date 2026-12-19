@@ -15,7 +15,8 @@ App de escritorio (Electron + React 19 + TypeScript, electron-vite) para gestion
 - `src/renderer/src/App.tsx` — rutas por vista (`switch (view)`); `ui.tsx` define el tipo `View`; menú en `navDefs.ts`.
 - Renderer: `window.api.call('canal', …)`; en componentes `ui.run(...)` muestra el error. Estado: `useDB()` en `store.ts`.
 - Ajustes: `components/SettingsView.tsx` (pestañas, borrador en memoria; añade el campo también en la lista de `save()`).
-- Estilos: `renderer/src/styles/` (`cockpit.css`, `extra.css`); variables `--accent`, `--ln`, `--muted`…
+- Estilos: `renderer/src/styles/index.css` es la única entrada y fija el orden de la cascada (¡importa!). Carpetas: `base/` (globales), `app/` (por zona; antes `extra.css`), `shell/` (estructura; antes `cockpit.css`), `themes/`, `features/`, `overrides/` (`composer.css`, va al final: ahí añade los ajustes que deben ganar). Variables `--accent`, `--ln`, `--muted`, `--fs-*`…
+- Componentes: `renderer/src/components/<tema>/` (`ui`, `layout`, `tasks`, `hours`, `home`, `chat`, `git`, `design`, `plaza`, `team`, `settings`, `media`, `web`, `notes`, `mini`, `fintoc`). Piezas genéricas en `ui/` (`EmptyState`, `Skeleton`, `Select`, `Menu`…).
 
 ### Módulos de `src/main` por tema
 - Chat IA: `chat.ts` (proceso `claude -p` en stream-json, uso/tokens), `copilot.ts`, `context.ts` (contexto de la tarea), `sessions.ts` (notas de sesión), `summary.ts` (`askClaude`).

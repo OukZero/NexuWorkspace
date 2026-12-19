@@ -5,7 +5,7 @@ import { getMain } from '../../windows'
 
 /**
  * Páginas web dentro de la app (paneles y pestañas «Web», WhatsApp). Cada una es un <webview> que vive en la interfaz
- * (renderer/components/webHost.tsx): al estar dentro del propio documento, los menús y diálogos de la app se dibujan encima
+ * (renderer/components/web/webHost.tsx): al estar dentro del propio documento, los menús y diálogos de la app se dibujan encima
  * sin trucos y no hay que sincronizar posiciones. Este módulo solo endurece y configura cada página cuando se crea.
  */
 

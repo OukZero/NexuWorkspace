@@ -1,47 +1,48 @@
-import { GUIDE_SEEN_KEY } from './components/GuideView'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { GUIDE_SEEN_KEY } from './components/layout/GuideView'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { IpcChannels, Task } from '../../shared/types'
 import { workFolder } from '../../shared/util'
 import { NO_COPILOT, activeProvider } from '../../shared/provider'
 import { CLAUDE_ONLY_VIEWS } from './navDefs'
 import { useAppMode } from './modes'
-import { ModePicker } from './components/ModulesView'
-import { EmptyState } from './components/EmptyState'
-import { AddEntryModal } from './components/AddEntryModal'
-import { ChatView } from './components/Chat'
-import { DiffModal } from './components/DiffModal'
-import { ErrorBoundary } from './components/ErrorBoundary'
-import { NewTabModal } from './components/NewTabModal'
-import { Rail, TopTools } from './components/Sidebar'
-import { StatusBar } from './components/StatusBar'
-import { RedmineBar } from './components/RedmineBar'
-import { ConvTabs, TaskTabs, type TaskMode } from './components/TabBar'
-import { G } from './components/glyphs'
-import { TaskHead } from './components/TaskHead'
-import { DesignView } from './components/DesignView'
-import { GitView } from './components/GitView'
-import { FilesView, type FileRequest } from './components/FilesView'
-import { CommandPalette } from './components/CommandPalette'
-import { Assistant } from './components/Assistant'
-import { TerminalDock, type TermRequest } from './components/TerminalDock'
-import { Confetti } from './components/Confetti'
-import { Ambient } from './components/Ambient'
-import { Companion } from './components/Companion'
+import { ModePicker } from './components/layout/ModulesView'
+import { EmptyState, Skeleton } from './components/ui/EmptyState'
+import { AddEntryModal } from './components/tasks/AddEntryModal'
+import { ChatView } from './components/chat/Chat'
+import { DiffModal } from './components/git/DiffModal'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { NewTabModal } from './components/tasks/NewTabModal'
+import { Rail, TopTools } from './components/layout/Sidebar'
+import { StatusBar } from './components/layout/StatusBar'
+import { RedmineBar } from './components/hours/RedmineBar'
+import { ConvTabs, TaskTabs, type TaskMode } from './components/layout/TabBar'
+import { G } from './components/plaza/glyphs'
+import { TaskHead } from './components/tasks/TaskHead'
+const DesignView = lazy(() => import('./components/design/DesignView').then((m) => ({ default: m.DesignView })))
+const GitView = lazy(() => import('./components/git/GitView').then((m) => ({ default: m.GitView })))
+import type { FileRequest } from './components/git/FilesView'
+const FilesView = lazy(() => import('./components/git/FilesView').then((m) => ({ default: m.FilesView })))
+import { CommandPalette } from './components/layout/CommandPalette'
+import { Assistant } from './components/layout/Assistant'
+import { TerminalDock, type TermRequest } from './components/chat/TerminalDock'
+import { Confetti } from './components/ui/Confetti'
+import { Ambient } from './components/ui/Ambient'
+import { Companion } from './components/chat/Companion'
 import { confettiEnabled, getFocus, getName, setFocusMode, useFocusMode } from './theme'
 import { getLayout, setLayout, useLayout } from './layout'
-import { ConfirmDialog } from './components/ConfirmDialog'
-import { TaskInfoModal } from './components/TaskInfoModal'
-import type { ConfirmRequest } from './components/ConfirmDialog'
-import { HelpModal } from './components/HelpModal'
-import { TaskModal } from './components/TaskModal'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
+import { TaskInfoModal } from './components/tasks/TaskInfoModal'
+import type { ConfirmRequest } from './components/ui/ConfirmDialog'
+import { HelpModal } from './components/layout/HelpModal'
+import { TaskModal } from './components/tasks/TaskModal'
 import { addTab } from './webTabs'
-import { WebHost } from './components/webHost'
-import { PANEL_LABEL } from './components/TabBar'
-import { Panel } from './components/Panel'
-import { ConvPane } from './components/ConvPane'
+import { WebHost } from './components/web/webHost'
+import { PANEL_LABEL } from './components/layout/TabBar'
+import { Panel } from './components/layout/Panel'
+import { ConvPane } from './components/chat/ConvPane'
 import { VIEWS } from './views'
-import { SocialDock } from './components/SocialDock'
+const SocialDock = lazy(() => import('./components/plaza/SocialDock').then((m) => ({ default: m.SocialDock })))
 import { toggleFullscreen, useFullscreen } from './fullscreen'
 import { openConvs } from './conversations'
 import { activeEntry, call, findTask, peek, useDB } from './store'
@@ -663,11 +664,11 @@ export function App(): ReactNode {
             {socialOn && (
               <div className={view === 'social' ? 'soc-on' : undefined} style={{ display: view === 'social' ? 'contents' : 'none' }}>
                 <ErrorBoundary>
-                  <SocialDock />
+                  <Suspense fallback={<Skeleton />}><SocialDock /></Suspense>
                 </ErrorBoundary>
               </div>
             )}
-            {view !== 'social' && <ErrorBoundary key={view}>{content}</ErrorBoundary>}
+            {view !== 'social' && <ErrorBoundary key={view}><Suspense fallback={<Skeleton />}>{content}</Suspense></ErrorBoundary>}
           </section>
           <WebHost />
         </div>

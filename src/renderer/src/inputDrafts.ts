@@ -7,31 +7,40 @@ import type { Attachment } from '../../shared/types'
 const KEY = 'shutoki.inputDrafts'
 const files = new Map<string, Attachment[]>() // los adjuntos solo viven mientras la app está abierta
 
-function load(): Map<string, string> {
+/** Se lee y escribe siempre sobre localStorage (compartido entre ventanas): una copia en memoria quedaba vieja
+ *  al separar o devolver la tarea y la última ventana en escribir pisaba los cambios de la otra. */
+function read(): Record<string, string> {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, string> | null
-    return new Map(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, t]) => typeof t === 'string' && t))
+    return v && typeof v === 'object' ? v : {}
   } catch {
-    return new Map()
+    return {}
   }
 }
 
-const texts = load()
+export const getInputDraft = (convId: string): string => {
+  const t = read()[convId]
+  return typeof t === 'string' ? t : ''
+}
 
-function persist(): void {
+export function saveInputDraft(convId: string, text: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(texts)))
+    const all = read()
+    if (text) all[convId] = text
+    else delete all[convId]
+    localStorage.setItem(KEY, JSON.stringify(all))
   } catch {
     /* sin storage */
   }
 }
 
-export const getInputDraft = (convId: string): string => texts.get(convId) ?? ''
-
-export function saveInputDraft(convId: string, text: string): void {
-  if (text) texts.set(convId, text)
-  else texts.delete(convId)
-  persist()
+/** Avisa cuando otra ventana cambia el borrador de esta conversación. */
+export function onInputDraftChange(convId: string, cb: (text: string) => void): () => void {
+  const h = (e: StorageEvent): void => {
+    if (e.key === KEY) cb(getInputDraft(convId))
+  }
+  window.addEventListener('storage', h)
+  return () => window.removeEventListener('storage', h)
 }
 
 export const getFilesDraft = (convId: string): Attachment[] => files.get(convId) ?? []

@@ -1,10 +1,10 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-import { ErrorBoundary } from './components/ErrorBoundary'
-import { Login } from './components/Login'
-import { SkillsWindow } from './components/SkillsWindow'
-import { SocialView } from './components/SocialView'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { Login } from './components/layout/Login'
+const SkillsWindow = lazy(() => import('./components/chat/SkillsWindow').then((m) => ({ default: m.SkillsWindow })))
+const SocialView = lazy(() => import('./components/plaza/SocialView').then((m) => ({ default: m.SocialView })))
 import { initStore, peek } from './store'
 import { hydrate, initTheme } from './theme'
 import { hydrateProfile } from './modes'
@@ -15,26 +15,7 @@ import '@fontsource/ibm-plex-sans/500.css'
 import '@fontsource/ibm-plex-sans/600.css'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
-import './styles/style.css'
-import './styles/extra.css'
-import './styles/cockpit.css'
-import './styles/nuevo-diseno.css'
-import './styles/equipo.css'
-import './styles/sorvo.css'
-import './styles/glass.css'
-import './styles/chat-glass.css'
-import './styles/home-fx.css'
-import './styles/fx.css'
-import './styles/ambient.css'
-import './styles/navidad.css'
-import './styles/navidad-temas.css'
-import './styles/navidad-sprites.css'
-import './styles/diagramas.css'
-import './styles/aprender.css'
-import './styles/composer.css'
-import './styles/buttons.css'
-import './styles/home.css'
-import './styles/tooltip.css'
+import './styles/index.css'
 import { initTooltips } from './tooltip'
 import { initFx } from './fx'
 
@@ -61,7 +42,7 @@ async function boot(): Promise<void> {
   const query = new URLSearchParams(location.search)
   if (query.has('social')) document.title = 'Social · Nexu Workspace' // el título del HTML pisa el de la ventana
   const page = query.has('skills') ? <SkillsWindow /> : query.has('social') ? <main className="soc-window"><SocialView alone /></main> : <App />
-  root.render(<StrictMode><ErrorBoundary>{page}</ErrorBoundary></StrictMode>)
+  root.render(<StrictMode><ErrorBoundary><Suspense fallback={null}>{page}</Suspense></ErrorBoundary></StrictMode>)
 }
 // sin esto, un fallo al arrancar deja solo el fondo y ningún mensaje
 boot().catch((e: unknown) => {
