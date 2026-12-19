@@ -147,7 +147,12 @@ export function RedmineView(): ReactNode {
           <G n="popout" size={13} /> Abrir Redmine
         </button>
       </div>
-      {error && <div className="empty" style={{ marginBottom: 12 }}>⚠ {error}</div>}
+      {error && (
+        <div className="state-err" role="alert" style={{ marginBottom: 12 }}>
+          <span>⚠ {error}</span>
+          <button className="btn sm" disabled={loading} onClick={() => void load()}>Reintentar</button>
+        </div>
+      )}
       {!db.settings.redmineUrl && (
         <div className="rm-alert">
           <G n="settings" size={15} />

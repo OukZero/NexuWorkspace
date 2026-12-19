@@ -476,7 +476,12 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
           {barRight}
         </div>
       )}
-      {error && <div className="gerr">{error}</div>}
+      {error && (
+        <div className="state-err" role="alert">
+          <span>⚠ {error}</span>
+          <button className="btn sm" onClick={() => void refresh()}>Reintentar</button>
+        </div>
+      )}
       {(panel || (st && task.branch === st.branch)) && (
         <div className="gwork">
         {panel === 'pick' && (
