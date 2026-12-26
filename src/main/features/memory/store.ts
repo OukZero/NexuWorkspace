@@ -70,7 +70,40 @@ export const counts = (): { files: number; chunks: number } => ({
   chunks: (db().prepare('SELECT COUNT(*) AS n FROM chunks').get() as { n: number }).n
 })
 
-export const getRoots = (): string[] => (db().prepare('SELECT path FROM roots').all() as { path: string }[]).map((r) => r.path)
+export interface DumpFile {
+  path: string
+  hash: string
+  source: MemoryHit['source']
+  chunks: { ord: number; text: string; vec: string }[]
+}
+
+/** Volcado de los archivos de ciertas fuentes (vectores en base64) para exportar. */
+export function dump(sources: MemoryHit['source'][]): DumpFile[] {
+  const d = db()
+  const files = d.prepare('SELECT path, hash, source FROM files').all() as { path: string; hash: string; source: MemoryHit['source'] }[]
+  const sel = d.prepare('SELECT ord, text, vec FROM chunks WHERE path = ? ORDER BY ord')
+  return files
+    .filter((f) => sources.includes(f.source))
+    .map((f) => ({
+      ...f,
+      chunks: (sel.all(f.path) as { ord: number; text: string; vec: Uint8Array }[]).map((c) => ({ ord: c.ord, text: c.text, vec: Buffer.from(c.vec).toString('base64') }))
+    }))
+}
+
+/** Inserta un archivo ya vectorizado (importación); reemplaza el que tenga la misma ruta. */
+export function putDumped(f: DumpFile): void {
+  const vecs = f.chunks.map((c) => {
+    const b = Buffer.from(c.vec, 'base64')
+    // copia alineada: un Buffer de un pool no garantiza el desplazamiento múltiplo de 4
+    const v = new Float32Array(b.byteLength / 4)
+    new Uint8Array(v.buffer).set(b)
+    return v
+  })
+  if (vecs.some((v) => v.length !== DIMS)) throw new Error('El archivo usa otro modelo de vectores.')
+  putFile(f.path, f.hash, f.source, f.chunks.map((c, i) => ({ ord: c.ord, text: c.text, vec: vecs[i] })))
+}
+
+export const getRoots =(): string[] => (db().prepare('SELECT path FROM roots').all() as { path: string }[]).map((r) => r.path)
 export function setRoots(list: string[]): void {
   const d = db()
   d.exec('DELETE FROM roots')

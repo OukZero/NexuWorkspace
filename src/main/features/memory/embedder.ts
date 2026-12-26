@@ -5,7 +5,7 @@ import { app } from 'electron'
  * Embeddings locales (sin red tras la primera descarga del modelo, ~120 MB en «<datos>/models»).
  * El modelo e5 pide prefijos distintos para consulta y documento.
  */
-const MODEL = 'Xenova/multilingual-e5-small'
+export const MODEL = 'Xenova/multilingual-e5-small'
 export const DIMS = 384
 
 type Extractor = (input: string[], opts: { pooling: 'mean'; normalize: boolean }) => Promise<{ data: Float32Array; dims: number[] }>

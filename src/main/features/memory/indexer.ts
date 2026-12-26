@@ -2,18 +2,23 @@ import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import type { MemoryHit, MemoryStatus, Task } from '../../../shared/types'
-import { dataPath } from '../../db'
+import { dataPath, getDb } from '../../db'
 import { tasksRepo } from '../../data/repos'
-import { embed, modelState } from './embedder'
-import { clearAll, counts, fileHash, getRoots, indexedPaths, putFile, removeFile, search } from './store'
+import { DIMS, MODEL, embed, modelState } from './embedder'
+import { type DumpFile, clearAll, counts, dump, fileHash, getRoots, indexedPaths, putDumped, putFile, removeFile, search } from './store'
 
 const CODE = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.cs', '.java', '.go', '.rs', '.sql', '.html', '.css', '.sh', '.ps1'])
 const DOCS = new Set(['.md', '.mdx', '.txt'])
+/** Despliegue e infraestructura (AWS, CI, contenedores). Sin .tfvars/.tfstate: son los que guardan valores y secretos. */
+const INFRA_EXT = new Set(['.yml', '.yaml', '.tf', '.toml'])
+const INFRA_NAME = /^(dockerfile|docker-compose.*|makefile|procfile|serverless\.[a-z]+|cdk\.json|samconfig\.toml|buildspec.*|appspec.*|template\.(json|ya?ml))$/i
+const LOCKFILE = /lock/i
 const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'dist', 'build', 'release', 'coverage', '.next', '.cache', '.tmp-emb', 'playwright-report', 'test-results'])
 /** Archivos que nunca se indexan: pueden contener secretos. */
 const SECRET = /(^\.env)|\.(pem|key|pfx|p12|crt)$|secret|credential|id_rsa|token/i
 const MAX_BYTES = 200 * 1024
 const MEMORY_PREFIX = 'memoria://'
+const CHAT_PREFIX = 'chat://'
 /** Súbelo cuando cambie la forma de trocear o vectorizar. */
 const FORMAT = 2
 
@@ -44,6 +49,16 @@ export function chunk(text: string, max = 1200): string[] {
   return out
 }
 
+const isInfra = (name: string): boolean => !LOCKFILE.test(name) && (INFRA_EXT.has(path.extname(name).toLowerCase()) || INFRA_NAME.test(name))
+
+/** Tapa credenciales evidentes antes de vectorizar: el texto se guarda y se puede exportar. */
+export function redact(text: string): string {
+  return text
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[clave privada oculta]')
+    .replace(/\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, '[clave AWS oculta]')
+    .replace(/(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)(\w*)(\s*[:=]\s*)(['"]?)[^\s'",]{6,}/gi, '$1$2$3$4[oculto]')
+}
+
 function* walk(dir: string, depth = 0): Generator<string> {
   if (depth > 12) return
   let entries: fs.Dirent[]
@@ -59,7 +74,7 @@ function* walk(dir: string, depth = 0): Generator<string> {
       if (!SKIP_DIRS.has(e.name)) yield* walk(full, depth + 1)
     } else if (e.isFile() && !SECRET.test(e.name)) {
       const ext = path.extname(e.name).toLowerCase()
-      if (CODE.has(ext) || DOCS.has(ext)) yield full
+      if (CODE.has(ext) || DOCS.has(ext) || isInfra(e.name)) yield full
     }
   }
 }
@@ -76,13 +91,14 @@ function sources(): { dir: string; kind: 'repo' | 'notes' }[] {
   return out
 }
 
-async function indexText(key: string, source: MemoryHit['source'], text: string): Promise<void> {
+async function indexText(key: string, source: MemoryHit['source'], rawText: string): Promise<void> {
+  const text = redact(rawText)
   // la versión del formato va en el hash: al cambiar cómo se vectoriza, todo se reindexa solo
   const hash = crypto.createHash('sha1').update(`${FORMAT}|${text}`).digest('hex')
   if (fileHash(key) === hash) return
   const parts = chunk(text)
   // el nombre del archivo da contexto al modelo (qué módulo es) sin guardarse en el fragmento
-  const label = key.startsWith(MEMORY_PREFIX) ? 'recuerdo' : path.basename(key)
+  const label = key.startsWith(MEMORY_PREFIX) ? 'recuerdo' : key.startsWith(CHAT_PREFIX) ? 'conversación' : path.basename(key)
   const vecs: Float32Array[] = []
   for (let i = 0; i < parts.length; i += 16) vecs.push(...(await embed(parts.slice(i, i + 16).map((p) => `${label}\n${p}`), 'passage')))
   putFile(key, hash, source, parts.map((t, ord) => ({ ord, text: t, vec: vecs[ord] })))
@@ -100,10 +116,12 @@ export async function reindex(full = false): Promise<void> {
     for (const s of sources()) {
       for (const f of walk(s.dir)) {
         const ext = path.extname(f).toLowerCase()
-        files.push({ file: f, source: s.kind === 'notes' ? 'notes' : DOCS.has(ext) ? 'docs' : 'code' })
+        files.push({ file: f, source: s.kind === 'notes' ? 'notes' : DOCS.has(ext) ? 'docs' : CODE.has(ext) ? 'code' : 'infra' })
       }
     }
-    progress.total = files.length
+    const chats = chatDocs()
+    const archs = archDocs()
+    progress.total = files.length + chats.length + archs.length
     const seen = new Set(files.map((f) => f.file))
     for (const { file, source } of files) {
       try {
@@ -114,11 +132,67 @@ export async function reindex(full = false): Promise<void> {
       }
       progress.done++
     }
-    // fuera lo que ya no existe (las decisiones guardadas a mano no son archivos y se conservan)
-    for (const p of indexedPaths()) if (!p.startsWith(MEMORY_PREFIX) && !seen.has(p)) removeFile(p)
+    for (const d of [...chats, ...archs]) {
+      try {
+        await indexText(d.key, d.source, d.text)
+      } catch (err) {
+        if (modelState().model === 'error') throw err
+      }
+      progress.done++
+    }
+    // fuera lo que ya no existe; los recuerdos y decisiones de tareas no son archivos y se conservan
+    const live = new Set([...chats, ...archs].map((d) => d.key))
+    for (const p of indexedPaths()) {
+      const virtual = p.startsWith(CHAT_PREFIX) || p.startsWith(`${MEMORY_PREFIX}arq-`)
+      if (virtual ? !live.has(p) : !p.startsWith(MEMORY_PREFIX) && !seen.has(p)) removeFile(p)
+    }
   } finally {
     indexing = false
   }
+}
+
+interface VirtualDoc {
+  key: string
+  source: MemoryHit['source']
+  text: string
+}
+
+const MAX_CHAT_CHARS = 60_000
+
+/** Conversaciones de Nexu como texto: solo lo que dijeron el usuario y el asistente, lo más reciente primero si no cabe. */
+function chatDocs(): VirtualDoc[] {
+  const db = getDb()
+  const out: VirtualDoc[] = []
+  for (const [id, c] of Object.entries(db.chats ?? {})) {
+    const lines: string[] = []
+    let total = 0
+    for (let i = c.messages.length - 1; i >= 0; i--) {
+      const m = c.messages[i]
+      if (m.role === 'system' || !m.text.trim()) continue
+      const line = `${m.role === 'user' ? 'Usuario' : m.agentName ?? 'Claude'}: ${m.text.trim().slice(0, 2000)}`
+      if (total + line.length > MAX_CHAT_CHARS) break
+      total += line.length
+      lines.unshift(line)
+    }
+    // sin al menos un intercambio no hay nada que aprender
+    if (lines.length < 2) continue
+    const task = db.tasks.find((t) => t.id === c.taskId)
+    const head = `Conversación${c.title ? `: ${c.title}` : ''}${task ? ` · tarea «${task.title}»` : ''}`
+    out.push({ key: `${CHAT_PREFIX}${id}`, source: 'chat', text: `${head}\n\n${lines.join('\n\n')}` })
+  }
+  return out
+}
+
+/** Diseños de arquitectura (ya generados con la IA): se indexan tal cual, sin llamadas nuevas. */
+function archDocs(): VirtualDoc[] {
+  const out: VirtualDoc[] = []
+  for (const a of getDb().architectures ?? []) {
+    const answers = a.messages.filter((m) => m.role === 'assistant').map((m) => m.text.trim()).filter(Boolean)
+    if (!answers.length) continue
+    const head = `Arquitectura: ${a.title} (${a.kind}, alcance ${a.scope})${a.dir ? `\nProyecto: ${a.dir}` : ''}${a.brief ? `\n${a.brief}` : ''}`
+    out.push({ key: `${MEMORY_PREFIX}arq-${a.id}`, source: 'memory', text: `${head}\n\n${answers.join('\n\n')}` })
+  }
+  return out
 }
 
 /** Guarda una decisión o dato a recordar como fragmento propio. */
@@ -156,4 +230,37 @@ export async function query(q: string, limit = 8): Promise<MemoryHit[]> {
 
 export function status(): MemoryStatus {
   return { roots: getRoots(), ...counts(), indexing, progress: { ...progress }, ...modelState() }
+}
+
+/** Qué se exporta: lo que no se puede regenerar desde los repos. El código y la infraestructura se reindexan solos. */
+const EXPORTABLE: MemoryHit['source'][] = ['memory', 'chat', 'notes', 'docs']
+
+export interface MemoryExport {
+  app: 'nexu-memory'
+  version: 1
+  model: string
+  dims: number
+  exportedAt: number
+  files: DumpFile[]
+}
+
+export const buildExport = (): MemoryExport => ({ app: 'nexu-memory', version: 1, model: MODEL, dims: DIMS, exportedAt: Date.now(), files: dump(EXPORTABLE) })
+
+/** Carga un archivo exportado. Valida la forma y el modelo: vectores de otro modelo no se pueden mezclar. */
+export function applyImport(raw: unknown): number {
+  const x = raw as Partial<MemoryExport> | null
+  if (!x || x.app !== 'nexu-memory' || !Array.isArray(x.files)) throw new Error('No es un archivo de memoria de Nexu.')
+  if (x.model !== MODEL || x.dims !== DIMS) throw new Error(`El archivo usa otro modelo (${String(x.model)}); no se puede mezclar.`)
+  let n = 0
+  for (const f of x.files) {
+    if (typeof f?.path !== 'string' || !Array.isArray(f.chunks) || !EXPORTABLE.includes(f.source)) continue
+    // los chats y diseños que no existen aquí se renombran: si no, la próxima pasada los tomaría por huérfanos y los borraría
+    let key = f.path
+    if (key.startsWith(CHAT_PREFIX)) key = getDb().chats?.[key.slice(CHAT_PREFIX.length)] ? '' : `${MEMORY_PREFIX}import-${key.slice(CHAT_PREFIX.length)}`
+    else if (key.startsWith(`${MEMORY_PREFIX}arq-`)) key = (getDb().architectures ?? []).some((d) => key === `${MEMORY_PREFIX}arq-${d.id}`) ? '' : `${MEMORY_PREFIX}import-${key.slice(MEMORY_PREFIX.length)}`
+    if (!key) continue // ya lo tiene esta instalación
+    putDumped({ ...f, path: key })
+    n++
+  }
+  return n
 }

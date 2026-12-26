@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { MemoryHit, MemoryStatus } from '../../../../shared/types'
 import { useUi } from '../../ui'
 
-const SOURCE: Record<MemoryHit['source'], string> = { code: 'Código', docs: 'Docs', notes: 'Nota', memory: 'Recuerdo' }
+const SOURCE: Record<MemoryHit['source'], string> = { code: 'Código', docs: 'Docs', notes: 'Nota', memory: 'Recuerdo', chat: 'Chat', infra: 'Despliegue' }
 const MODEL: Record<MemoryStatus['model'], string> = {
   'sin-cargar': 'Modelo sin cargar',
   cargando: 'Cargando modelo… (la primera vez se descarga, ~2 min)',
@@ -76,6 +76,18 @@ export function MemoryView(): ReactNode {
     void refresh()
   }
 
+  const exportMem = async (): Promise<void> => {
+    const file = await ui.run('memory:export')
+    if (file) ui.toast('Memoria exportada')
+  }
+
+  const importMem = async (): Promise<void> => {
+    const n = await ui.run('memory:import')
+    if (n == null) return
+    ui.toast(`Importados ${n} elementos`)
+    void refresh()
+  }
+
   const pct = st && st.progress.total ? Math.round((st.progress.done / st.progress.total) * 100) : 0
 
   return (
@@ -88,6 +100,8 @@ export function MemoryView(): ReactNode {
         <div className="mem-actions">
           <button className="btn" disabled={st?.indexing} onClick={() => void reindex(false)}>Actualizar índice</button>
           <button className="btn" disabled={st?.indexing} onClick={() => void reindex(true)}>Reindexar todo</button>
+          <button className="btn" onClick={() => void exportMem()} title="Recuerdos, chats, notas y docs (sin código)">Exportar</button>
+          <button className="btn" onClick={() => void importMem()}>Importar</button>
         </div>
       </header>
 

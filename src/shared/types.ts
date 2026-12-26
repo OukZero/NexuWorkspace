@@ -1378,6 +1378,8 @@ export interface IpcChannels {
   'memory:reindex': { args: [boolean?]; ret: void } // true = desde cero; si no, solo lo que cambió
   'memory:remember': { args: [string, string?]; ret: true } // texto y título: guarda una decisión o dato a recordar (true para distinguir el éxito del error en `ui.run`)
   'memory:roots': { args: [string[]]; ret: void } // carpetas extra a indexar (además de las de las tareas)
+  'memory:export': { args: []; ret: string | null } // guarda el conocimiento (recuerdos, chats, notas, docs; sin código) en un archivo; devuelve la ruta o null si se cancela
+  'memory:import': { args: []; ret: number | null } // carga un archivo exportado; devuelve cuántos elementos o null si se cancela
   'apiclient:load': { args: []; ret: ApiStore }
   'apiclient:save': { args: [ApiStore]; ret: void }
   'apiclient:send': { args: [ApiRequest, Record<string, string>]; ret: ApiResponse } // petición y variables del entorno
@@ -1697,7 +1699,7 @@ export interface AssistantPlan {
 /** Fragmento recuperado de la memoria del proyecto. `source` = de dónde viene (código, nota, decisión…). */
 export interface MemoryHit {
   path: string
-  source: 'code' | 'docs' | 'notes' | 'memory'
+  source: 'code' | 'docs' | 'notes' | 'memory' | 'chat' | 'infra'
   text: string
   /** Similitud (0–1, mayor = más parecido). */
   score: number

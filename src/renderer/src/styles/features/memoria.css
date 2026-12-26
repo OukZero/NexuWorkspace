@@ -34,6 +34,8 @@
 .mem-tag { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); flex: none; }
 .mem-tag-code { color: var(--accent); }
 .mem-tag-memory { color: var(--accent2); }
+.mem-tag-chat { color: var(--accent2); }
+.mem-tag-infra { color: var(--accent); }
 
 .mem-roots li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mem-roots code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
