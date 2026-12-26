@@ -26,6 +26,7 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
       ['notes', '✎', 'Notas'],
       ['meetings', '●', 'Reuniones'],
       ['web', '🌐', 'Navegador'],
+      ['api', '⇄', 'API'],
       ['music', '♫', 'Música'],
       ['groups', '🗂', 'Carpetas'],
       ['whatsapp', '💬', 'WhatsApp']

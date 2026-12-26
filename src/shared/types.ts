@@ -834,6 +834,9 @@ export interface IpcChannels {
   'notes:save': { args: [NoteInput]; ret: Note }
   'notes:delete': { args: [string]; ret: void }
   'notes:image': { args: [string, string, string]; ret: string } // nota, tipo MIME y contenido en base64 -> dirección de la imagen
+  'apiclient:load': { args: []; ret: ApiStore }
+  'apiclient:save': { args: [ApiStore]; ret: void }
+  'apiclient:send': { args: [ApiRequest, Record<string, string>]; ret: ApiResponse } // petición y variables del entorno
   'meetings:list': { args: []; ret: Meeting[] }
   'meetings:start': { args: [string, string?]; ret: string } // título y tarea opcional; devuelve el id de la grabación
   'meetings:chunk': { args: [string, ArrayBuffer]; ret: void } // audio PCM 16-bit, 16 kHz, mono
@@ -1076,6 +1079,68 @@ export interface NoteInput {
   tags?: string[]
   taskId?: string | null
   pinned?: boolean
+}
+
+/** Cliente HTTP integrado (estilo Postman). */
+export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
+export interface ApiKV {
+  key: string
+  value: string
+  on: boolean
+}
+export interface ApiAuth {
+  type: 'none' | 'bearer' | 'basic' | 'apikey'
+  token?: string
+  user?: string
+  pass?: string
+  name?: string // apikey: nombre de la cabecera o del parámetro
+  value?: string
+  in?: 'header' | 'query'
+}
+export interface ApiRequest {
+  id: string
+  name: string
+  method: ApiMethod
+  url: string
+  params: ApiKV[]
+  headers: ApiKV[]
+  bodyType: 'none' | 'json' | 'text' | 'form'
+  body: string
+  form: ApiKV[]
+  auth: ApiAuth
+}
+export interface ApiCollection {
+  id: string
+  name: string
+  requests: ApiRequest[]
+}
+export interface ApiEnv {
+  id: string
+  name: string
+  vars: ApiKV[]
+}
+export interface ApiHistoryItem {
+  id: string
+  at: number
+  req: ApiRequest
+  status: number
+  ms: number
+}
+export interface ApiStore {
+  collections: ApiCollection[]
+  envs: ApiEnv[]
+  activeEnv: string | null
+  history: ApiHistoryItem[]
+}
+export interface ApiResponse {
+  status: number
+  statusText: string
+  ms: number
+  size: number // bytes recibidos
+  headers: Array<[string, string]>
+  body: string
+  truncated: boolean
+  error?: string
 }
 
 /** Fases de una reunión grabada: grabando → transcribiendo → resumiendo → lista. */

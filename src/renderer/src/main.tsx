@@ -8,6 +8,7 @@ import { hydrate, initTheme } from './theme'
 import './styles/style.css'
 import './styles/extra.css'
 import './styles/cockpit.css'
+import './styles/apiclient.css'
 
 initTheme()
 const root = createRoot(document.getElementById('root') as HTMLElement)

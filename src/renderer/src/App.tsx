@@ -34,6 +34,7 @@ import { TaskModal } from './components/TaskModal'
 import { MusicView } from './components/MusicView'
 import { WhatsAppView } from './components/WhatsAppView'
 import { NotesView } from './components/NotesView'
+import { ApiClientView } from './components/ApiClientView'
 import { MeetingsView } from './components/MeetingsView'
 import { WebView } from './components/WebView'
 import { addTab } from './webTabs'
@@ -532,6 +533,7 @@ export function App(): ReactNode {
     whatsapp: 'WhatsApp Web dentro de la app',
     web: 'Pestañas integradas para webs de trabajo',
     notes: 'Se guardan como archivos Markdown en tu equipo',
+    api: 'Cliente HTTP: peticiones, colecciones y entornos (compatible con Postman)',
     meetings: 'Graba la voz, transcribe en tu equipo y obtén el resumen',
     music: 'Spotify: reproduce, pausa y cambia de pista sin salir de la app',
     groups: 'Conjuntos de carpetas a los que la IA puede acceder',
@@ -580,6 +582,9 @@ export function App(): ReactNode {
       break
     case 'web':
       content = <WebView />
+      break
+    case 'api':
+      content = <ApiClientView />
       break
     case 'whatsapp':
       content = <WhatsAppView />

@@ -33,6 +33,7 @@ const VIEWS: Array<[View, string]> = [
   ['notes', 'Notas'],
   ['meetings', 'Reuniones (grabar y resumir)'],
   ['web', 'Web (pestañas y sitios guardados)'],
+  ['api', 'API (cliente HTTP tipo Postman)'],
   ['music', 'Música (Spotify)'],
   ['settings', 'Ajustes']
 ]

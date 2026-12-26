@@ -1,0 +1,43 @@
+/* Cliente HTTP (vista «API») */
+.apic { display: flex; height: 100%; min-height: 0; gap: 0 }
+.apic-side { width: 250px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--ln); min-height: 0 }
+.apic-sidetop, .apic-actions { display: flex; gap: 6px; padding: 8px }
+.apic-actions { padding-top: 0; flex-wrap: wrap }
+.apic-list { flex: 1; overflow: auto; padding: 0 8px 8px }
+.apic-col { display: flex; flex-wrap: wrap; align-items: center; border-radius: 6px }
+.apic-col.sel > .apic-colname { font-weight: 600 }
+.apic-colname, .apic-item > button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; color: inherit; padding: 5px 6px; cursor: pointer; border-radius: 6px }
+.apic-colname:hover, .apic-item > button:first-child:hover { background: color-mix(in srgb, var(--accent) 10%, transparent) }
+.apic-item { display: flex; align-items: center; width: 100%; padding-left: 10px }
+.apic-item.sel > button:first-child { background: color-mix(in srgb, var(--accent) 16%, transparent) }
+.apic-m { font-size: 10px; letter-spacing: .02em }
+.m-GET { color: #2e9e5b } .m-POST { color: #d9922b } .m-PUT, .m-PATCH { color: #3f7fd9 } .m-DELETE { color: #d9503f } .m-HEAD, .m-OPTIONS { color: var(--muted) }
+.apic-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 14px; gap: 10px; overflow: auto }
+.apic-bar, .apic-url, .apic-envtop, .apic-envname, .apic-auth, .apic-radios, .apic-stat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.apic-name { flex: 1; min-width: 140px; font-weight: 600 }
+.apic-url input { flex: 1; min-width: 160px; font-family: var(--mono, monospace) }
+.apic-method { font-weight: 700 }
+.apic input:not([type=checkbox]):not([type=radio]), .apic select, .apic textarea { background: transparent; color: inherit; border: 1px solid var(--ln); border-radius: 6px; padding: 6px 8px; font: inherit }
+.apic input:focus-visible, .apic select:focus-visible, .apic textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.apic-tabs, .apic-rt { display: flex; gap: 2px }
+.apic-tabs { border-bottom: 1px solid var(--ln) }
+.apic-tabs button, .apic-rt button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 6px 10px; cursor: pointer }
+.apic-tabs button.on, .apic-rt button.on { color: inherit; border-bottom-color: var(--accent) }
+.apic-rt { margin-left: auto }
+.apic-kv { display: flex; flex-direction: column; gap: 4px }
+.apic-kvrow { display: grid; grid-template-columns: 20px 1fr 1.5fr 26px; gap: 6px; align-items: center }
+.apic-auth { align-items: stretch } .apic-auth input { flex: 1; min-width: 160px }
+.apic-code { width: 100%; min-height: 150px; font-family: var(--mono, monospace); font-size: 12px; resize: vertical; box-sizing: border-box }
+.apic-code.out { border: 1px solid var(--ln); border-radius: 6px; padding: 8px; margin: 0; overflow: auto; max-height: 50vh; white-space: pre-wrap; word-break: break-word; min-height: 0 }
+.apic-env { border: 1px solid var(--ln); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px }
+.apic-envtop .btn { margin-left: auto }
+.apic-envname input { flex: 1 }
+.apic-res { display: flex; flex-direction: column; gap: 8px; min-height: 120px }
+.apic-stat .ok { color: #2e9e5b } .apic-stat .warn { color: #d9922b } .apic-stat .bad { color: #d9503f }
+.apic-err, .apic-warn { padding: 8px 10px; border-radius: 6px; border: 1px solid #d9503f; color: #d9503f }
+.apic-warn { border-color: #d9922b; color: #d9922b }
+.apic-empty { color: var(--muted); padding: 10px 4px; font-size: 13px }
+.apic-hdrs { border-collapse: collapse; font-size: 12px; width: 100% }
+.apic-hdrs th { text-align: left; padding: 3px 10px 3px 0; white-space: nowrap; vertical-align: top; font-weight: 600 }
+.apic-hdrs td { word-break: break-all; padding: 3px 0 }
+.apic .muted { color: var(--muted) }

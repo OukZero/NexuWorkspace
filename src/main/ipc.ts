@@ -32,6 +32,7 @@ import { registerApi } from './apiRegistry'
 import * as calendar from './calendar'
 import { planAssistant, readAndAnswer } from './assistant'
 import { attachGuest, markActive } from './web'
+import { loadStore, saveStore, sendRequest } from './apiclient'
 import { deleteNote, listNotes, saveNote, saveNoteImage, unlinkTask } from './notes'
 import { appendChunk, createMeetingTasks, deleteMeeting, extractMeeting, listMeetings, retryMeeting, startMeeting, stopMeeting, updateMeeting } from './meetings'
 import { attachWhatsApp, getBadges, openWhatsApp, setWhatsAppVisible, WSP_SLOT } from './whatsapp'
@@ -143,6 +144,9 @@ export function registerIpc(): void {
   api('focus:delete', (id) => calendar.deleteFocusBlock(id))
 
   // ---------- notas ----------
+  api('apiclient:load', () => loadStore())
+  api('apiclient:save', (s) => saveStore(s))
+  api('apiclient:send', (req, vars) => sendRequest(req, vars))
   api('notes:list', () => listNotes())
   api('notes:save', (n) => saveNote(n))
   api('notes:delete', (id) => deleteNote(id))
