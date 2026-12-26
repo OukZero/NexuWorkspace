@@ -1,7 +1,7 @@
 import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
-import type { MemoryHit, MemoryStatus } from '../../../shared/types'
+import type { MemoryHit, MemoryStatus, Task } from '../../../shared/types'
 import { dataPath } from '../../db'
 import { tasksRepo } from '../../data/repos'
 import { embed, modelState } from './embedder'
@@ -126,6 +126,26 @@ export async function remember(text: string, title?: string): Promise<void> {
   const body = text.trim()
   if (!body) throw new Error('No hay nada que recordar.')
   await indexText(`${MEMORY_PREFIX}${Date.now().toString(36)}`, 'memory', title ? `${title.trim()}\n\n${body}` : body)
+}
+
+/**
+ * Registro de decisiones: al cerrar una tarea guarda título, descripción y lo que dejaron las notas de sesión.
+ * Sin IA (las notas ya la usaron); la ruta es fija por tarea, así que cerrarla otra vez reemplaza el registro.
+ */
+export async function recordTask(task: Task): Promise<void> {
+  const notes = task.sessions ?? []
+  const list = (label: string, items: string[]): string => (items.length ? `${label}:\n${items.map((i) => `- ${i}`).join('\n')}` : '')
+  const uniq = (xs: string[]): string[] => [...new Set(xs.map((x) => x.trim()).filter(Boolean))]
+  const parts = [
+    `Tarea cerrada: ${task.title}${task.project ? ` (${task.project})` : ''}`,
+    task.description.trim(),
+    list('Decisiones', uniq(notes.flatMap((n) => n.decisions))),
+    list('Hecho', uniq(notes.flatMap((n) => n.done))),
+    list('Archivos', uniq(notes.flatMap((n) => n.files)).slice(0, 15))
+  ].filter(Boolean)
+  // sin nada más que el título no aporta: no ensucia la memoria
+  if (parts.length < 3) return
+  await indexText(`${MEMORY_PREFIX}tarea-${task.id}`, 'memory', parts.join('\n\n'))
 }
 
 export async function query(q: string, limit = 8): Promise<MemoryHit[]> {

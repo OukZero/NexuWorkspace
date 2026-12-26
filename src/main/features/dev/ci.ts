@@ -5,6 +5,7 @@ import { clip } from '../../../shared/util'
 import { commit, getDb } from '../../db'
 import { ghApi, remoteInfo } from './forge'
 import { notify } from '../../notify'
+import { recordTask } from '../memory/indexer'
 import { activeEntry, stopActive } from '../time/timer'
 import { tasksRepo } from '../../data/repos'
 
@@ -144,6 +145,7 @@ function syncStatus(task: Task, cur: CiStatus): void {
     if (activeEntry()?.taskId === task.id) stopActive()
     if (db.paused === task.id) db.paused = null
     commit()
+    void recordTask(task).catch(() => {})
     notify({ kind: 'ci', title: `Hecha · ${name}`, body: `El PR #${pr.number} se fusionó: la tarea quedó como hecha.`, goto: 'today' })
   } else if (pr.state === 'closed' && task.status === 'review') {
     task.status = 'doing'
