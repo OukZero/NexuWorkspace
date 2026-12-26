@@ -29,10 +29,33 @@ function db(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS chunks (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, source TEXT NOT NULL, ord INTEGER NOT NULL, text TEXT NOT NULL, vec BLOB NOT NULL);
     CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);
     CREATE TABLE IF NOT EXISTS roots (path TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS metrics (key TEXT PRIMARY KEY, n INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS feedback (path TEXT PRIMARY KEY, vote INTEGER NOT NULL, ts INTEGER NOT NULL);
   `)
   return conn
 }
+
+/** Acceso al SQLite de la memoria para otros módulos (el vigía guarda aquí sus tablas). */
+export const memDb = db
+
+export function getKv<T>(key: string, fallback: T): T {
+  const r = db().prepare('SELECT value FROM kv WHERE key = ?').get(key) as { value: string } | undefined
+  if (!r) return fallback
+  try {
+    return JSON.parse(r.value) as T
+  } catch {
+    return fallback
+  }
+}
+export const setKv = (key: string, value: unknown): void => void db().prepare('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)').run(key, JSON.stringify(value))
+
+/** Contadores simples para el panel. */
+export const bump = (key: string, by = 1): void => void db().prepare('INSERT INTO metrics (key, n) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET n = n + excluded.n').run(key, by)
+export const getMetrics = (): Record<string, number> => Object.fromEntries((db().prepare('SELECT key, n FROM metrics').all() as { key: string; n: number }[]).map((r) => [r.key, r.n]))
+
+export const bySource = (): Record<string, number> => Object.fromEntries((db().prepare('SELECT source, COUNT(*) AS n FROM files GROUP BY source').all() as { source: string; n: number }[]).map((r) => [r.source, r.n]))
+export const codePaths = (): string[] => (db().prepare("SELECT path FROM files WHERE source = 'code'").all() as { path: string }[]).map((r) => r.path)
 
 export const fileHash = (p: string): string | undefined => (db().prepare('SELECT hash FROM files WHERE path = ?').get(p) as { hash: string } | undefined)?.hash
 export const indexedPaths = (): string[] => (db().prepare('SELECT path FROM files').all() as { path: string }[]).map((r) => r.path)

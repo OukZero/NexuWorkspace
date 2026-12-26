@@ -21,6 +21,8 @@ export const INFO: Partial<Record<View, { what: string; why: string }>> = {
   arch: { what: 'Diseña la arquitectura de una tarea con Claude.', why: 'Para comparar opciones antes de programar.' },
   diagrams: { what: 'Diagramas BPMN, flujo, UML y ER, a mano o con IA.', why: 'Para explicar procesos y modelos de datos.' },
   learn: { what: 'Cursos de diseño UI/UX, sistemas y AWS redactados por IA.', why: 'Para formarte con un temario fijo.' },
+  memory: { what: 'Memoria semántica local de tu código, docs, chats y decisiones, con exportación.', why: 'Para encontrar y reutilizar lo que ya sabes con una sola instrucción.' },
+  news: { what: 'Vigía diario de novedades de IA, frameworks y buenas prácticas filtradas para tu stack.', why: 'Para enterarte de lo importante sin rastrear la web.' },
   groups: { what: 'Conjuntos de carpetas a las que puede acceder la IA.', why: 'Para darle a cada tarea el código y los archivos correctos.' },
   team: { what: 'Agentes especializados con su propio prompt y skills.', why: 'Para delegar tareas repetitivas en asistentes a medida.' },
   videos: { what: 'Graba videos de funcionalidades con guion y voz de IA.', why: 'Para documentar y demostrar tus apps.' },

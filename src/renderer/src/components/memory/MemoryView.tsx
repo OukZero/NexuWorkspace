@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { MemoryHit, MemoryStatus, RouteResult } from '../../../../shared/types'
+import type { MemoryHit, MemoryMetrics, MemoryStatus, RouteResult } from '../../../../shared/types'
 import { useUi } from '../../ui'
 
 const SOURCE: Record<MemoryHit['source'], string> = { code: 'Código', docs: 'Docs', notes: 'Nota', memory: 'Recuerdo', chat: 'Chat', infra: 'Despliegue' }
@@ -18,12 +18,15 @@ export function MemoryView(): ReactNode {
   const [res, setRes] = useState<RouteResult | null>(null)
   const hits = res?.hits ?? null
   const [busy, setBusy] = useState(false)
+  const [met, setMet] = useState<MemoryMetrics | null>(null)
   const [note, setNote] = useState({ title: '', text: '' })
   const seq = useRef(0) // descarta respuestas de búsquedas anteriores
 
   const refresh = useCallback(async () => {
     const s = await ui.run('memory:status')
     if (s) setSt(s)
+    const m = await ui.run('memory:metrics')
+    if (m) setMet(m)
     return s
   }, [ui])
 
@@ -169,6 +172,30 @@ export function MemoryView(): ReactNode {
           ))}
         </ul>
       </section>
+
+      {met && (
+        <section className="mem-card mem-panel">
+          <h3>Panel</h3>
+          <div className="mem-metrics">
+            <div><b>{(met.index.bytes / 1_048_576).toFixed(1)} MB</b><small>base local</small></div>
+            <div><b>{met.searches.total}</b><small>búsquedas</small></div>
+            <div><b>{met.searches.votesUp}/{met.searches.votesDown}</b><small>👍 / 👎</small></div>
+            <div><b>{met.news.unread}</b><small>novedades sin leer</small></div>
+            <div><b>{met.news.alerts}</b><small>alertas urgentes</small></div>
+            <div><b>{met.news.aiCalls}</b><small>llamadas a IA del vigía</small></div>
+          </div>
+          <p className="mem-sub">
+            Por origen: {Object.entries(met.index.bySource).map(([k, v]) => `${SOURCE[k as MemoryHit['source']] ?? k} ${v}`).join(' · ') || '—'}
+            {Object.keys(met.searches.byIntent).length > 0 && ` · Intenciones: ${Object.entries(met.searches.byIntent).map(([k, v]) => `${k} ${v}`).join(', ')}`}
+          </p>
+          <p className="mem-sub">
+            Vigía: {met.news.runs} revisiones · {met.news.items} novedades vistas · último resumen {met.news.lastDigest ?? 'ninguno'}
+            {met.news.sources.some((x) => !x.ok) && (
+              <> · con fallos: <span className="mem-err">{met.news.sources.filter((x) => !x.ok).map((x) => x.name).join(', ')}</span></>
+            )}
+          </p>
+        </section>
+      )}
 
       <div className="mem-cols">
         <section className="mem-card">

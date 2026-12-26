@@ -1,6 +1,6 @@
 import type { MemoryHit, RouteResult } from '../../../shared/types'
 import { query } from './indexer'
-import { getVotes } from './store'
+import { bump, getVotes } from './store'
 
 type Source = MemoryHit['source']
 
@@ -47,6 +47,8 @@ export async function route(instruction: string): Promise<RouteResult> {
   const { intent, why } = classify(text)
   // se pide de más para poder reordenar: el sesgo y los votos mueven resultados que de otro modo no entrarían
   const raw = await query(text, 30)
+  bump('search_total')
+  bump(`intent_${intent?.id ?? 'general'}`)
   const votes = getVotes()
   const hits = raw
     .map((h) => {

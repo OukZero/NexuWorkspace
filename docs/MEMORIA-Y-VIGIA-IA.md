@@ -48,3 +48,20 @@ Canal IPC = tipo en `IpcChannels` → `api(...)` en `ipc.ts` → llamada desde e
 
 ## Orden de entrega
 1. Indexador + búsqueda semántica  2. Registro de decisiones  3. Router  4. Vigía diario + Telegram  5. Alertas  6. Panel y feedback.
+
+## Estado de implementación (rama `feat/memoria-y-vigia-ia`)
+- **Fases 1 y 2: hechas** (memoria local, decisiones al cerrar tareas, chats, arquitecturas, despliegue, exportar/importar, router por intención con 👍/👎).
+- **Fase 3: hecha** en `src/main/features/memory/news.ts` + vista `Novedades` (`NewsView.tsx`).
+  - 15 fuentes por defecto (11 feeds + releases de claude-code, electron, TypeScript y vite), editables en la vista. Anthropic no tiene RSS público (404), por eso solo se siguen sus releases de GitHub.
+  - Filtro sin IA: palabras clave (temas + stack detectado en el código indexado) 50 % + similitud semántica local 50 %. Releases estables: relevancia mínima 0,6.
+  - Una sola llamada a Haiku al día para el resumen (opcional; si falla o se desactiva, lista sin IA).
+  - Alertas urgentes por regla sobre el título (CVE, deprecación, breaking change…), máx. 3 por pasada, avisan a la campanita y Telegram.
+  - Planificador: primera revisión ~90 s tras arrancar, luego cada 30 min; resumen a partir de la hora configurada; recogida suelta si pasaron >6 h. Desactivado con `SHUTOKI_TEST`.
+- **Fase 4: parcial.** Hecho el panel de métricas en la vista Memoria (base, búsquedas, votos, novedades, alertas, llamadas a IA, salud de fuentes). Pendiente: borrar/fijar memorias y poda de lo antiguo.
+
+### Pendiente de afinar con uso real
+- Umbrales semánticos (`SEM_FLOOR 0.79`, `SEM_CEIL 0.87`) medidos con una sola corrida de 168 noticias (p50 0,818, p90 0,849, máx. 0,890); con `NEWS_DEBUG=1` se imprime la distribución.
+- Relevancia aún ruidosa: la mínima del resumen se subió a 0,4 tras ver ruido en Simon Willison/AWS; revisar con tus temas.
+- Los pesos e intenciones del router se afinaron con pocos ejemplos.
+- Memoria y Novedades no aparecen en el menú de perfil «Esencial» (solo en «Completo» o activándolas en Ajustes → Apariencia).
+- No se ha probado el `.exe` empaquetado ni la indexación de chats/arquitectura/despliegue, exportar/importar y el registro de decisiones en la app real.

@@ -569,6 +569,7 @@ export function App(): ReactNode {
     arch: 'Diseña la arquitectura con Claude: opciones según tipo de tarea y alcance',
     diagrams: 'BPMN, flujo, UML y ER: dibújalos a mano o pídeselos a la IA',
     learn: 'Cursos de diseño UI/UX, diseño de sistemas y despliegues en AWS',
+    news: 'Resumen diario de IA, frameworks y buenas prácticas para tu stack',
     memory: 'Busca por significado en tu código, docs y notas; todo en local',
     videos: 'Graba videos de funcionalidades de tus apps web: guion con IA, voz y MP4',
     team: 'Agentes especializados con su propio prompt y skills; tu personaje decora la sala',

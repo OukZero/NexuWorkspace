@@ -9,6 +9,7 @@ const Hours = lazy(() => import('./components/hours/Hours').then((m) => ({ defau
 const LearnView = lazy(() => import('./components/notes/LearnView').then((m) => ({ default: m.LearnView })))
 const MeetingsView = lazy(() => import('./components/notes/MeetingsView').then((m) => ({ default: m.MeetingsView })))
 import { ModulesView } from './components/layout/ModulesView'
+const NewsView = lazy(() => import('./components/memory/NewsView').then((m) => ({ default: m.NewsView })))
 const MemoryView = lazy(() => import('./components/memory/MemoryView').then((m) => ({ default: m.MemoryView })))
 const MusicView = lazy(() => import('./components/media/MusicView').then((m) => ({ default: m.MusicView })))
 const NotesView = lazy(() => import('./components/notes/NotesView').then((m) => ({ default: m.NotesView })))
@@ -50,6 +51,7 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   diagrams: DiagramsView,
   learn: LearnView,
   memory: MemoryView,
+  news: NewsView,
   web: WebView,
   api: ApiClientView,
   whatsapp: WhatsAppView,

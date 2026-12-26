@@ -37,6 +37,7 @@
 @import './features/aprender.css';
 @import './features/apiclient.css';
 @import './features/memoria.css';
+@import './features/novedades.css';
 @import './overrides/composer.css';
 @import './overrides/barra-superior.css';
 @import './base/buttons.css';

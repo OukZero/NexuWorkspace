@@ -193,7 +193,7 @@ export interface RedmineDay {
   max: number
 }
 
-export type NotificationKind = 'daily' | 'reminder' | 'done' | 'attention' | 'permission' | 'idle' | 'ci' | 'whatsapp' | 'calendar'
+export type NotificationKind = 'daily' | 'reminder' | 'done' | 'attention' | 'permission' | 'idle' | 'ci' | 'whatsapp' | 'calendar' | 'news'
 
 export interface AppNotification {
   id: string
@@ -1380,6 +1380,11 @@ export interface IpcChannels {
   'memory:roots': { args: [string[]]; ret: void } // carpetas extra a indexar (además de las de las tareas)
   'memory:route': { args: [string]; ret: RouteResult } // una instrucción: decide la intención y recupera el contexto que toca
   'memory:vote': { args: [string, number]; ret: true } // ruta del fragmento y voto (+1 útil, −1 no, 0 quitar)
+  'memory:metrics': { args: []; ret: MemoryMetrics }
+  'news:state': { args: []; ret: NewsState }
+  'news:refresh': { args: [boolean?]; ret: void } // recoge ahora; true = además regenera el resumen de hoy (segundo plano)
+  'news:config': { args: [NewsConfig]; ret: void }
+  'news:read': { args: [string | null]; ret: void } // marca una novedad (o todas, con null) como leída
   'memory:export': { args: []; ret: string | null } // guarda el conocimiento (recuerdos, chats, notas, docs; sin código) en un archivo; devuelve la ruta o null si se cancela
   'memory:import': { args: []; ret: number | null } // carga un archivo exportado; devuelve cuántos elementos o null si se cancela
   'apiclient:load': { args: []; ret: ApiStore }
@@ -1719,6 +1724,74 @@ export interface RouteResult {
   votes: Record<string, number>
   /** Texto listo para pegar en un chat: el contexto recuperado y la instrucción. */
   context: string
+}
+
+/** Fuente que vigila el vigía de novedades: un feed RSS/Atom o las releases de un repo de GitHub. */
+export interface NewsSource {
+  id: string
+  kind: 'rss' | 'github'
+  name: string
+  /** URL del feed, o «propietario/repo» si es de GitHub. */
+  url: string
+  enabled: boolean
+  lastOk?: number
+  lastError?: string
+}
+
+export interface NewsItem {
+  id: string
+  sourceId: string
+  source: string
+  title: string
+  url: string
+  summary: string
+  published: number
+  /** Relevancia 0–1 para tus temas y tu stack. */
+  score: number
+  /** Temas que coincidieron. */
+  topics: string[]
+  urgent: boolean
+  read: boolean
+}
+
+export interface NewsDigest {
+  /** Día (AAAA-MM-DD) del resumen. */
+  day: string
+  text: string
+  ts: number
+  /** true = lo redactó Haiku; false = lista sin IA. */
+  ai: boolean
+  count: number
+}
+
+export interface NewsConfig {
+  enabled: boolean
+  /** Hora local (0–23) a partir de la cual se genera el resumen diario. */
+  hour: number
+  /** Una llamada diaria a Haiku para redactar el resumen; si no, se muestra una lista. */
+  aiSummary: boolean
+  /** Enviar el resumen y las alertas urgentes por Telegram. */
+  telegram: boolean
+  topics: string[]
+  sources: NewsSource[]
+}
+
+export interface NewsState {
+  config: NewsConfig
+  items: NewsItem[]
+  digest: NewsDigest | null
+  running: boolean
+  lastRun: number | null
+  /** Lenguajes detectados en tu código indexado (se suman a los temas). */
+  stack: string[]
+  error?: string
+}
+
+/** Métricas del sistema de memoria y del vigía, para el panel. */
+export interface MemoryMetrics {
+  index: { files: number; chunks: number; bytes: number; bySource: Record<string, number> }
+  searches: { total: number; byIntent: Record<string, number>; votesUp: number; votesDown: number }
+  news: { runs: number; items: number; unread: number; alerts: number; aiCalls: number; lastRun: number | null; lastDigest: string | null; sources: { name: string; ok: boolean; error?: string; items: number }[] }
 }
 
 export interface MemoryStatus {

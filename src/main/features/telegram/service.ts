@@ -345,7 +345,7 @@ export async function test(): Promise<void> {
   await say(r.token, r.chat, '✅ Nexu Workspace está conectado a Telegram.')
 }
 
-const ICON: Record<NotificationKind, string> = { daily: '📋', reminder: '⏰', done: '✅', attention: '⚠️', permission: '🔐', idle: '💤', ci: '⚙️', whatsapp: '💬', calendar: '📅' }
+const ICON: Record<NotificationKind, string> = { daily: '📋', reminder: '⏰', done: '✅', attention: '⚠️', permission: '🔐', idle: '💤', ci: '⚙️', whatsapp: '💬', calendar: '📅', news: '📰' }
 const GENERIC: Record<NotificationKind, string> = {
   daily: 'El resumen del daily está listo.',
   reminder: 'Recordatorio: cierre del día.',
@@ -355,7 +355,8 @@ const GENERIC: Record<NotificationKind, string> = {
   idle: 'Llevas un rato sin actividad.',
   ci: 'Cambió el estado de CI o del PR de una tarea.',
   whatsapp: 'Tienes un mensaje nuevo de WhatsApp.',
-  calendar: 'Tienes una reunión o un bloque de enfoque.'
+  calendar: 'Tienes una reunión o un bloque de enfoque.',
+  news: 'Hay novedades para ti.'
 }
 
 /** Reenvía un aviso de la campanita a Telegram (si está conectado). */
