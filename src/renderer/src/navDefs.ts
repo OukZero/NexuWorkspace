@@ -33,6 +33,7 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
       ['arch', '🏛', 'Arquitectura'],
       ['diagrams', '⬡', 'Diagramas'],
       ['learn', '🎓', 'Aprender'],
+      ['memory', '🧠', 'Memoria'],
       ['groups', '🗂', 'Carpetas']
     ]
   },

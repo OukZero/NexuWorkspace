@@ -1373,6 +1373,11 @@ export interface IpcChannels {
   'notes:save': { args: [NoteInput]; ret: Note }
   'notes:delete': { args: [string]; ret: void }
   'notes:image': { args: [string, string, string]; ret: string } // nota, tipo MIME y contenido en base64 -> dirección de la imagen
+  'memory:search': { args: [string, number?]; ret: MemoryHit[] } // consulta en lenguaje natural y nº máximo de resultados
+  'memory:status': { args: []; ret: MemoryStatus }
+  'memory:reindex': { args: [boolean?]; ret: void } // true = desde cero; si no, solo lo que cambió
+  'memory:remember': { args: [string, string?]; ret: true } // texto y título: guarda una decisión o dato a recordar (true para distinguir el éxito del error en `ui.run`)
+  'memory:roots': { args: [string[]]; ret: void } // carpetas extra a indexar (además de las de las tareas)
   'apiclient:load': { args: []; ret: ApiStore }
   'apiclient:save': { args: [ApiStore]; ret: void }
   'apiclient:send': { args: [ApiRequest, Record<string, string>]; ret: ApiResponse } // petición y variables del entorno
@@ -1689,6 +1694,27 @@ export interface AssistantPlan {
 }
 
 /** Nota local en Markdown. */
+/** Fragmento recuperado de la memoria del proyecto. `source` = de dónde viene (código, nota, decisión…). */
+export interface MemoryHit {
+  path: string
+  source: 'code' | 'docs' | 'notes' | 'memory'
+  text: string
+  /** Similitud (0–1, mayor = más parecido). */
+  score: number
+}
+
+export interface MemoryStatus {
+  roots: string[]
+  files: number
+  chunks: number
+  indexing: boolean
+  /** Avance del indexado en curso. */
+  progress: { done: number; total: number }
+  /** Estado del modelo de embeddings local. */
+  model: 'sin-cargar' | 'cargando' | 'listo' | 'error'
+  error?: string
+}
+
 export interface Note {
   id: string
   title: string

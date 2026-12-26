@@ -11,7 +11,7 @@ export const AREAS: Array<{ id: string; name: string; icon: GlyphName; views: Vi
   { id: 'tareas', name: 'Tareas', icon: 'board', views: ['board', 'workspace', 'groups'] },
   { id: 'chat', name: 'Chat IA', icon: 'chats', views: ['chat', 'history', 'team', 'videos'] },
   { id: 'tiempo', name: 'Tiempo', icon: 'hours', views: ['hours', 'redmine', 'dashboard', 'usage'] },
-  { id: 'saber', name: 'Conocimiento', icon: 'files', views: ['notes', 'meetings', 'arch', 'diagrams', 'learn'] },
+  { id: 'saber', name: 'Conocimiento', icon: 'files', views: ['notes', 'meetings', 'arch', 'diagrams', 'learn', 'memory'] },
   { id: 'dev', name: 'Desarrollo', icon: 'send', views: ['api', 'web'] },
   { id: 'explorar', name: 'Explorar', icon: 'popout', views: ['music', 'whatsapp', 'social', 'fintoc'] }
 ]
@@ -37,6 +37,7 @@ const MOD: Record<string, [GlyphName, string]> = {
   arch: ['design', 'Arquitectura con IA'],
   diagrams: ['splitright', 'BPMN, UML y ER'],
   learn: ['files', 'Cursos redactados por IA'],
+  memory: ['sparkle', 'Búsqueda semántica local'],
   api: ['send', 'Cliente HTTP'],
   web: ['link', 'Navegador con pestañas'],
   music: ['music', 'Spotify'],
