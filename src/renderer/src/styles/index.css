@@ -35,7 +35,14 @@
 @import './themes/navidad-sprites.css';
 @import './features/diagramas.css';
 @import './features/aprender.css';
+@import './features/apiclient.css';
 @import './overrides/composer.css';
+@import './overrides/barra-superior.css';
 @import './base/buttons.css';
 @import './base/home.css';
 @import './base/tooltip.css';
+@import './overrides/shell-v2.css';
+@import './overrides/chat-v2.css';
+@import './overrides/git-v2.css';
+@import './overrides/modulos-v2.css';
+@import './themes/vida.css';

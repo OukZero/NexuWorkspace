@@ -10,6 +10,8 @@ import { useUi } from '../../ui'
 import { useTyping } from '../../typing'
 import type { AgentTeam } from '../../../../shared/types'
 import { Avatar, CharacterEditor, Robot } from '../team/TeamView'
+import { PetFigure, hasPetArt } from '../plaza/PlazaPet'
+import { PET_KINDS } from '../../../../shared/types'
 
 const QUIPS = [
   '¿Un vaso de agua? 💧',
@@ -37,6 +39,7 @@ export function CompanionAgentSelect({ value, onChange }: { value: string; onCha
       <option value="">El primero del equipo</option>
       {me && <option value="@yo">🙂 Mi personaje ({me.name})</option>}
       {agents.map((a) => <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>)}
+      <optgroup label="Mascotas">{PET_KINDS.map((k) => <option key={k} value={`@pet:${k}`}>{k} Mascota {k}</option>)}</optgroup>
     </select>
   )
 }
@@ -205,11 +208,12 @@ export function Companion(): ReactNode {
   const placed = drag ?? (A.companionPos ? clamp(A.companionPos.x, A.companionPos.y) : null)
 
   const useMe = A.companionAgent === '@yo' && !!me
-  if (!A.companion || (!agents.length && !useMe)) return null
+  const pet = A.companionAgent.startsWith('@pet:') ? A.companionAgent.slice(5) : ''
+  if (!A.companion || (!agents.length && !useMe && !pet)) return null
   const base = agents.find((x) => x.id === A.companionAgent) ?? agents[0]
   // con un evento vigente se pone su accesorio (gorro, sombrero…) sin tocar al agente guardado
   const a: TeamAgent | undefined = base && season?.hat ? { ...base, look: { ...(base.look ?? {}), acc: season.hat } } : base
-  const name = useMe ? me!.name : (a?.name ?? '')
+  const name = pet ? `Mascota ${pet}` : useMe ? me!.name : (a?.name ?? '')
   const state = cheer ? 'done' : entry ? 'work' : 'idle'
 
   return (
@@ -225,7 +229,7 @@ export function Companion(): ReactNode {
         </div>
       )}
       <button className="cmp-char" title={`${name} · clic para saludar · arrástralo · doble clic para volver a la esquina`} aria-label={`Acompañante ${name}`} onClick={() => { if (moved.current) { moved.current = false; return } say(QUIPS[Math.floor(Math.random() * QUIPS.length)]); jump() }}>
-        {useMe ? <Avatar c={me!} size={60} live={typing ? 'type' : state === 'work' ? 'work' : 'idle'} /> : <Robot a={a!} state={state} size={60} />}
+        {pet ? <span className="plaza-petwrap cmp-petwrap" data-st={state === 'work' ? 'sit' : 'idle'} data-walk="0" data-face={A.companionCorner === 'bl' ? 'r' : 'l'}>{hasPetArt(pet) ? <PetFigure kind={pet} /> : <span className="cmp-pet-emoji">{pet}</span>}</span> : useMe ? <Avatar c={me!} size={60} live={typing ? 'type' : state === 'work' ? 'work' : 'idle'} /> : <Robot a={a!} state={state} size={60} />}
       </button>
       <button className="cmp-x" title="Ocultar al acompañante (se reactiva en Apariencia)" aria-label="Ocultar al acompañante" onClick={() => update({ companion: false })}>×</button>
     </div>

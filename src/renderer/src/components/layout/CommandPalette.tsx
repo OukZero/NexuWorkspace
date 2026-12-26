@@ -43,6 +43,7 @@ const VIEWS: Array<[View, string]> = [
   ['guide', 'Guía: cómo configurar y usar la app'],
   ['diagrams', 'Diagramas (BPMN, flujo, UML, ER)'],
   ['web', 'Web (pestañas y sitios guardados)'],
+  ['api', 'API (cliente HTTP tipo Postman)'],
   ['music', 'Música (Spotify)'],
   ['settings', 'Ajustes']
 ]

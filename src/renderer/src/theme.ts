@@ -72,6 +72,23 @@ interface Palette {
   over: string
 }
 
+/** Gira el matiz de un color #rrggbb (para sacar los tonos hermanos del acento). */
+function shiftHue(hex: string, deg: number): string {
+  const n = parseInt(hex.slice(1, 7), 16)
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + deg + 360) % 360
+  const l = (mx + mn) / 2, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+  // sin saturación (temas grises) se deja un mínimo para que el degradado se note
+  const S = Math.max(s, 0.35), L = Math.min(Math.max(l, 0.5), 0.68)
+  const c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = L - c / 2
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  const to = (v: number): string => Math.round((v + m) * 255).toString(16).padStart(2, '0')
+  return `#${to(R)}${to(G)}${to(B)}`
+}
+
 function mk(label: string, base: 'light' | 'dark', c: Palette, accent: string | [string, string]): Preset {
   const acc: [string, string] = typeof accent === 'string' ? [accent, accent] : accent
   const a = acc[base === 'dark' ? 0 : 1]
@@ -361,6 +378,9 @@ export interface SavedTheme {
   look: Look
 }
 
+export const TILE_COLORS = ['auto', 'acento', 'violeta', 'azul', 'coral', 'ambar', 'rosa', 'grafito'] as const
+export type TileColor = (typeof TILE_COLORS)[number]
+
 export interface Appearance extends Look {
   density: Density
   fontScale: number
@@ -407,8 +427,16 @@ export interface Appearance extends Look {
   companionCorner: 'br' | 'bl'
   /** Estilo de dibujo de personajes y robots. */
   charStyle: CharStyle
-  /** Menú lateral: a la izquierda (normal) o en una barra a la derecha que se esconde. */
-  dock: 'left' | 'right'
+  /** Menú: lateral a la izquierda (normal), barra derecha que se esconde o barra superior. */
+  dock: 'left' | 'right' | 'top' | 'v2'
+  /** Vista del inicio V2: foco protagonista, mosaico (bento) o agenda del día. */
+  homeLayout: 'foco' | 'bento' | 'agenda'
+  /** Color del recuadro grande del mosaico: «auto» = complementario del acento para que no se pierda en el tema. */
+  tileColor: TileColor
+  /** Barra superior: con el nombre de cada módulo o solo iconos (con tooltip). */
+  topLabels: boolean
+  /** Barra superior: oscura fija (como la maqueta), del color del tema o con el degradado de acento. */
+  topStyle: 'oscura' | 'tema' | 'acento'
   /** Chat compacto dentro de la barra escondida (alternativa a la ventana flotante). */
   dockChat: boolean
   /** Última posición del acompañante si se arrastró (px desde arriba-izquierda). */
@@ -431,7 +459,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   nav: { order: [], hidden: [], pinned: DEFAULT_PINNED }, colors: {}, bgDim: 80, bgGlass: 78,
   bgX: 50, bgY: 50, bgZoom: 100, bgFit: 'cover', bgBlur: 0, bgSat: 100, bgBright: 100, glassBlur: 12,
   chatBg: 100, chatMsgs: 100, chatUser: 100, chatComp: 100, chatBlur: 0, saved: [],
-  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', dock: 'left', dockChat: true, companionPos: null
+  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', dock: 'left', homeLayout: 'foco', tileColor: 'auto', topLabels: true, topStyle: 'oscura', dockChat: true, companionPos: null
 }
 
 const KEY = 'shutoki.appearance'
@@ -520,7 +548,11 @@ export function sanitize(raw: unknown): Appearance {
     companionAgent: str(r.companionAgent, '', 60),
     companionCorner: r.companionCorner === 'bl' ? 'bl' : 'br',
     charStyle: CHAR_STYLES.includes(r.charStyle as CharStyle) ? (r.charStyle as CharStyle) : 'clasico',
-    dock: r.dock === 'right' ? 'right' : 'left',
+    dock: r.dock === 'right' || r.dock === 'top' || r.dock === 'v2' ? r.dock : 'left',
+    homeLayout: r.homeLayout === 'bento' || r.homeLayout === 'agenda' ? r.homeLayout : 'foco',
+    tileColor: TILE_COLORS.find((c) => c === r.tileColor) ?? 'auto',
+    topLabels: r.topLabels !== false,
+    topStyle: r.topStyle === 'tema' || r.topStyle === 'acento' ? r.topStyle : 'oscura',
     dockChat: r.dockChat !== false,
     companionPos: ((p) => (p && typeof p.x === 'number' && typeof p.y === 'number' ? { x: Math.round(p.x), y: Math.round(p.y) } : null))(r.companionPos as { x?: unknown; y?: unknown } | null),
     saved: Array.isArray(r.saved)
@@ -575,6 +607,8 @@ export interface BuiltinBg {
   rgb: [string, string, string]
 }
 export const BG_BUILTIN: BuiltinBg[] = [
+  // toma los colores del acento del tema (los tres tonos se calculan en applyTheme)
+  { id: 'tema', label: 'Del tema', rgb: ['0,0,0', '0,0,0', '0,0,0'] },
   { id: 'aurora', label: 'Aurora', rgb: ['118,102,255', '45,212,191', '236,72,153'] },
   { id: 'amanecer', label: 'Amanecer', rgb: ['255,138,76', '255,92,138', '255,200,87'] },
   { id: 'oceano', label: 'Océano', rgb: ['56,148,255', '30,215,215', '110,90,255'] },
@@ -620,11 +654,11 @@ let bgVer = 0
 /** Cambia cuando se elige, agrega o quita un fondo (para repintar la galería). */
 export const useBackgrounds = (): number => useSyncExternalStore(subscribe, () => bgVer)
 export const getBgLib = (): BgImage[] => (bgLib ??= readLib())
-/** Fondo activo: 'aurora' (por defecto), el id de uno integrado o «img:<id>» de una imagen propia. */
+/** Fondo activo: 'tema' (por defecto), el id de uno integrado o «img:<id>» de una imagen propia. */
 export const getBgActive = (): string => {
-  const a = read('bgActive') || 'aurora'
-  if (a.startsWith('img:')) return getBgLib().some((x) => 'img:' + x.id === a) ? a : 'aurora'
-  return BG_BUILTIN.some((b) => b.id === a) ? a : 'aurora'
+  const a = read('bgActive') || 'tema'
+  if (a.startsWith('img:')) return getBgLib().some((x) => 'img:' + x.id === a) ? a : 'tema'
+  return BG_BUILTIN.some((b) => b.id === a) ? a : 'tema'
 }
 /** Imagen de fondo activa (data URL) o ''. */
 export const getBgImage = (): string => {
@@ -665,8 +699,13 @@ function apply(): void {
   root.dataset.bubbles = A.bubbles
   if (!A.motion) root.dataset.motion = 'off'
   else delete root.dataset.motion
-  if (A.dock === 'right') root.dataset.dock = 'right'
+  if (A.dock === 'right' || A.dock === 'top' || A.dock === 'v2') root.dataset.dock = A.dock
   else delete root.dataset.dock
+  // color del recuadro sólido (inicio Mosaico y agente del chat V2)
+  root.dataset.tile = A.tileColor
+  root.dataset.topStyle = A.topStyle
+  if (A.topLabels) delete root.dataset.topLabels
+  else root.dataset.topLabels = 'off'
   const allVars = new Set([...PRESET_VARS, ...Object.keys(customPreset(A.custom).vars)])
   for (const k of allVars) {
     if (p && k in p.vars) root.style.setProperty(k, p.vars[k])
@@ -722,6 +761,14 @@ function apply(): void {
   else accent = (p?.accent ?? ACCENTS.indigo)[theme === 'light' ? 1 : 0]
   root.style.setProperty('--accent', accent)
   root.style.setProperty('--on-accent', luminance(accent) > 0.4 ? '#0b0d14' : '#ffffff')
+  // tonos hermanos del acento (análogo cálido y análogo frío): dan degradados y brillos coherentes con cada tema
+  const acc2 = shiftHue(accent, 30), acc3 = shiftHue(accent, -30)
+  root.style.setProperty('--accent2', acc2)
+  root.style.setProperty('--accent3', acc3)
+  if (builtin.id === 'tema' && !img) {
+    const al = theme === 'light' ? [0.3, 0.22, 0.16] : [0.4, 0.28, 0.2]
+    ;[accent, acc2, acc3].forEach((c, i) => root.style.setProperty('--g' + (i + 1), rgba(c, al[i])))
+  }
 
   // tipografía
   const ui = A.uiFont ? `"${A.uiFont}", ${UI_STACK}` : UI_STACK

@@ -62,6 +62,7 @@ const P: Record<string, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   back: <path d="M15 6l-6 6 6 6" />,
   chevron: <path d="M9 6l6 6-6 6" />,
+  pin: <path d="M9 4h6l-1 5 3 3v1H7v-1l3-3-1-5zM12 13v7" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   filter: <path d="M4 5h16l-6 7.5V19l-4 1.5v-8z" />,
   more: (

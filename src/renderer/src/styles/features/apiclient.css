@@ -1,0 +1,131 @@
+/* Vista «API» (cliente HTTP). Solo variables del tema: se adapta a claro/oscuro y a cualquier acento. */
+.apic { display: flex; flex: 1 1 0; align-self: stretch; height: auto; min-height: 0; min-width: 0; gap: 0; font-size: 13px; background: var(--bg) }
+.apic .muted { color: var(--muted) }
+.apic .ib { width: 24px; height: 24px; flex: none; border-radius: 6px; color: var(--muted); background: none; border: 0; cursor: pointer }
+.apic .ib:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent) }
+
+/* Campos */
+.apic input:not([type=checkbox]):not([type=radio]), .apic textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--ln); border-radius: 8px; padding: 6px 10px; font: inherit; min-width: 0 }
+.apic input::placeholder, .apic textarea::placeholder { color: var(--muted) }
+.apic input:focus-visible, .apic textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.apic input[type=checkbox] { accent-color: var(--accent) }
+.apic input[type=radio] { accent-color: var(--accent) }
+
+/* Etiquetas de método: acento del tema */
+.apic-m { font-size: 10px; letter-spacing: .02em; flex: none }
+.m-GET, .m-POST, .m-PUT, .m-PATCH, .m-DELETE { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); border-radius: 4px; padding: 1px 5px; font-weight: 700 }
+.m-HEAD, .m-OPTIONS { color: var(--muted); background: color-mix(in srgb, var(--muted) 13%, transparent); border-radius: 4px; padding: 1px 5px; font-weight: 700 }
+
+/* Barra lateral */
+.apic-side { width: 250px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--ln); background: var(--panel); min-height: 0 }
+.apic-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 12px 12px 10px; padding: 3px; background: var(--panel2); border: 1px solid var(--ln); border-radius: 10px }
+.apic-seg button { background: none; border: 0; color: var(--muted); padding: 6px 0; border-radius: 7px; font-weight: 600; cursor: pointer }
+.apic-seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--ln) }
+.apic-actions { display: flex; gap: 6px; padding: 0 12px 10px; flex-wrap: wrap }
+.apic-search { display: flex; align-items: center; gap: 6px; margin: 0 12px 10px; padding: 0 10px; background: var(--panel2); border: 1px solid var(--ln); border-radius: 8px; color: var(--muted) }
+.apic-search input { flex: 1; border: 0 !important; background: none !important; padding: 6px 0 !important; outline: 0 }
+.apic-search:focus-within { border-color: var(--accent) }
+.apic-list { flex: 1; overflow: auto; padding: 0 8px 10px }
+.apic-label { margin: 16px 10px 6px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600 }
+.apic-colrow { display: flex; align-items: center }
+.apic-colrow .ib, .apic-item .ib { opacity: 0 }
+.apic-colrow:hover .ib, .apic-item:hover .ib, .apic-colrow .ib:focus-visible, .apic-item .ib:focus-visible { opacity: 1 }
+.apic-colname, .apic-item > button:first-child { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: var(--text); padding: 6px 8px; cursor: pointer; border-radius: 8px }
+.apic-colname { font-weight: 600 }
+.apic-cn, .apic-iname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.apic-chev { display: inline-flex; color: var(--muted); transition: transform .15s }
+.apic-col.open > .apic-colrow .apic-chev { transform: rotate(90deg) }
+.apic-cnt { margin-left: 6px; font-size: 11px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums }
+.apic-colname .apic-cnt { margin-left: 0 }
+.apic-colname:hover, .apic-item > button:first-child:hover { background: color-mix(in srgb, var(--accent) 10%, transparent) }
+.apic-item { display: flex; align-items: center; width: 100%; padding-left: 14px }
+.apic-item.sel > button:first-child { background: color-mix(in srgb, var(--accent) 16%, transparent) }
+
+/* Zona principal */
+.apic-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0 }
+.apic-top { display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid var(--ln); background: var(--panel) }
+.apic-tabstrip { flex: 1; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; scrollbar-width: none }
+.apic-rtab { display: flex; align-items: center; flex: none; max-width: 220px; border-bottom: 2px solid transparent; color: var(--muted) }
+.apic-rtab > button:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; background: none; border: 0; color: inherit; padding: 11px 4px 11px 10px; cursor: pointer }
+.apic-rtab.on { border-bottom-color: var(--accent); color: var(--text) }
+.apic-rtab:hover { color: var(--text) }
+.apic-rname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.apic-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none }
+.apic-x, .apic-add { background: none; border: 0; color: var(--muted); width: 22px; height: 22px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; align-self: center }
+.apic-x:hover, .apic-add:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent) }
+.apic-add { margin-left: 6px }
+.apic-envsel { display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 0 }
+.apic-envpick { display: flex; align-items: center; gap: 8px; padding-left: 10px; background: var(--panel2); border: 1px solid var(--ln); border-radius: 8px }
+.apic-envpick .sel { border: 0; background: none; padding-left: 0; font-weight: 600; min-width: 130px }
+.apic-envdot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none }
+.apic-envdot.on { background: var(--accent2) }
+
+.apic-reqpane { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; background: var(--panel) }
+.apic-meta, .apic-url, .apic-envtop, .apic-envname, .apic-auth, .apic-radios { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.apic-meta .apic-name { flex: 1; min-width: 140px; max-width: 360px; font-weight: 600; background: none; border-color: transparent }
+.apic-meta .apic-name:hover { border-color: var(--ln) }
+.apic-meta .sel { max-width: 200px }
+.apic-url { flex-wrap: nowrap }
+.apic-url input { flex: 1; font-family: var(--mono, monospace) }
+.apic-url input, .apic-url .sel, .apic-url .btn { height: 40px; box-sizing: border-box; border-radius: 10px }
+.apic-method { font-weight: 700; width: 108px; flex: none }
+.apic-send { display: inline-flex; align-items: center; gap: 6px; padding: 0 26px; font-weight: 700; font-size: 14px; border-radius: 10px }
+.apic-send:disabled { opacity: .5; cursor: default }
+.apic-auth { align-items: stretch } .apic-auth input { flex: 1; min-width: 160px }
+
+.apic-tabs, .apic-rtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--ln) }
+.apic-tabs button, .apic-rtabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); padding: 7px 10px; cursor: pointer; font-weight: 500 }
+.apic-tabs button:hover, .apic-rtabs button:hover { color: var(--text) }
+.apic-tabs button.on, .apic-rtabs button.on { color: var(--text); border-bottom-color: var(--accent) }
+.apic-pane { display: flex; flex-direction: column; gap: 8px }
+
+/* Tabla clave/valor */
+.apic-kv { display: flex; flex-direction: column; gap: 6px }
+.apic-kvrow { display: grid; grid-template-columns: 22px 1fr 1fr 26px; gap: 10px; align-items: center }
+.apic-kvrow input:not([type=checkbox]) { height: 34px; box-sizing: border-box; border-radius: 8px }
+.apic-kvhead { font-size: 10px; letter-spacing: .08em; font-weight: 600; color: var(--muted); padding-top: 4px }
+.apic-addrow { align-self: flex-start; background: none; border: 0; color: var(--accent); font-weight: 600; padding: 6px 2px; cursor: pointer }
+.apic-addrow:hover { text-decoration: underline }
+.apic-savebox { width: 280px; padding: 12px; gap: 10px } .apic-savebox label { display: flex; flex-direction: column; gap: 4px } .apic-savebox input { height: 34px; box-sizing: border-box; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font: inherit } .apic-savebox .sel { width: 100% }
+.apic-kvrow:has(input[type=checkbox]:not(:checked)) input:not([type=checkbox]) { opacity: .55 }
+.apic-code { width: 100%; min-height: 150px; font-family: var(--mono, monospace); font-size: 12px; resize: vertical; box-sizing: border-box }
+
+/* Entornos */
+.apic-env { border: 1px solid var(--ln); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--panel2) }
+.apic-envtop .btn { margin-left: auto }
+.apic-envname input { flex: 1 }
+
+/* Separador arrastrable */
+.apic-split { flex: none; height: 8px; margin: -4px 0; position: relative; z-index: 1; cursor: row-resize; display: flex; align-items: center; justify-content: center }
+.apic-split::after { content: ''; width: 40px; height: 4px; border-radius: 2px; background: var(--line2, var(--ln)); transition: background .15s }
+.apic-split:hover::after { background: var(--accent) }
+
+/* Respuesta */
+.apic-res { flex: 1; min-height: 120px; display: flex; flex-direction: column; border-top: 1px solid var(--ln); background: var(--panel); overflow: hidden }
+.apic-resbar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; flex-wrap: wrap }
+.apic-meta2 { color: var(--muted); font-size: 12px } .apic-meta2 b { color: var(--text); font-family: var(--mono, monospace); font-weight: 600 }
+.apic-pill { padding: 2px 8px; border-radius: 6px; font-family: var(--mono, monospace); font-size: 12px; font-weight: 700 }
+.apic-pill.ok { color: var(--accent2); background: color-mix(in srgb, var(--accent2) 14%, transparent) }
+.apic-pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent) }
+.apic-pill.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent) }
+.apic-link { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 3px 8px; border-radius: 6px }
+.apic-link:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent) }
+.apic-rtabs { padding: 0 14px; align-items: center }
+.apic-kind { margin-left: auto; font-size: 11px; color: var(--muted); letter-spacing: .03em }
+.apic-view { flex: 1; min-height: 0; overflow: auto; display: flex; background: var(--code-bg); font-family: var(--mono, monospace); font-size: 12px; line-height: 1.65 }
+.apic-view pre { margin: 0; padding: 10px 0 }
+.apic-ln { position: sticky; left: 0; flex: none; min-width: 38px; padding-right: 10px !important; text-align: right; color: var(--muted); background: var(--code-bg); border-right: 1px solid var(--ln); user-select: none }
+.apic-src { flex: 1; padding-left: 14px !important; padding-right: 14px !important; white-space: pre; color: var(--text); tab-size: 2 }
+.jk { color: var(--accent) } .js { color: var(--accent2) } .jn { color: var(--warn) }
+.apic-hdrs { border-collapse: collapse; font-size: 12px; width: calc(100% - 28px); margin: 10px 14px }
+.apic-hdrs th { text-align: left; padding: 4px 12px 4px 0; white-space: nowrap; vertical-align: top; font-weight: 600; color: var(--muted) }
+.apic-hdrs td { word-break: break-all; padding: 4px 0; font-family: var(--mono, monospace) }
+.apic-err, .apic-warn { margin: 0 14px 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--danger); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent) }
+.apic-warn { border-color: var(--warn); color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent) }
+.apic-empty { color: var(--muted); padding: 10px 14px; font-size: 13px }
+.apic-side .apic-empty { padding: 10px 6px }
+
+.apic .sel.apic-sel { width: auto; min-width: 120px; border-color: var(--ln); border-radius: 8px; padding: 6px 10px }
+
+/* El contenedor de la vista debe llenar la altura (como Fintoc o Git) */
+#view:has(.apic) { height: 100%; max-width: none; display: flex; flex-direction: column; padding-bottom: 16px }

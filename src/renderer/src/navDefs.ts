@@ -47,6 +47,7 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
     title: 'Extras',
     items: [
       ['web', '🌐', 'Navegador'],
+      ['api', '⇄', 'API'],
       ['music', '♫', 'Música'],
       ['whatsapp', '💬', 'WhatsApp'],
       ['social', '👥', 'Social'],

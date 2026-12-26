@@ -72,6 +72,10 @@ export function ConvPane({ taskId, active, unread, onSelect, onClose, onNew, onM
         </button>
       </div>
       <div className="ss">
+        {/* solo visible en la V2 (chat-v2.css); en el resto basta el «＋» de la cabecera */}
+        <button type="button" className="sess-new" onClick={onNew}>
+          <G n="plus" size={14} /> Nueva conversación
+        </button>
         {groups.map(([label, list]) => (
           <div key={label}>
             <div className="sl">{label}</div>

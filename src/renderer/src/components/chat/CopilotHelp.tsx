@@ -116,7 +116,8 @@ export function ModeHint({ provider, mode }: { provider: Provider; mode?: ChatMo
   const ask = (mode ?? 'default') === 'ask' || ((mode ?? 'default') === 'default' && db.settings.commandPolicy !== 'all')
   if (provider === 'gemini') return null
   let t: string
-  if (!ask) t = '⚡ Agent: edita archivos y ejecuta comandos sin preguntar.'
+  if (mode === 'plan') t = '🧭 Planificar: revisa en solo lectura y propone un plan, sin editar.'
+  else if (!ask) t = '⚡ Agent: edita archivos y ejecuta comandos sin preguntar.'
   else if (provider === 'copilot') t = '🔐 Ask: Copilot no puede preguntar, así que solo ejecuta los comandos permitidos. Si rechaza uno, aparecerá abajo para permitirlo.'
   else t = '🔐 Ask: Claude pregunta antes de editar o ejecutar.'
   return <div className="mode-hint">{t}</div>

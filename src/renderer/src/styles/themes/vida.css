@@ -1,0 +1,59 @@
+/* ===== temas con vida =====
+   Todo sale de --accent (y de --accent2/--accent3, tonos hermanos que calcula theme.ts), así cada tema tiene su propia luz.
+   Solo transform/opacity/background-position; se apaga con «Animaciones» desactivadas y con prefers-reduced-motion. */
+@keyframes vida-drift {
+  0%   { transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(3%, 2%, 0) rotate(4deg) scale(1.08); }
+  100% { transform: translate3d(-2%, 3%, 0) rotate(-3deg) scale(1.03); }
+}
+@keyframes vida-flow { to { background-position: 200% 50%; } }
+@keyframes vida-sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes vida-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent), 0 6px 18px -8px color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 8px 26px -8px color-mix(in srgb, var(--accent) 75%, transparent); } }
+
+/* 1 · fondo: las tres luces del tema flotan despacio (capa un 36 % mayor que la pantalla para que no se vean bordes) */
+html:not([data-motion="off"]):not([data-bg="image"]):not([data-bg-kind="plano"]) body::before { inset: -18%; animation: vida-drift 42s ease-in-out infinite alternate; will-change: transform; }
+
+/* temas con botón propio (diseñado a mano): se respetan */
+/* 2 · botones principales: degradado acento → hermano que fluye, y un destello al pasar el cursor */
+html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .btn.primary, html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .tb-cta {
+  background: linear-gradient(110deg, var(--accent) 0%, var(--accent2) 45%, var(--accent) 100%); background-size: 200% 100%;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent); position: relative; overflow: hidden; isolation: isolate;
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 60%, transparent);
+  transition: background-position .6s cubic-bezier(.22, 1, .36, 1), box-shadow .25s, transform .15s;
+}
+html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .btn.primary:hover, html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .tb-cta:hover { background-position: 100% 50%; transform: translateY(-1px); box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--accent) 75%, transparent); }
+html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .btn.primary:active, html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .tb-cta:active { transform: translateY(0) scale(.98); }
+html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .btn.primary::after, html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]) body .tb-cta::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; z-index: -1; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); transform: translateX(-120%) skewX(-18deg); }
+html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]):not([data-motion="off"]) body .btn.primary:hover::after, html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]):not([data-motion="off"]) body .tb-cta:hover::after { animation: vida-sheen .8s ease; }
+
+/* 3 · elementos activos: barra/icono con degradado del tema */
+html .v2rail .v2-i.on { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent2) 14%, transparent)); box-shadow: 0 10px 24px -12px var(--accent), inset 3px 0 0 var(--accent); }
+html .v2-link.on { background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent2) 8%, transparent)); }
+html .seg button.on, html .seg .on, html .tabs .on, html .drawer-tabs .on { background-image: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent2) 12%, transparent)); }
+
+/* 4 · foco y selección con la luz del tema */
+html :focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: 2px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent); }
+html ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+html *::-webkit-scrollbar-thumb { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent2) 35%, transparent)); background-clip: content-box; }
+
+/* 5 · tarjetas: al pasar el cursor se tiñen de la luz del tema (borde + sombra de color) */
+html .kb-card, html .set-card, html .hr-stat, html .hv2-card, html .card {
+  transition: border-color .25s, box-shadow .3s, transform .25s cubic-bezier(.22, 1, .36, 1);
+}
+html .kb-card:hover, html .set-card:hover, html .hr-stat:hover, html .hv2-card:hover, html .card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--ln, var(--line)));
+  box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent2) 14%, transparent);
+}
+
+/* 6 · reloj en marcha y notificaciones: respiran con el color del tema */
+html:not([data-motion="off"]) .now.run { animation: vida-breathe 2.8s ease-in-out infinite; }
+
+/* 7 · degradado vivo en los títulos grandes de cada vista */
+html:not([data-motion="off"]) .tb-title h1 {
+  background: linear-gradient(100deg, var(--text) 30%, var(--accent) 60%, var(--accent2) 80%, var(--text) 100%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: tb-title-in .35s cubic-bezier(.2, .8, .2, 1) both, vida-flow 14s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before, .btn.primary::after, .tb-cta::after, .now.run, .tb-title h1 { animation: none !important; }
+}

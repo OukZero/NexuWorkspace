@@ -478,8 +478,32 @@ export function AppearanceSettings({ part = 'apariencia' }: { part?: string }): 
       <Sec icon="disp" title="Menú lateral y ventana" sub="Dónde va el menú y qué pasa al minimizar">
       <div className="ap-row">
         <label>Menú lateral</label>
-        <Seg<Appearance['dock']> label="Menú lateral" value={a.dock} onChange={(dock) => update({ dock })} options={[['left', 'Fijo a la izquierda'], ['right', 'Barra derecha que se esconde']]} />
+        <Seg<Appearance['dock']> label="Menú lateral" value={a.dock} onChange={(dock) => update({ dock })} options={[['left', 'Fijo a la izquierda'], ['right', 'Barra derecha que se esconde'], ['top', 'Barra superior'], ['v2', 'V2: riel de áreas']]} />
       </div>
+      {a.dock === 'v2' && (
+        <div className="ap-row">
+          <label>Vista del inicio</label>
+          <Seg<Appearance['homeLayout']> label="Vista del inicio" value={a.homeLayout} onChange={(homeLayout) => update({ homeLayout })} options={[['foco', 'Foco protagonista'], ['bento', 'Mosaico'], ['agenda', 'Agenda del día']]} />
+        </div>
+      )}
+      {a.dock === 'v2' && (
+        <div className="ap-row">
+          <label>Color del recuadro</label>
+          <Seg<Appearance['tileColor']> label="Color del recuadro" value={a.tileColor} onChange={(tileColor) => update({ tileColor })} options={[['auto', 'Automático (contraste)'], ['acento', 'Acento del tema'], ['violeta', 'Violeta'], ['azul', 'Azul'], ['coral', 'Coral'], ['ambar', 'Ámbar'], ['rosa', 'Rosa'], ['grafito', 'Grafito']]} />
+        </div>
+      )}
+      {a.dock === 'top' && (
+        <>
+          <div className="ap-row">
+            <label>Barra superior: módulos</label>
+            <Seg<'si' | 'no'> label="Nombre de los módulos" value={a.topLabels ? 'si' : 'no'} onChange={(v) => update({ topLabels: v === 'si' })} options={[['si', 'Con nombre'], ['no', 'Solo iconos (tooltip)']]} />
+          </div>
+          <div className="ap-row">
+            <label>Barra superior: diseño</label>
+            <Seg<Appearance['topStyle']> label="Diseño de la barra superior" value={a.topStyle} onChange={(topStyle) => update({ topStyle })} options={[['oscura', 'Oscura'], ['tema', 'Color del tema'], ['acento', 'Acento']]} />
+          </div>
+        </>
+      )}
       <div className="ap-row">
         <label>Al minimizar</label>
         <Seg<'barra' | 'flotante'>

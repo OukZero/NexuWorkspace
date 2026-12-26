@@ -22,6 +22,7 @@ export const PANEL_LABEL: Record<string, string> = {
   music: 'Música',
   web: 'Navegador',
   notes: 'Notas',
+  api: 'API',
   meetings: 'Reuniones',
   team: 'Equipo',
   arch: 'Arquitectura',

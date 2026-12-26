@@ -2,9 +2,11 @@ import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { NAV_GROUPS } from '../../navDefs'
 import { PROFILES, closePicker, getAsk, isExtra, moduleOn, openPicker, setAsk, setMode, toggleExtra, useAppMode, type AppMode } from '../../modes'
 import { useUi, type View } from '../../ui'
+import { useAppearance } from '../../theme'
+import { ModulesListV2 } from './ModulesListV2'
 
 /** Qué hace cada módulo y para qué sirve (se muestra en las tarjetas). */
-const INFO: Partial<Record<View, { what: string; why: string }>> = {
+export const INFO: Partial<Record<View, { what: string; why: string }>> = {
   today: { what: 'Resumen del día: tareas pendientes, temporizador y accesos rápidos.', why: 'Para empezar la jornada sabiendo qué toca.' },
   guide: { what: 'Guía paso a paso de configuración y uso.', why: 'Para resolver dudas sin salir de la app.' },
   board: { what: 'Tablero con columnas donde arrastras las tareas entre estados.', why: 'Para ver y priorizar todo tu trabajo de un vistazo.' },
@@ -68,6 +70,11 @@ export function ModePicker(): ReactNode {
 
 /** Pantalla principal: todos los módulos con su explicación, estado y acceso a Configuración. */
 export function ModulesView(): ReactNode {
+  const dock = useAppearance().dock
+  return dock === 'v2' ? <ModulesListV2 /> : <ModulesCards />
+}
+
+function ModulesCards(): ReactNode {
   const ui = useUi()
   const { mode } = useAppMode()
   const profile = PROFILES.find((p) => p.id === mode)

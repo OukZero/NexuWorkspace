@@ -15,6 +15,7 @@ import { clearAll, markRead } from './notify'
 import { registerCalendarIpc } from './features/calendar/ipc'
 import { registerWebIpc } from './features/web/ipc'
 import { registerNotesIpc } from './features/notes/ipc'
+import { registerApiClientIpc } from './features/api/ipc'
 import { registerMeetingsIpc } from './features/meetings/ipc'
 import { registerWhatsAppApi } from './features/whatsapp/ipc'
 import { registerTelegramIpc } from './features/telegram/ipc'
@@ -51,6 +52,7 @@ export function registerIpc(): void {
   registerTimeIpc()
   registerCalendarIpc()
   registerNotesIpc()
+  registerApiClientIpc()
   registerMeetingsIpc()
   registerWebIpc()
   registerTelegramIpc()

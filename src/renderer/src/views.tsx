@@ -20,6 +20,7 @@ const TeamView = lazy(() => import('./components/team/TeamView').then((m) => ({ 
 const VideosView = lazy(() => import('./components/media/VideosView').then((m) => ({ default: m.VideosView })))
 const FintocView = lazy(() => import('./components/fintoc/FintocView').then((m) => ({ default: m.FintocView })))
 const Usage = lazy(() => import('./components/hours/Usage').then((m) => ({ default: m.Usage })))
+const ApiClientView = lazy(() => import('./components/api/ApiClientView').then((m) => ({ default: m.ApiClientView })))
 const WebView = lazy(() => import('./components/web/WebView').then((m) => ({ default: m.WebView })))
 const WhatsAppView = lazy(() => import('./components/media/WhatsAppView').then((m) => ({ default: m.WhatsAppView })))
 import { Workspace } from './components/layout/Workspace'
@@ -48,6 +49,7 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   diagrams: DiagramsView,
   learn: LearnView,
   web: WebView,
+  api: ApiClientView,
   whatsapp: WhatsAppView,
   social: SocialView,
   fintoc: FintocView,

@@ -14,6 +14,8 @@ import { DiffModal } from './components/git/DiffModal'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { NewTabModal } from './components/tasks/NewTabModal'
 import { Rail, TopTools } from './components/layout/Sidebar'
+import { ShellV2 } from './components/layout/ShellV2'
+import { HomeV2 } from './components/layout/HomeV2'
 import { StatusBar } from './components/layout/StatusBar'
 import { RedmineBar } from './components/hours/RedmineBar'
 import { ConvTabs, TaskTabs, type TaskMode } from './components/layout/TabBar'
@@ -29,7 +31,7 @@ import { TerminalDock, type TermRequest } from './components/chat/TerminalDock'
 import { Confetti } from './components/ui/Confetti'
 import { Ambient } from './components/ui/Ambient'
 import { Companion } from './components/chat/Companion'
-import { confettiEnabled, getFocus, getName, setFocusMode, useFocusMode } from './theme'
+import { confettiEnabled, getFocus, getName, setFocusMode, useAppearance, useFocusMode } from './theme'
 import { getLayout, setLayout, useLayout } from './layout'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { TaskInfoModal } from './components/tasks/TaskInfoModal'
@@ -101,6 +103,7 @@ export function App(): ReactNode {
   const [confetti, setConfetti] = useState(0)
   const [quickTick, setQuickTick] = useState(0)
   const fullscreen = useFullscreen()
+  const appearance = useAppearance()
   const lay = useLayout() // terminal integrada y anchos de paneles (se guardan como disposición)
   const dockOpen = lay.dockOpen
   const dockH = lay.dockH
@@ -561,6 +564,7 @@ export function App(): ReactNode {
     fintoc: 'Links bancarios activos y vencidos de tu organización',
     web: 'Pestañas integradas para webs de trabajo',
     notes: 'Se guardan como archivos Markdown en tu equipo',
+    api: 'Cliente HTTP: peticiones, colecciones y entornos (compatible con Postman)',
     meetings: 'Graba la voz, transcribe en tu equipo y obtén el resumen',
     arch: 'Diseña la arquitectura con Claude: opciones según tipo de tarea y alcance',
     diagrams: 'BPMN, flujo, UML y ER: dibújalos a mano o pídeselos a la IA',
@@ -575,7 +579,9 @@ export function App(): ReactNode {
     view === 'chat' && activeTaskObj
       ? { title: mode === 'design' ? 'Diseño' : mode === 'git' ? 'Git' : mode === 'files' ? 'Archivos' : 'Chat IA', sub: `Tarea: ${activeTaskObj.title}${activeTaskObj.project ? ' · ' + activeTaskObj.project : ''}` }
       : view === 'today'
-        ? { title: 'Inicio', sub: `${hello}${myName ? ', ' + myName : ''} · ${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}` }
+        ? appearance.dock === 'v2'
+        ? { title: `${hello}${myName ? ', ' + myName : ''}`, sub: `${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · te ${openTasks === 1 ? 'queda 1 tarea' : `quedan ${openTasks} tareas`} hoy` }
+        : { title: 'Inicio', sub: `${hello}${myName ? ', ' + myName : ''} · ${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}` }
         : view === 'chat'
         ? { title: `${hello}${myName ? ', ' + myName : ''}`, sub: `${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · ${openTasks} ${openTasks === 1 ? 'tarea activa' : 'tareas activas'}` }
         : { title: PANEL_LABEL[view] ?? 'Panel', sub: SUBS[view] ?? '' }
@@ -599,12 +605,13 @@ export function App(): ReactNode {
         ) : (
           <Panel />
         )
-  } else content = <Panel />
+  } else content = view === 'today' && appearance.dock === 'v2' ? <HomeV2 /> : <Panel />
 
   return (
     <UiContext.Provider value={ui}>
       {!popTask && appMode.picker && <ModePicker />}
-      {!popTask && <Rail onSearch={() => setModal({ kind: 'palette' })} />}
+      {!popTask && appearance.dock === 'v2' && <ShellV2 onSearch={() => setModal({ kind: 'palette' })} />}
+      {!popTask && appearance.dock !== 'v2' && <Rail onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />}
       <main>
         <div className="topstack">
           {!popTask && (
@@ -616,7 +623,8 @@ export function App(): ReactNode {
                 <h1>{heading.title}</h1>
                 <small>{heading.sub}</small>
               </div>
-              <TopTools onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />
+              {/* con la barra superior las herramientas ya van dentro de ella */}
+              {appearance.dock !== 'top' && <TopTools onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />}
             </header>
           )}
           {(!popTask && view === 'chat' && (tabs.length > 0 || active)) || (popTask && active) ? (

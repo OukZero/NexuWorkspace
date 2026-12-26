@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import * as Popover from '@radix-ui/react-popover'
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
-import type { Attachment, ChatMode, ContextKind, Provider, PromptTemplate, TeamAgent } from '../../../../shared/types'
+import type { Activity, Attachment, ChatMode, ContextKind, Provider, PromptTemplate, TeamAgent } from '../../../../shared/types'
 import { AgentsPanel } from './AgentsPanel'
 import { DEFAULT_CONTEXT, templatesOf } from '../../../../shared/templates'
 import { workFolder } from '../../../../shared/util'
@@ -26,6 +26,9 @@ import { Markdown } from '../ui/Markdown'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { Select, type SelectOption } from '../ui/Select'
 import { SidePanel } from '../layout/SidePanel'
+import { ChatSideV2 } from './ChatSideV2'
+import { ChatTrail } from './ChatTrail'
+import { useAppearance } from '../../theme'
 
 // atajos fijos que no son plantillas: comandos / de Claude Code
 const COMMAND_CHIPS = ['/compact', '/context']
@@ -120,6 +123,8 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   const folder = task ? workFolder(task, db.groups) : ''
   const messages = chat?.messages ?? []
   const running = !!chat?.running
+  // V2: barra de modos segmentada, modelo como píldora y columna bento en vez del inspector
+  const v2 = useAppearance().dock === 'v2'
 
   const [input, setInputState] = useState(() => getInputDraft(convId))
   const [live, setLive] = useState('')
@@ -452,11 +457,19 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   )
   // modo efectivo (misma regla que ModeHint): su explicación vive en el tooltip del selector
   const effAsk = (chat?.mode ?? 'default') === 'ask' || ((chat?.mode ?? 'default') === 'default' && db.settings.commandPolicy !== 'all')
-  const modeTip = !effAsk
+  const modeTip = chat?.mode === 'plan'
+    ? '🧭 Planificar: revisa en solo lectura y propone un plan, sin editar.'
+    : !effAsk
     ? '⚡ Agent: edita archivos y ejecuta comandos sin preguntar.'
     : provider === 'copilot'
       ? '🔐 Ask: Copilot no puede preguntar, así que solo ejecuta los comandos permitidos en Ajustes. Si rechaza uno, aparecerá para permitirlo.'
       : '🔐 Ask: Claude pregunta antes de editar o ejecutar.'
+  // V2: pasos de la IA entre el mensaje anterior y esta respuesta (i = messages.length → la que se escribe ahora)
+  const trailFor = (i: number): Activity[] => {
+    const from = i > 0 ? messages[i - 1].ts : 0
+    const to = i < messages.length ? messages[i].ts : Infinity
+    return (chat?.activity ?? []).filter((a) => a.ts > from && a.ts <= to)
+  }
   const checksBtn = chat?.kind !== 'review' ? <ChecksButton taskId={taskId} convId={convId} /> : null
   const baseItems: MenuItem[] = [
             { label: 'Editar tarea', icon: '✎', onSelect: () => task && ui.editTask(task) },
@@ -498,21 +511,41 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               <G n="list" />
             </button>
           )}
-          <button className="ib" title="Historial: todas tus conversaciones, abiertas y cerradas" aria-label="Abrir el historial" onClick={() => ui.go('history')}>
-            <G n="history" />
-          </button>
+          {/* en V2 el historial ya está en la lista de conversaciones («Ver todas en Historial») */}
+          {!v2 && (
+            <button className="ib" title="Historial: todas tus conversaciones, abiertas y cerradas" aria-label="Abrir el historial" onClick={() => ui.go('history')}>
+              <G n="history" />
+            </button>
+          )}
 
           <div className="ch-title">
-            <b title={task?.title}>{task?.title}</b>
+            {/* V2: la conversación es el título y la tarea va en el subtítulo, como en el mockup */}
+            {v2 ? <b title={chat ? convLabel(chat) : 'Conversación nueva'}>{chat ? convLabel(chat) : 'Conversación nueva'}</b> : <b title={task?.title}>{task?.title}</b>}
             {folder && (
               <span className="chip" title={folder}>
                 <G n="folders" size={11} /> {baseName(folder)}
               </span>
             )}
             {task?.project && task.project !== (folder ? baseName(folder) : '') && <span className="chip ai">{task.project}</span>}
+            {v2 && (
+              <small className="ch-sub">
+                {task?.title ?? 'Sin tarea'} · {messages.filter((m) => m.role !== 'system').length} mensajes
+              </small>
+            )}
           </div>
           <span className="ch-sp" />
-          {ctxPill}
+          {v2 && chat?.worktree && (
+            <span className="ch-branch" title={`Trabaja aislada en la rama ${chat.worktree.branch} (desde ${chat.worktree.base})`}>
+              <G n="git" size={12} /> {chat.worktree.branch}
+            </span>
+          )}
+          {v2 && (
+            <button className="ch-sum" disabled={summarizing || !messages.length} onClick={summarize} title="Agrega lo hecho a «Lo realizado» de la tarea">
+              <G n="bullets" size={13} /> {summarizing ? 'Resumiendo…' : 'Resumir'}
+            </button>
+          )}
+          {/* con la columna V2 abierta el contexto ya se ve en su medidor */}
+          {!(v2 && lay.sideOpen) && ctxPill}
           {!taskSlot && checksBtn}
           {moreMenu}
         </div>
@@ -560,6 +593,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                     </div>
                   )}
                   {m.attachments?.length ? <AttachmentList items={m.attachments} /> : null}
+                  {v2 && m.role === 'assistant' && <ChatTrail items={trailFor(i)} />}
                   {m.role === 'user' ? <UserText text={m.text} /> : <Markdown text={m.text} />}
                   {m.context?.length ? (
                     <div className="msg-ctx" title="Datos que se anexaron automáticamente a este mensaje">
@@ -638,6 +672,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                     <b className="mwho">{ai}</b>
                     {live && <span className="time">escribiendo…</span>}
                   </div>
+                  {v2 && <ChatTrail items={trailFor(messages.length)} />}
                   {live ? (
                     <Markdown text={live} />
                   ) : (
@@ -645,7 +680,8 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                       <i />
                       <i />
                       <i />
-                      &nbsp;Trabajando…
+                      {/* V2: el estado ya se lee en el recuadro del agente; aquí solo los puntos */}
+                      {!(v2 && lay.sideOpen) && <>&nbsp;Trabajando…</>}
                     </span>
                   )}
                 </div>
@@ -781,6 +817,56 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 )}
               </button>
             </div>
+            {v2 ? (
+            <div className="cmeta cmeta-v2">
+              {chat?.kind !== 'review' && (
+                <div className={`cmodes m-${chat?.mode ?? (effAsk ? 'ask' : 'agent')}`} role="radiogroup" aria-label="Modo" title={modeTip}>
+                  {(
+                    [
+                      { id: 'ask', label: 'Preguntar', tip: 'Pregunta antes de editar o ejecutar' },
+                      { id: 'agent', label: 'Editar', tip: 'Edita archivos y ejecuta comandos sin preguntar' },
+                      { id: 'plan', label: 'Planificar', tip: 'Solo lectura: propone un plan sin editar' }
+                    ] as Array<{ id: ChatMode; label: string; tip: string }>
+                  ).map((m) => {
+                    const on = (chat?.mode ?? (effAsk ? 'ask' : 'agent')) === m.id
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className={on ? 'on' : ''}
+                        title={m.tip}
+                        disabled={running}
+                        onClick={() => !on || !chat?.mode ? void ui.run('chat:config', convId, { mode: m.id }) : undefined}
+                      >
+                        {m.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {/* mientras responde, el botón rojo ya es «Detener»: no repetimos el estado aquí */}
+              {running ? <span className="cfoot-run" /> : <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
+              <span className="cfoot-sp" />
+              {provider === 'copilot' && <CopilotQuota />}
+              <Select
+                className="mini-sel model-pill"
+                ariaLabel="Modelo"
+                title="Modelo de esta conversación"
+                disabled={running}
+                value={chat?.model ?? ''}
+                onChange={(v) => {
+                  if (provider === 'copilot') saveCopilotModel(v)
+                  void ui.run('chat:config', convId, { model: v })
+                }}
+                options={modelOptions}
+                menuMinWidth={220}
+                searchable
+                creatable
+              />
+            </div>
+            ) : (
             <div className="cmeta">
               {chat?.kind !== 'review' && (
                 <label className="cfg-field">
@@ -795,7 +881,8 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                     options={[
                       ...(chat?.mode ? [] : [{ value: 'default', label: 'Según Ajustes' }]),
                       { value: 'agent', label: '⚡ Agent' },
-                      { value: 'ask', label: '🔐 Ask' }
+                      { value: 'ask', label: '🔐 Ask' },
+                      { value: 'plan', label: '🧭 Planificar' }
                     ]}
                   />
                 </label>
@@ -839,11 +926,16 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               {provider === 'copilot' && <CopilotQuota />}
               {running ? <span className="cfoot-run">{ai} está respondiendo…</span> : <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
             </div>
+            )}
           </div>
           <AllowChips chat={chat} provider={provider} />
         </div>
       </section>
-      <SidePanel convId={convId} mode={embedded ? 'drawer' : 'dock'} />
+      {v2 && !embedded ? (
+        lay.sideOpen && <ChatSideV2 convId={convId} onPrompt={(t) => (setInput(t), area.current?.focus())} />
+      ) : (
+        <SidePanel convId={convId} mode={embedded ? 'drawer' : 'dock'} />
+      )}
     </>
   )
   return embedded ? <div className="chat-embed">{body}</div> : body

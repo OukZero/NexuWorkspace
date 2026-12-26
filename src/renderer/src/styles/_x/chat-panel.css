@@ -1,0 +1,166 @@
+/* Consumo, contexto del chat, grupos de carpetas */
+
+/* adjuntos del chat */
+.atts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.att { position: relative; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-sm); max-width: 220px; }
+.att-img { display: block; height: 72px; max-width: 200px; object-fit: cover; border-radius: calc(7px * var(--rs, 1)); cursor: zoom-in; }
+.att-ph { display: block; padding: 20px; }
+.att-file { display: block; padding: 6px 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-x { position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; line-height: 14px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font-size: 13px; }
+.attach-bar { padding: 8px 12px 0; }
+.attach-bar .atts { margin-bottom: 0; }
+.composer .clip { padding: 8px 10px; }
+.composer.drag textarea { outline: 2px dashed var(--accent); }
+
+/* medidor de contexto */
+.ctx { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.ctx-bar { position: relative; flex: 1; height: 8px; border-radius: calc(4px * var(--rs, 1)); background: var(--panel2); overflow: visible; border: 1px solid var(--line); }
+.ctx-bar.big { height: 12px; border-radius: var(--r-xs); }
+.ctx-bar > i { display: block; height: 100%; border-radius: calc(4px * var(--rs, 1)); background: var(--accent2); transition: width .4s; }
+.ctx.warn .ctx-bar > i, .limit.warn .ctx-bar > i { background: var(--warn); }
+.ctx.critical .ctx-bar > i, .limit.critical .ctx-bar > i { background: var(--danger); }
+.ctx-bar .mk { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--muted); opacity: .6; border-radius: 1px; }
+.ctx-bar .mk.crit { background: var(--danger); }
+.ctx-n { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* panel de sesión del chat */
+.session { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.session > summary { cursor: pointer; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.advice { border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-sm); padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
+.advice b { display: block; margin-bottom: 2px; font-size: 13px; }
+.advice.ok { border-left-color: var(--accent2); }
+.advice.warn { border-left-color: var(--warn); }
+.advice.critical { border-left-color: var(--danger); }
+.advice.none { border-left-color: var(--line); color: var(--muted); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.stat { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 8px; display: flex; flex-direction: column; font-size: 11px; color: var(--muted); }
+.stat b { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* vista de consumo */
+.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.limit { background: var(--panel); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); padding: 12px 14px; }
+.limit-h { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.period { background: var(--panel); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); padding: 12px 14px; }
+.big-n { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; background: var(--panel); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); padding: 12px 12px 6px; }
+.bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 3px; }
+.bar-fill { background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+.bar-v { text-align: center; font-size: 10px; color: var(--muted); height: 14px; white-space: nowrap; overflow: hidden; }
+.bar-l { text-align: center; font-size: 10px; color: var(--muted); }
+
+/* grupos de carpetas */
+.group-card { background: var(--panel); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); padding: 14px; margin-bottom: 12px; max-width: 900px; }
+.group-h { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.group-h input { font-weight: 600; }
+.gfolder { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.gfolder .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gfolder .sel { width: auto; flex: none; padding: 4px 8px; }
+.group-card .foot { align-items: center; }
+
+/* cabecera del chat: se parte en dos filas en vez de aplastar el título */
+.chat-head { flex-wrap: wrap; row-gap: 8px; }
+.chat-head .grow { min-width: 200px; }
+.group-h .chip { white-space: nowrap; flex: none; }
+
+/* comandos / del chat */
+.suggest.slash { padding-top: 0; align-items: center; }
+.suggest.slash button { font-family: var(--font-code, Consolas, monospace); color: var(--accent); }
+
+/* pestañas de conversaciones */
+.topstack { position: sticky; top: 0; z-index: 6; }
+.topstack .timerbar { position: static; }
+.tabs { display: flex; align-items: flex-end; gap: 2px; padding: 8px 12px 0; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab { display: flex; align-items: center; gap: 6px; flex: none; max-width: 220px; padding: 7px 10px; border: 1px solid transparent; border-bottom: none; border-radius: 9px 9px 0 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.tab:hover { background: var(--panel2); color: var(--text); }
+.tab.active { background: var(--bg); color: var(--text); border-color: var(--line); margin-bottom: -1px; padding-bottom: 8px; }
+.tab .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .x { background: none; border: 0; color: var(--muted); padding: 0 3px; border-radius: calc(4px * var(--rs, 1)); font-size: 11px; line-height: 1.4; cursor: pointer; }
+.tab .x:hover { background: var(--line); color: var(--text); }
+.tdot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: transparent; }
+.tdot.run { background: var(--accent2); animation: p 1.2s infinite; }
+.tdot.unread { background: var(--accent); }
+.tab.plus { font-size: 15px; padding: 3px 9px; margin-bottom: 4px; border-radius: calc(7px * var(--rs, 1)); border: 1px solid transparent; }
+.tabadd { position: relative; }
+.tabmenu { position: absolute; top: calc(100% + 2px); left: 0; z-index: 30; min-width: 260px; max-height: 320px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.tabmenu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: calc(7px * var(--rs, 1)); color: var(--text); cursor: pointer; font-size: 13px; }
+.tabmenu button:hover { background: var(--panel2); }
+
+/* estructura: la barra de pestañas queda fija y solo se desplaza el contenido */
+main { display: flex; flex-direction: column; overflow: hidden; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.scroll:has(.chat-wrap) { overflow: hidden; }
+#view:has(.chat-wrap) { height: 100%; display: flex; flex-direction: column; padding-bottom: 16px; }
+#view .chat-wrap { flex: 1; height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; }
+.chat-main { min-width: 0; }
+
+/* subpestañas: conversaciones de la tarea activa */
+.tabs.sub { background: var(--panel2); padding-top: 6px; gap: 2px; align-items: center; }
+.tabs.sub .tab { padding: 5px 9px; }
+.tabs.sub .tab.active { background: var(--bg); }
+.sublabel { font-size: 11px; color: var(--muted); padding: 0 8px 0 2px; white-space: nowrap; text-transform: uppercase; letter-spacing: .6px; }
+
+/* diálogo del + */
+.choice { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; margin-top: 12px; color: var(--text); cursor: pointer; }
+.choice span { color: var(--muted); font-size: 12px; font-weight: 400; }
+button.choice:hover { border-color: var(--accent); }
+.choice.static { cursor: default; }
+.choice input { margin-top: 6px; }
+.choicelist { display: flex; flex-direction: column; margin-top: 6px; max-height: 190px; overflow-y: auto; }
+.choicelist button { text-align: left; background: none; border: 0; border-radius: calc(7px * var(--rs, 1)); padding: 7px 8px; color: var(--text); cursor: pointer; font-size: 13px; }
+.choicelist button:hover:not(:disabled) { background: var(--panel); }
+.choicelist button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* panel lateral del chat: contenido + barra de iconos plegable */
+.side-panel { display: flex; min-height: 0; }
+.side-panel .panel-body { width: var(--side-w, 320px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-right: 0; border-radius: 12px 0 0 12px; padding: 14px; }
+.side-panel .panel-body h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+.side-panel .rail { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 0 12px 12px 0; }
+.side-panel.closed .rail { border-radius: calc(12px * var(--rs, 1)); }
+.rail-btn { position: relative; width: 32px; height: 32px; display: grid; place-items: center; background: none; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--muted); cursor: pointer; font-size: 15px; padding: 0; }
+.rail-btn:hover { background: var(--panel2); color: var(--text); }
+.rail-btn.on { background: var(--panel2); color: var(--text); border-color: var(--line); box-shadow: inset 2px 0 0 var(--accent); }
+.badge { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent, #0b0d14); font: 600 10px/16px system-ui; text-align: center; font-style: normal; }
+.badge.run { min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--accent2); animation: p 1.2s infinite; }
+.session { margin: 0; padding: 0; border: 0; }
+@media (max-width: 820px) { #view .chat-wrap { grid-template-columns: 1fr; } .side-panel { display: none; } }
+
+/* pestaña Diseño */
+.scroll:has(.design) { overflow: hidden; }
+#view:has(.design) { height: 100%; max-width: none; padding-bottom: 16px; }
+.design { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; height: 100%; min-height: 0; }
+.design-list { background: var(--panel); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); padding: 12px; overflow-y: auto; }
+.design-list-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.dfile { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: var(--r-sm); cursor: pointer; border: 1px solid transparent; }
+.dfile:hover { background: var(--panel2); }
+.dfile.on { background: var(--panel2); border-color: var(--accent); }
+.dfile b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dfile small { color: var(--muted); font-size: 11px; }
+.design-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.design-bar { display: flex; align-items: center; gap: 10px; }
+.design-stage { flex: 1; min-height: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); overflow: hidden; display: flex; justify-content: center; padding: 12px; }
+.design-frame { max-width: 100%; height: 100%; min-height: 0; background: #fff; border-radius: var(--r-sm); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); overflow: hidden; }
+.design-frame iframe { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
+.design-chat { background: var(--panel); border: 1px solid var(--line); border-radius: calc(12px * var(--rs, 1)); }
+.design-say { padding: 10px 14px 0; font-size: 13px; max-height: 110px; overflow-y: auto; color: var(--muted); }
+.design-say.err { color: var(--warn); }
+.design-iter { display: flex; align-items: center; gap: 6px; padding: 0 16px 10px; font-size: 11px; color: var(--muted); margin: 0; }
+.design-iter input { width: auto; }
+.modeseg { margin-right: 8px; }
+.modeseg button { white-space: nowrap; }
+
+/* menú izquierdo plegable */
+.side { transition: width .15s; }
+.side.collapsed { width: 64px; padding-left: 6px; padding-right: 6px; }
+.side.collapsed .nl, .side.collapsed .brand-text, .side.collapsed #dayBar, .side.collapsed .side-foot small, .side.collapsed .pname { display: none; }
+.side.collapsed nav button { text-align: center; padding-left: 0; padding-right: 0; }
+.side.collapsed .brand { justify-content: center; padding-left: 0; padding-right: 0; }
+.side.collapsed .profile-btn { justify-content: center; padding: 6px 0; }
+.ni { display: inline-block; width: 22px; text-align: center; margin-right: 8px; }
+.side.collapsed .ni { margin-right: 0; }
+.side-toggle { width: 100%; margin-top: 8px; background: none; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--muted); cursor: pointer; padding: 4px 0; }
+.side-toggle:hover { background: var(--panel2); color: var(--text); }
+.side-search { display: flex; align-items: center; width: 100%; margin: 8px 0 6px; padding: 7px 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--muted); cursor: pointer; font-size: 12px; text-align: left; }
+.side-search:hover { color: var(--text); border-color: var(--accent); }
+.side.collapsed .side-search { justify-content: center; }
+

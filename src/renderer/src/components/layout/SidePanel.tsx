@@ -45,7 +45,7 @@ function Files({ activity }: { activity: Activity[] }): ReactNode {
   )
 }
 
-function Feed({ activity }: { activity: Activity[] }): ReactNode {
+export function Feed({ activity }: { activity: Activity[] }): ReactNode {
   if (!activity.length) return <div className="meta">Aquí verás qué lee, edita o ejecuta Claude.</div>
   return (
     <>
