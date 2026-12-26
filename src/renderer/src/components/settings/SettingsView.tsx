@@ -302,15 +302,20 @@ export function SettingsView(): ReactNode {
 
   const cur = TABS.find((t) => t.id === tab)!
   curTab = tab
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const shown = needle ? TABS.filter((t) => `${t.label} ${t.hint}`.toLowerCase().includes(needle)) : TABS
 
   return (
     <>
       <div className="settings">
         <nav className="settings-nav" aria-label="Secciones de ajustes">
+          <input className="settings-find" type="search" placeholder="Buscar ajuste…" aria-label="Buscar en los ajustes" value={q} onChange={(e) => { setQ(e.target.value); const n = e.target.value.trim().toLowerCase(); const hit = n ? TABS.find((t) => `${t.label} ${t.hint}`.toLowerCase().includes(n)) : undefined; if (hit && hit.id !== tab && !`${cur.label} ${cur.hint}`.toLowerCase().includes(n)) setTab(hit.id) }} />
           <div className="settings-tabs">
-            {TABS.map((t) => (
+            {shown.length === 0 && <div className="settings-group">Sin resultados</div>}
+            {shown.map((t) => (
               <Fragment key={t.id}>
-                {t.group && <div className="settings-group">{t.group}</div>}
+                {t.group && !needle && <div className="settings-group">{t.group}</div>}
                 <button className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
                   <Icon n={t.id} />
                   {t.label}

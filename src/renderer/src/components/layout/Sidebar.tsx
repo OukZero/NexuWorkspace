@@ -18,6 +18,7 @@ import {
   toggleDayNight,
   setName,
   navOrder,
+  update,
   useAppearance,
   type Density,
   type ThemeMode
@@ -296,7 +297,9 @@ function useNavModel(): {
   }
 
   // Se ordena dentro de cada grupo y los grupos mantienen su posición, para que las separaciones no se mezclen
-  const all = NAV_GROUPS.flatMap((g) => navOrder(g.items.map(([id, , label]) => ({ id, label, group: g.title }))))
+  // En la barra superior no hay separaciones de grupo, así que el orden es libre entre grupos
+  const items = NAV_GROUPS.map((g) => g.items.map(([id, , label]) => ({ id, label, group: g.title })))
+  const all = app.dock === 'top' ? navOrder(items.flat()) : items.flatMap((g) => navOrder(g))
   // «Módulos» siempre queda fijado: es la pantalla principal y desde ahí se llega a todo
   const isPinned = (id: string): boolean => id === 'modules' || app.nav.pinned.includes(id)
   const pinned = all.filter((x) => isPinned(x.id))
@@ -310,10 +313,28 @@ function useNavModel(): {
 }
 
 /** Riel lateral: logo, secciones fijadas, «+» con el resto y perfil. */
-export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
+export function Rail({ onSearch, fullscreen, onFullscreen }: { onSearch: () => void; fullscreen: boolean; onFullscreen: () => void }): ReactNode {
   const { ui, chatTip, badgeOf, isOn, pinned, rest, restBadge, lockTip } = useNavModel()
   const [more, setMore] = useState(false)
   const app = useAppearance()
+  // Modo edición de la barra superior: bloqueada por defecto para no mover nada por accidente
+  const [editing, setEditing] = useState(false)
+  const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null)
+  const edit = editing && app.dock === 'top'
+  const reorder = (id: string, before: string | null, dir = 0): void => {
+    const ids: string[] = pinned.map((x) => x.id)
+    const from = ids.indexOf(id)
+    if (from < 0) return
+    ids.splice(from, 1)
+    let to = before ? ids.indexOf(before) : from + dir
+    if (before === null && dir === 0) return
+    to = Math.max(0, Math.min(ids.length, to))
+    ids.splice(to, 0, id)
+    const rest2 = [...rest.map((x) => x.id), ...app.nav.order.filter((x) => !ids.includes(x) && !rest.some((r) => r.id === x))]
+    update({ nav: { ...app.nav, order: [...ids, ...rest2] } })
+  }
+  const unpin = (id: string): void => update({ nav: { ...app.nav, order: [...pinned.map((x) => x.id), ...rest.map((x) => x.id)], pinned: app.nav.pinned.filter((x) => x !== id) } })
+  const pin = (id: string): void => update({ nav: { ...app.nav, order: [...pinned.map((x) => x.id), id, ...rest.map((x) => x.id).filter((x) => x !== id)], pinned: [...app.nav.pinned, id] } })
   // Plegado de la barra (solo lo muestra el tema Sorvo): se recuerda entre sesiones
   const [folded, setFolded] = useState(() => {
     try {
@@ -370,6 +391,7 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
         <button className="tn-logo" title="Nexu Workspace · Ctrl+K" aria-label="Búsqueda global" onClick={onSearch}>
           N
         </button>
+        {app.dock === 'top' && <b className="tn-brand">Nexu</b>}
       </div>
       <div className="tn-items">
         {pinned.map(({ id: v, label, group }, i) => {
@@ -382,11 +404,12 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
                 <span className="tn-glabel" aria-hidden>{group}</span>
               </>
             )}
-            <button className={`tn-i${isOn(v) ? ' on' : ''}`} style={{ '--i': i } as CSSProperties} title={lockTip(v) ?? (v === 'chat' ? chatTip(label) : label)} aria-disabled={!!lockTip(v)} data-locked={lockTip(v) ? 'true' : undefined} aria-current={ui.view === v ? 'page' : undefined} onClick={() => (lockTip(v) ? ui.toast(`${label}: ${lockTip(v)}`, true, { label: 'Usar Claude', run: () => void window.api.call('settings:save', { defaultProvider: 'claude' }) }) : ui.go(v))}>
+            <button className={`tn-i${isOn(v) ? ' on' : ''}${edit ? ' editing' : ''}${drag?.id === v ? ' dragging' : ''}${drag?.over === v && drag.id !== v ? ' dropto' : ''}`} draggable={edit} onDragStart={(e) => { if (!edit) return e.preventDefault(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', v); setDrag({ id: v, over: null }) }} onDragOver={(e) => { if (!edit || !drag) return; e.preventDefault(); if (drag.over !== v) setDrag({ ...drag, over: v }) }} onDrop={(e) => { e.preventDefault(); if (edit && drag && drag.id !== v) reorder(drag.id, v); setDrag(null) }} onDragEnd={() => setDrag(null)} onKeyDown={(e) => { if (!edit || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return; e.preventDefault(); reorder(v, null, e.key === 'ArrowLeft' ? -1 : 1) }} style={{ '--i': i } as CSSProperties} title={lockTip(v) ?? (v === 'chat' ? chatTip(label) : label)} aria-disabled={!!lockTip(v)} data-locked={lockTip(v) ? 'true' : undefined} aria-current={ui.view === v ? 'page' : undefined} onClick={() => edit ? undefined : (lockTip(v) ? ui.toast(`${label}: ${lockTip(v)}`, true, { label: 'Usar Claude', run: () => void window.api.call('settings:save', { defaultProvider: 'claude' }) }) : ui.go(v))}>
               <G n={NAV_ICON[v] ?? 'today'} size={16} />
               <span className="tn-t">{label}</span>
               {lockTip(v) && <span className="tn-only" aria-hidden>Claude</span>}
               {b.n > 0 ? <span className={`tn-n${b.need ? ' need' : ''}`}>{b.n > 9 ? '9+' : b.n}</span> : b.dot ? <span className="tn-dot" aria-hidden /> : null}
+            {edit && v !== 'modules' && <span className="tn-x" role="button" aria-label={`Quitar ${label} de la barra`} title="Quitar de la barra" onClick={(e) => { e.stopPropagation(); unpin(v) }}>✕</span>}
             </button>
             </Fragment>
           )
@@ -401,7 +424,7 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
               </button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content className="pmenu tn-more" side={app.dock === 'right' ? 'left' : 'right'} align="end" sideOffset={10} collisionPadding={12}>
+              <Popover.Content className="pmenu tn-more" side={app.dock === 'right' ? 'left' : app.dock === 'top' ? 'bottom' : 'right'} align={app.dock === 'top' ? 'start' : 'end'} sideOffset={10} collisionPadding={12}>
                 {NAV_GROUPS.map((g) => {
                   const items = rest.filter((x) => x.group === g.title)
                   if (!items.length) return null
@@ -417,12 +440,14 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
                             disabled={!!lockTip(v)}
                             className={`tn-mi${isOn(v) ? ' on' : ''}`}
                             onClick={() => {
+                              if (edit) return pin(v)
                               setMore(false)
                               ui.go(v)
                             }}
                           >
                             <G n={NAV_ICON[v] ?? 'today'} size={16} />
                             <span className="grow">{label}</span>
+                            {edit && <span className="tn-pin">＋ Fijar</span>}
                             {b.n > 0 && <span className={`tn-n${b.need ? ' need' : ''}`}>{b.n > 9 ? '9+' : b.n}</span>}
                           </button>
                         )
@@ -435,12 +460,19 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
             </Popover.Portal>
           </Popover.Root>
         )}
+        {app.dock === 'top' && (
+          <button className={`tn-i tn-edit${edit ? ' on' : ''}`} title={edit ? 'Listo: bloquear la barra' : 'Editar la barra (arrastrar para reordenar)'} aria-label={edit ? 'Bloquear la barra' : 'Editar la barra'} aria-pressed={edit} onClick={() => { setEditing(!editing); setDrag(null) }}>
+            <span aria-hidden>{edit ? '✓' : '🔒'}</span>
+            {edit && <span className="tn-t">Listo</span>}
+          </button>
+        )}
       </div>
       <span className="nr-sp" />
       <button className="tn-fold" title={`${folded ? 'Desplegar' : 'Plegar'} menú (Ctrl+B)`} aria-label={folded ? 'Desplegar menú' : 'Plegar menú'} aria-pressed={folded} onClick={toggleFold}>
         <G n="chevron" size={16} />
         <span className="tn-t">Plegar menú</span>
       </button>
+      {app.dock === 'top' && <TopTools onSearch={onSearch} fullscreen={fullscreen} onFullscreen={onFullscreen} />}
       <Profile rail />
     </nav>
   )
@@ -448,7 +480,29 @@ export function Rail({ onSearch }: { onSearch: () => void }): ReactNode {
 
 /** Utilidades de la barra superior: búsqueda, reproductor, timer, avisos, pantalla completa y salir. */
 export function TopTools({ onSearch, fullscreen, onFullscreen }: { onSearch: () => void; fullscreen: boolean; onFullscreen: () => void }): ReactNode {
-  const { closeApp } = useNavModel()
+  const { closeApp, ui } = useNavModel()
+  const app = useAppearance()
+  // V2: solo lo esencial (buscar, timer, nueva tarea, avisos, salir)
+  if (app.dock === 'v2') {
+    return (
+      <div className="tb-tools tb-v2">
+        <button className="tb-search" title="Buscar o ejecutar (Ctrl K)" aria-label="Búsqueda global" onClick={onSearch}>
+          <G n="search" size={15} />
+          <span>Buscar o ejecutar…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <TimerBar />
+        <button className="btn primary tb-cta" onClick={ui.openNewTab}>
+          <G n="plus" size={14} /> Nueva tarea
+        </button>
+        <NotificationBell variant="top" />
+        <UpdateChip />
+        <button className="ib tn-quit" title="Cerrar Nexu por completo" aria-label="Cerrar la aplicación" onClick={() => void closeApp()}>
+          <G n="x" size={16} />
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="tb-tools">
       <button className="tb-search" title="Buscar o ejecutar (Ctrl K)" aria-label="Búsqueda global" onClick={onSearch}>

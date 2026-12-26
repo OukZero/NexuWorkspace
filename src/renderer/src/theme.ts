@@ -361,6 +361,9 @@ export interface SavedTheme {
   look: Look
 }
 
+export const TILE_COLORS = ['auto', 'acento', 'violeta', 'azul', 'coral', 'ambar', 'rosa', 'grafito'] as const
+export type TileColor = (typeof TILE_COLORS)[number]
+
 export interface Appearance extends Look {
   density: Density
   fontScale: number
@@ -407,8 +410,16 @@ export interface Appearance extends Look {
   companionCorner: 'br' | 'bl'
   /** Estilo de dibujo de personajes y robots. */
   charStyle: CharStyle
-  /** Menú lateral: a la izquierda (normal) o en una barra a la derecha que se esconde. */
-  dock: 'left' | 'right'
+  /** Menú: lateral a la izquierda (normal), barra derecha que se esconde o barra superior. */
+  dock: 'left' | 'right' | 'top' | 'v2'
+  /** Vista del inicio V2: foco protagonista, mosaico (bento) o agenda del día. */
+  homeLayout: 'foco' | 'bento' | 'agenda'
+  /** Color del recuadro grande del mosaico: «auto» = complementario del acento para que no se pierda en el tema. */
+  tileColor: TileColor
+  /** Barra superior: con el nombre de cada módulo o solo iconos (con tooltip). */
+  topLabels: boolean
+  /** Barra superior: oscura fija (como la maqueta), del color del tema o con el degradado de acento. */
+  topStyle: 'oscura' | 'tema' | 'acento'
   /** Chat compacto dentro de la barra escondida (alternativa a la ventana flotante). */
   dockChat: boolean
   /** Última posición del acompañante si se arrastró (px desde arriba-izquierda). */
@@ -431,7 +442,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   nav: { order: [], hidden: [], pinned: DEFAULT_PINNED }, colors: {}, bgDim: 80, bgGlass: 78,
   bgX: 50, bgY: 50, bgZoom: 100, bgFit: 'cover', bgBlur: 0, bgSat: 100, bgBright: 100, glassBlur: 12,
   chatBg: 100, chatMsgs: 100, chatUser: 100, chatComp: 100, chatBlur: 0, saved: [],
-  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', dock: 'left', dockChat: true, companionPos: null
+  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', dock: 'left', homeLayout: 'foco', tileColor: 'auto', topLabels: true, topStyle: 'oscura', dockChat: true, companionPos: null
 }
 
 const KEY = 'shutoki.appearance'
@@ -520,7 +531,11 @@ export function sanitize(raw: unknown): Appearance {
     companionAgent: str(r.companionAgent, '', 60),
     companionCorner: r.companionCorner === 'bl' ? 'bl' : 'br',
     charStyle: CHAR_STYLES.includes(r.charStyle as CharStyle) ? (r.charStyle as CharStyle) : 'clasico',
-    dock: r.dock === 'right' ? 'right' : 'left',
+    dock: r.dock === 'right' || r.dock === 'top' || r.dock === 'v2' ? r.dock : 'left',
+    homeLayout: r.homeLayout === 'bento' || r.homeLayout === 'agenda' ? r.homeLayout : 'foco',
+    tileColor: TILE_COLORS.find((c) => c === r.tileColor) ?? 'auto',
+    topLabels: r.topLabels !== false,
+    topStyle: r.topStyle === 'tema' || r.topStyle === 'acento' ? r.topStyle : 'oscura',
     dockChat: r.dockChat !== false,
     companionPos: ((p) => (p && typeof p.x === 'number' && typeof p.y === 'number' ? { x: Math.round(p.x), y: Math.round(p.y) } : null))(r.companionPos as { x?: unknown; y?: unknown } | null),
     saved: Array.isArray(r.saved)
@@ -665,8 +680,13 @@ function apply(): void {
   root.dataset.bubbles = A.bubbles
   if (!A.motion) root.dataset.motion = 'off'
   else delete root.dataset.motion
-  if (A.dock === 'right') root.dataset.dock = 'right'
+  if (A.dock === 'right' || A.dock === 'top' || A.dock === 'v2') root.dataset.dock = A.dock
   else delete root.dataset.dock
+  // color del recuadro sólido (inicio Mosaico y agente del chat V2)
+  root.dataset.tile = A.tileColor
+  root.dataset.topStyle = A.topStyle
+  if (A.topLabels) delete root.dataset.topLabels
+  else root.dataset.topLabels = 'off'
   const allVars = new Set([...PRESET_VARS, ...Object.keys(customPreset(A.custom).vars)])
   for (const k of allVars) {
     if (p && k in p.vars) root.style.setProperty(k, p.vars[k])

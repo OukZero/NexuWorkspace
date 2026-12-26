@@ -85,7 +85,7 @@ export function SkillsWindow({ embedded = false }: { embedded?: boolean }): Reac
         {shown.map((s) => (
           <div key={s.name} className={'skill-card' + (embedded ? ' set-card' : '')}>
             <div className="skill-main">
-              <b>{s.name}</b> {s.installed && <span className="chip">instalada</span>} {s.custom && <span className="chip">propia</span>} {s.recommended && <span className="chip">recomendada</span>}
+              <b>{s.name}</b> {s.installed && <span className="chip">instalada</span>} {s.custom && <span className="chip">propia</span>} {s.recommended && <span className="chip">recomendada</span>} {s.suggested && <span className="chip">sugerida</span>}
               <div className="meta">{s.description || 'Sin descripción'}</div>
             </div>
             {s.installed ? (

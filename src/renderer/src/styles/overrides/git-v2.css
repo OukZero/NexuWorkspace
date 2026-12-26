@@ -1,0 +1,83 @@
+/* Módulo Git en la V2: mismo bento que el chat. La barra de ramas/sincronización es una fila propia (ya no
+   sube a la franja superior), las columnas son tarjetas suaves y todo reacciona al pasar el ratón.
+   Solo con data-dock="v2". */
+
+html[data-dock="v2"] .gitv {
+  --c2-card: var(--panel);
+  --c2-soft: color-mix(in srgb, var(--panel2) 70%, var(--panel));
+  --c2-line: color-mix(in srgb, var(--line) 75%, transparent);
+  --c2-shadow: 0 24px 60px -40px rgba(0, 0, 0, .6);
+  --c2-ok: var(--ok, #22a06b);
+  --c2-bad: var(--danger, #e5484d);
+  --c2-warm: var(--warn, #d99a3a);
+  gap: 14px;
+}
+html[data-dock="v2"][data-theme="light"] .gitv {
+  --c2-card: color-mix(in srgb, var(--panel) 35%, #fff);
+  --c2-soft: color-mix(in srgb, var(--panel2) 55%, #fff);
+  --c2-line: color-mix(in srgb, var(--line) 70%, #fff);
+  --c2-shadow: 0 1px 2px rgba(30, 30, 50, .05), 0 18px 40px -30px rgba(30, 30, 60, .28);
+}
+/* con fondo de imagen las tarjetas dejan ver el fondo (igual que el chat) */
+html[data-dock="v2"][data-bg="image"] .gitv {
+  --c2-card: color-mix(in srgb, var(--panel) var(--glass, 78%), transparent);
+  --c2-soft: color-mix(in srgb, var(--panel2) calc(var(--glass, 78%) - 12%), transparent);
+}
+
+/* barra: tarjeta de una fila, controles de la rama a la izquierda y acciones a la derecha */
+html[data-dock="v2"] .gitv > .gbar { flex: none; gap: 8px; padding: 8px 10px; border: 1px solid var(--c2-line); border-radius: 18px; background: var(--c2-card); box-shadow: var(--c2-shadow); backdrop-filter: blur(var(--glass-blur, 12px)); }
+html[data-dock="v2"] .gitv > .gbar .btn,
+html[data-dock="v2"] .gitv > .gbar .chip.issue,
+html[data-dock="v2"] .gitv > .gbar .gprpill { height: 30px; padding: 0 13px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: transform .15s, background .15s, box-shadow .15s; }
+html[data-dock="v2"] .gitv > .gbar .btn:not(.primary) { background: var(--c2-soft); border-color: transparent; }
+html[data-dock="v2"] .gitv > .gbar .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .45); }
+html[data-dock="v2"] .gitv > .gbar .btn:active:not(:disabled) { transform: none; }
+html[data-dock="v2"] .gitv > .gbar .gstat { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 99px; background: var(--c2-soft); font-size: 11.5px; }
+html[data-dock="v2"] .gitv > .gbar .gstat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c2-warm); }
+html[data-dock="v2"] .gitv > .gbar .gstat.ok::before { background: var(--c2-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c2-ok) 25%, transparent); }
+html[data-dock="v2"] .gitv > .gbar .gnew input { height: 30px; border-radius: 99px; padding: 0 12px; }
+
+/* acciones de sincronizar: grupo que no se parte; si no cabe baja entero y queda a la derecha */
+.gbar-r { display: contents; }
+html[data-dock="v2"] .gitv > .gbar .gbar-r { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+html[data-dock="v2"] .gitv > .gbar .grow { display: none; }
+
+/* paneles de issues / CI */
+html[data-dock="v2"] .gitv .gpanel,
+html[data-dock="v2"] .gitv .gwork > * { border-radius: 18px; border: 1px solid var(--c2-line); background: var(--c2-card); box-shadow: var(--c2-shadow); }
+
+/* columnas */
+html[data-dock="v2"] .gitv .gcols { gap: 14px; grid-template-columns: 330px minmax(0, 1fr); }
+html[data-dock="v2"] .gitv .gleft { gap: 14px; padding: 0 2px 0 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
+html[data-dock="v2"] .gitv .gcard,
+html[data-dock="v2"] .gitv .gright { background: var(--c2-card); border: 1px solid var(--c2-line); border-radius: 22px; box-shadow: var(--c2-shadow); backdrop-filter: blur(var(--glass-blur, 12px)); }
+html[data-dock="v2"] .gitv .gcard { padding: 16px; transition: border-color .2s, box-shadow .2s; }
+html[data-dock="v2"] .gitv .gcard.glist { padding: 14px; }
+html[data-dock="v2"] .gitv .gcard:focus-within { border-color: color-mix(in srgb, var(--accent) 45%, var(--c2-line)); }
+html[data-dock="v2"] .gitv .gcommit textarea { border-radius: 14px; background: var(--c2-soft); border-color: transparent; transition: box-shadow .2s, background .2s; }
+html[data-dock="v2"] .gitv .gcommit textarea:focus { background: var(--c2-card); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+html[data-dock="v2"] .gitv .gcommit-b .btn { height: 30px; padding: 0 13px; border-radius: 99px; transition: transform .15s, box-shadow .15s; }
+html[data-dock="v2"] .gitv .gcommit-b .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .45); }
+
+/* encabezados de sección y filas de archivos */
+html[data-dock="v2"] .gitv .glist .gh { margin: 4px 2px 8px; }
+html[data-dock="v2"] .gitv .gfile { border-radius: 12px; border: 1px solid transparent; transition: background .15s, transform .15s, border-color .15s; }
+html[data-dock="v2"] .gitv .gfile:hover { background: var(--c2-soft); transform: translateX(2px); }
+html[data-dock="v2"] .gitv .gfile.on { background: var(--c2-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+html[data-dock="v2"] .gitv .gl { border-radius: 8px; }
+html[data-dock="v2"] .gitv .gtl li { border-radius: 12px; transition: background .15s, transform .15s; }
+html[data-dock="v2"] .gitv .gtl li:hover { background: var(--c2-soft); transform: translateX(2px); }
+html[data-dock="v2"] .gitv .gtl li.on { background: var(--c2-soft); }
+
+/* diff */
+html[data-dock="v2"] .gitv .gright .gdiffhead { padding: 14px 18px; border-bottom: 1px solid var(--c2-line); }
+html[data-dock="v2"] .gitv .gdiffhead .chip { border-radius: 99px; background: var(--c2-soft); border-color: transparent; }
+
+@media (max-width: 1320px) {
+  html[data-dock="v2"] .gitv .gcols { grid-template-columns: 290px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-dock="v2"] .gitv * { transition: none !important; }
+}
+html[data-dock="v2"][data-motion="off"] .gitv *,
+html[data-dock="v2"][data-motion="off"] .topstack * { transition: none !important; transform: none !important; }

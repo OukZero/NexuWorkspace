@@ -20,7 +20,7 @@ import { ChartWidget } from '../home/HomeWidgets'
 import { Select } from '../ui/Select'
 
 /** Tarea elegida a mano para «Enfoque ahora» (vacía = automática). Es una preferencia de esta pantalla, como el diseño de los widgets. */
-const FOCUS_KEY = 'shutoki.focusTask'
+export const FOCUS_KEY = 'shutoki.focusTask'
 
 const h1 = (ms: number): string => (ms / 3600000).toFixed(2).replace('.', ',')
 const pctOf = (x: number): number => Math.round(Math.max(0, Math.min(1, x)) * 100)

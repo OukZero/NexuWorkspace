@@ -552,7 +552,7 @@ export function configure(convId: string, cfg: { provider?: Provider; model?: st
     chat.model = ''
   }
   if (cfg.model !== undefined) chat.model = clip(cfg.model.trim(), 60)
-  if (cfg.mode === 'agent' || cfg.mode === 'ask') chat.mode = cfg.mode
+  if (cfg.mode === 'agent' || cfg.mode === 'ask' || cfg.mode === 'plan') chat.mode = cfg.mode
   if (cfg.profileId !== undefined) {
     const p = profilesOf(getDb().settings).find((x) => x.id === cfg.profileId)
     if (p) {
@@ -741,7 +741,8 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages']
     // modo del chat: «agent» actúa sin preguntar; «ask» pregunta antes de editar o ejecutar; sin elegir, manda la política de Ajustes
     const mode: ChatMode | undefined = chat.mode
-    args.push('--permission-mode', mode === 'ask' ? 'default' : 'acceptEdits')
+    // «plan»: Claude investiga en solo lectura y responde con un plan, sin editar ni ejecutar
+    args.push('--permission-mode', mode === 'plan' ? 'plan' : mode === 'ask' ? 'default' : 'acceptEdits')
     // aprobación interactiva: lo que no esté permitido ni bloqueado llega como control_request y lo contesta la interfaz
     interactive = mode ? mode === 'ask' : db.settings.commandPolicy === 'ask'
     if (interactive) args.push('--permission-prompt-tool', 'stdio')

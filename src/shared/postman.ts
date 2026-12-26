@@ -38,7 +38,10 @@ function auth(a: unknown): ApiAuth | null {
 function toRequest(name: string, r: J, inherited: ApiAuth | null): ApiRequest {
   const u = r.url
   const raw = typeof u === 'string' ? u : str(obj(u).raw)
-  const [base, query = ''] = raw.split('?', 2) as [string, string?]
+  // solo el primer «?» separa la consulta: un «?» dentro de un valor no debe cortar la URL
+  const cut = raw.indexOf('?')
+  const base = cut < 0 ? raw : raw.slice(0, cut)
+  const query = cut < 0 ? '' : raw.slice(cut + 1).split('#')[0]
   const params = query
     .split('&')
     .filter(Boolean)

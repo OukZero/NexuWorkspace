@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom'
 import { baseName } from '../../utils'
 import { findTask, useDB } from '../../store'
 import { useTaskSlot, useTaskSlotLeft } from '../../taskSlot'
+import { useAppearance } from '../../theme'
 import { useUi } from '../../ui'
 import { CiPanel } from './CiBadges'
 import { DiffView } from './DiffView'
@@ -55,6 +56,8 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
   // redacción de commits y PR por IA: con Copilot queda bloqueada (acción manual de Claude)
   const slotR = useTaskSlot()
   const slotL = useTaskSlotLeft()
+  // en la V2 la barra de Git es una fila propia dentro del módulo: así la franja superior no cambia de alto entre pestañas
+  const v2 = useAppearance().dock === 'v2'
   const task = findTask(db, taskId)
   const [repos, setRepos] = useState<GitRepo[]>([])
   const [dir, setDir] = useState<string>('')
@@ -464,7 +467,7 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
 
   return (
     <div className="gitv">
-      {slotL && slotR ? (
+      {slotL && slotR && !v2 ? (
         <>
           {createPortal(barLeft, slotL)}
           {createPortal(barRight, slotR)}
@@ -473,7 +476,7 @@ export function GitView({ taskId }: { taskId: string }): ReactNode {
         <div className="gbar">
           {barLeft}
           <span className="grow" />
-          {barRight}
+          <span className="gbar-r">{barRight}</span>
         </div>
       )}
       {error && (

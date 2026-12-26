@@ -343,7 +343,8 @@ export type PermissionChoice = 'allow' | 'always' | 'deny'
 /** Cómo se tratan los comandos de shell que no están en la lista permitida. */
 export type CommandPolicy = 'ask' | 'all' | 'list'
 export type MiniFormat = 'full' | 'compact' | 'timer' | 'edge'
-export type ChatMode = 'agent' | 'ask'
+// plan: solo lectura, propone un plan sin editar (Claude --permission-mode plan)
+export type ChatMode = 'agent' | 'ask' | 'plan'
 
 /** Copia del trabajo guardada antes de cada respuesta de la IA, para poder volver atrás. */
 export interface Checkpoint {
@@ -409,6 +410,7 @@ export interface SkillInfo {
   installed: boolean
   custom?: boolean // instalada por ti, no es del catálogo oficial
   recommended?: boolean // ayuda a Claude a trabajar con esta app
+  suggested?: boolean // de otro repo; se instala solo si la pides, no entra en «instalar recomendadas»
 }
 
 export interface CheckDef {
@@ -1759,6 +1761,9 @@ export interface ApiStore {
   envs: ApiEnv[]
   activeEnv: string | null
   history: ApiHistoryItem[]
+  /** Pestañas abiertas y su borrador (incluye lo escrito y no guardado): sobreviven a cambiar de vista o reiniciar. */
+  tabs?: ApiRequest[]
+  activeTab?: string
 }
 export interface ApiResponse {
   status: number

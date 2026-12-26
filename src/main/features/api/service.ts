@@ -16,10 +16,31 @@ const file = (): string => path.join(path.dirname(dataPath()), 'apiclient.json')
 const empty = (): ApiStore => ({ collections: [], envs: [], activeEnv: null, history: [] })
 
 export function loadStore(): ApiStore {
+  let raw: string
   try {
-    const s = JSON.parse(fs.readFileSync(file(), 'utf8')) as Partial<ApiStore>
-    return { ...empty(), ...s }
+    raw = fs.readFileSync(file(), 'utf8')
   } catch {
+    return empty() // primera vez: aún no hay archivo
+  }
+  try {
+    // se valida la forma: un campo nulo o mal tipado no debe romper la pantalla al renderizar
+    const p = JSON.parse(raw) as Partial<ApiStore>
+    const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
+    return {
+      collections: list<ApiStore['collections'][number]>(p.collections).filter((c) => c && Array.isArray(c.requests)),
+      envs: list<ApiStore['envs'][number]>(p.envs).filter((e) => e && Array.isArray(e.vars)),
+      activeEnv: typeof p.activeEnv === 'string' ? p.activeEnv : null,
+      history: list<ApiStore['history'][number]>(p.history).filter((h) => h && h.req),
+      tabs: list<ApiRequest>(p.tabs).filter((t) => t && typeof t.id === 'string'),
+      activeTab: typeof p.activeTab === 'string' ? p.activeTab : undefined
+    }
+  } catch {
+    // no se sobrescribe un archivo ilegible: se aparta para poder recuperarlo a mano
+    try {
+      fs.renameSync(file(), file() + '.corrupt-' + Date.now())
+    } catch {
+      /* si no se puede renombrar, el siguiente guardado lo reemplazará */
+    }
     return empty()
   }
 }
@@ -31,7 +52,8 @@ export function saveStore(s: ApiStore): void {
   fs.renameSync(tmp, file()) // escritura atómica: un corte no deja el archivo a medias
 }
 
-const fill = (s: string, vars: Record<string, string>): string => s.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (m, k: string) => (k in vars ? vars[k] : m))
+// solo variables propias: «{{constructor}}» no debe resolver propiedades heredadas de Object
+const fill = (s: string, vars: Record<string, string>): string => s.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m))
 const active = (l: ApiKV[]): ApiKV[] => l.filter((x) => x.on && x.key.trim())
 
 export async function sendRequest(req: ApiRequest, vars: Record<string, string>): Promise<ApiResponse> {

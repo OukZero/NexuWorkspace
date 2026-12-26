@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Inicio V2 · propuestas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Tokens: crema + teal (tema real del usuario) y su versión oscura */
+:root{
+  --bg:#f5f2ea; --bg2:#efe9dc; --card:#fffdf8; --ink:#1c2422; --muted:#6c7470; --line:#e6e0d2;
+  --a:#0e8f83; --a2:#5cc8b8; --as:#d8eee8; --warm:#d99a3a; --warm-s:#f7e6c8; --rose:#c8576b;
+  --shadow:0 1px 0 rgba(255,255,255,.7) inset, 0 12px 30px -18px rgba(60,48,20,.35);
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --disp:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+}
+[data-theme=dark]{
+  --bg:#0f1514; --bg2:#141c1b; --card:#18211f; --ink:#e6eeeb; --muted:#8a9693; --line:#24302d;
+  --a:#2dd4bf; --a2:#14b8a6; --as:rgba(45,212,191,.13); --warm:#f0b45a; --warm-s:rgba(240,180,90,.14); --rose:#f08aa0;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 18px 40px -22px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.num{font-family:var(--disp);font-variant-numeric:tabular-nums}
+
+/* Barra de control del mockup (no es parte del diseño) */
+.ctl{position:sticky;top:0;z-index:9;display:flex;gap:8px;align-items:center;padding:10px 20px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.ctl b{margin-right:8px}
+.ctl button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl .sp{flex:1}
+.ctl small{color:var(--muted)}
+
+/* Marco tipo app: riel + contenido */
+.app{display:grid;grid-template-columns:60px 1fr;min-height:calc(100vh - 53px)}
+.rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 0;border-right:1px solid var(--line)}
+.rail i{width:36px;height:36px;border-radius:11px;background:transparent;display:grid;place-items:center;color:var(--muted)}
+.rail i.on{background:var(--as);color:var(--a)}
+.rail i svg{width:18px;height:18px}
+.main{padding:28px 36px 48px;overflow:hidden}
+.wrap{max-width:1240px;margin:0 auto}
+.v{display:none}.v.on{display:block}
+
+/* Piezas comunes */
+.card{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--as);color:var(--a);font-weight:600}
+.chip.w{background:var(--warm-s);color:var(--warm)}
+.ghost{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 14px}
+.cta{border:0;background:var(--a);color:#fff;border-radius:999px;padding:10px 20px;font-weight:600;display:inline-flex;gap:8px;align-items:center;transition:transform .15s ease}
+[data-theme=dark] .cta{color:#062320}
+.cta:active,.ghost:active{transform:scale(.97)}
+.h{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.h em{font-style:normal;color:var(--ink);font-weight:600}
+.task{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;transition:background .15s}
+.task:hover{background:var(--bg2)}
+.task .ck{background:transparent;width:20px;height:20px;border-radius:7px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center}
+.task.done .ck{background:var(--a);border-color:var(--a);color:#fff}
+.task.done .t{color:var(--muted);text-decoration:line-through}
+.task .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .m{font-size:12px;color:var(--muted)}
+.task .pl{opacity:0;border:0;background:var(--as);color:var(--a);width:28px;height:28px;border-radius:50%;transition:opacity .15s}
+.task:hover .pl{opacity:1}
+.add{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1.5px dashed var(--line);color:var(--muted);margin-top:6px}
+.add input{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;outline:0}
+
+/* Animación de entrada única (orquestada) */
+@keyframes ring{from{stroke-dashoffset:var(--full)}}
+@keyframes grow{from{transform:scaleY(.05)}}
+@keyframes widen{from{transform:scaleX(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.ringp{animation:ring 1.1s cubic-bezier(.2,.8,.2,1) both}
+.bar{transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+.fillx{transform-origin:left;animation:widen 1s cubic-bezier(.2,.8,.2,1) both}
+.live{width:8px;height:8px;border-radius:50%;background:var(--a);animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ============ A · Foco protagonista ============ */
+.A-hero{position:relative;border-radius:28px;padding:34px 38px;overflow:hidden;display:grid;grid-template-columns:auto 1fr auto;gap:36px;align-items:center;
+  background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--a) 22%,var(--card)) 0%,var(--card) 55%),var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.A-hero::after{content:"";position:absolute;right:-120px;top:-160px;width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--a2) 30%,transparent),transparent 70%);pointer-events:none}
+.A-ring{position:relative;width:188px;height:188px}
+.A-ring svg{transform:rotate(-90deg)}
+.A-ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.A-ring .c b{font-size:34px;font-weight:600;letter-spacing:-.02em}
+.A-ring .c span{font-size:12px;color:var(--muted)}
+.A-hello{font-family:var(--disp);font-size:15px;color:var(--muted);margin:0 0 6px}
+.A-title{font-family:var(--disp);font-size:34px;line-height:1.1;letter-spacing:-.025em;margin:6px 0 14px;font-weight:600;max-width:20ch}
+.A-pick{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted)}
+.A-acts{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.A-stats{display:grid;gap:14px;z-index:1;min-width:220px}
+.A-stat{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:13px}
+.A-stat .tr{grid-column:1/-1;height:6px;border-radius:9px;background:var(--bg2);overflow:hidden}
+.A-stat .tr i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--a2),var(--a))}
+.A-stat .tr i.w{background:linear-gradient(90deg,var(--warm),var(--rose))}
+.A-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;margin-top:22px}
+.A-col{border-radius:22px;padding:20px}
+.A-day{margin-top:22px;border-radius:22px;padding:20px 22px}
+.track{position:relative;height:46px;border-radius:14px;background:repeating-linear-gradient(90deg,var(--bg2) 0 calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px) calc(100%/12))}
+.track .blk{position:absolute;top:8px;bottom:8px;border-radius:9px;background:linear-gradient(180deg,var(--a2),var(--a))}
+.track .mt{position:absolute;top:8px;bottom:8px;border-radius:9px;background:var(--warm-s);border:1px dashed var(--warm)}
+.track .now{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--rose);border-radius:2px}
+.track .now::before{content:"";position:absolute;top:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--rose)}
+.hours{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+.up{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.up:first-of-type{border-top:0}
+.up .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up button{border:0;background:var(--as);color:var(--a);border-radius:999px;font-size:12px;padding:4px 10px;font-weight:600}
+.week{display:flex;gap:10px;align-items:flex-end;height:90px;margin-top:6px}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:11px;color:var(--muted)}
+.week span{width:100%;max-width:26px;border-radius:8px 8px 4px 4px;background:var(--bg2)}
+.week span.f{background:linear-gradient(180deg,var(--a2),var(--a))}
+.week .td{color:var(--ink);font-weight:700}
+
+/* ============ B · Bento ============ */
+.B-head{display:flex;align-items:end;justify-content:space-between;margin-bottom:20px}
+.B-head h1{font-family:var(--disp);font-size:30px;margin:0;letter-spacing:-.02em;font-weight:600}
+.B-head p{margin:4px 0 0;color:var(--muted)}
+.B{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(120px,auto);gap:16px}
+.B>.card{padding:20px;position:relative;overflow:hidden}
+.B .focus{grid-column:span 4;grid-row:span 2;border-radius:32px 32px 32px 12px;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--a) 92%,#000) 0%,var(--a) 45%,color-mix(in srgb,var(--a2) 80%,var(--card)) 100%);color:#fff;border:0;display:grid;grid-template-columns:1fr auto;gap:24px;padding:30px}
+[data-theme=dark] .B .focus{color:#04201c}
+.B .focus::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 85% 20%,rgba(255,255,255,.28),transparent 60%),repeating-radial-gradient(circle at 85% 30%,rgba(255,255,255,.07) 0 2px,transparent 2px 22px);pointer-events:none}
+.B .focus .lbl{display:flex;gap:8px;align-items:center;font-size:13px;opacity:.9}
+.B .focus h2{font-family:var(--disp);font-size:32px;line-height:1.1;margin:12px 0 0;letter-spacing:-.02em;max-width:18ch}
+.B .focus .big{font-size:64px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:26px}
+.B .focus .sub{opacity:.85;font-size:13px;margin-top:6px}
+.B .focus .acts{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;position:relative}
+.B .focus .acts button{border:0;border-radius:999px;padding:9px 16px;font-weight:600;background:rgba(255,255,255,.95);color:var(--a)}
+.B .focus .acts .gl{background:rgba(255,255,255,.18);color:inherit;backdrop-filter:blur(6px)}
+.B .focus .pickr{position:relative;align-self:start;display:inline-flex;gap:6px;align-items:center;background:rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;font-size:12px}
+.B .focus .orb{position:relative;width:170px;height:170px;align-self:center}
+.B .focus .orb svg{transform:rotate(-90deg)}
+.B .jor{grid-column:span 2;border-radius:24px 32px 24px 24px}
+.B .ia{grid-column:span 2;border-radius:24px 24px 32px 24px}
+.B .tasks{grid-column:span 3;grid-row:span 2;border-radius:24px}
+.B .next{grid-column:span 3;border-radius:24px}
+.B .wk{grid-column:span 3;border-radius:24px}
+.B .day{grid-column:span 6;border-radius:24px}
+.kpi{font-size:38px;font-weight:600;letter-spacing:-.02em;line-height:1}
+.kpi small{font-size:15px;color:var(--muted);font-weight:500}
+.liq{margin-top:14px;height:12px;border-radius:9px;background:var(--bg2);overflow:hidden}
+.liq i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--a2),var(--a))}
+.gauges{display:flex;gap:18px;margin-top:4px}
+.gauge{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+.gauge svg{display:block;margin:0 auto -6px;width:100%;max-width:120px}
+.gauge b{display:block;font-size:20px;color:var(--ink)}
+
+/* ============ C · Agenda del día ============ */
+.C-top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}
+.C-hello h1{font-family:var(--disp);font-size:40px;line-height:1.05;letter-spacing:-.03em;margin:0;font-weight:600}
+.C-hello p{color:var(--muted);margin:8px 0 0;font-size:15px}
+.C-sum{display:flex;gap:26px;margin-top:22px}
+.C-sum div{font-size:12px;color:var(--muted)}
+.C-sum b{display:block;font-size:24px;color:var(--ink);font-weight:600}
+.C-mini{border-radius:24px;padding:18px}
+.C-body{display:grid;grid-template-columns:150px minmax(0,1fr) 300px;gap:22px;margin-top:26px}
+.C-time{position:relative;border-radius:24px;padding:12px 0;height:560px}
+.C-time .hr{position:absolute;left:14px;right:14px;font-size:11px;color:var(--muted);border-top:1px dashed var(--line);padding-top:2px}
+.C-time .ev{position:absolute;left:46px;right:12px;border-radius:12px;padding:6px 8px;font-size:11px;line-height:1.25;overflow:hidden}
+.C-time .ev.w{background:linear-gradient(180deg,var(--a2),var(--a));color:#fff}
+[data-theme=dark] .C-time .ev.w{color:#04201c}
+.C-time .ev.m{background:var(--warm-s);color:var(--warm);border:1px dashed var(--warm)}
+.C-time .nw{position:absolute;left:10px;right:10px;height:2px;background:var(--rose)}
+.C-time .nw::before{content:"";position:absolute;left:-3px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--rose)}
+.C-focus{border-radius:28px;padding:26px;position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--a) 35%,var(--line));
+  background:linear-gradient(180deg,color-mix(in srgb,var(--a) 10%,var(--card)),var(--card) 60%)}
+.C-focus .row{display:flex;align-items:center;gap:22px}
+.C-focus h2{font-family:var(--disp);font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+.C-focus .tm{font-size:48px;font-weight:600;letter-spacing:-.03em;margin-left:auto;text-align:right;line-height:1}
+.C-focus .tm small{display:block;font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0;margin-top:4px}
+.seg{display:flex;gap:4px;margin-top:18px}
+.seg i{flex:1;height:8px;border-radius:9px;background:var(--bg2)}
+.seg i.f{background:var(--a)}
+.seg i.h{background:linear-gradient(90deg,var(--a) 50%,var(--bg2) 50%)}
+.C-list{border-radius:24px;padding:18px;margin-top:22px}
+.C-side{display:grid;gap:22px;align-content:start}
+
+@media (max-width:1100px){
+  .A-hero{grid-template-columns:auto 1fr}.A-stats{grid-column:1/-1}
+  .A-grid,.C-top,.C-body{grid-template-columns:1fr}.C-time{height:auto;min-height:300px}
+  .B{grid-template-columns:repeat(2,minmax(0,1fr))}.B>.card{grid-column:span 2!important}
+}
+.note{max-width:1240px;margin:28px auto 0;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="ctl" role="toolbar" aria-label="Opciones del mockup">
+  <b>Inicio V2</b>
+  <button data-v="A" aria-pressed="true">A · Foco protagonista</button>
+  <button data-v="B" aria-pressed="false">B · Bento</button>
+  <button data-v="C" aria-pressed="false">C · Agenda del día</button>
+  <span class="sp"></span>
+  <button id="th" aria-pressed="false">Tema oscuro</button>
+  <small>El timer corre de verdad · pasa el ratón por las tareas</small>
+</div>
+
+<div class="app">
+  <nav class="rail" aria-label="Áreas">
+    <i class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></i>
+    <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i>
+    <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>
+    <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg></i>
+    <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v4a4 4 0 0 0 4 4h6"/></svg></i>
+  </nav>
+
+  <main class="main">
+  <!-- ===================== A ===================== -->
+  <section class="v on wrap" id="A" aria-label="Propuesta A">
+    <div class="A-hero">
+      <div class="A-ring">
+        <svg width="188" height="188" viewBox="0 0 188 188" aria-hidden="true">
+          <circle cx="94" cy="94" r="80" fill="none" stroke="var(--bg2)" stroke-width="14"/>
+          <circle class="ringp" cx="94" cy="94" r="80" fill="none" stroke="url(#gA)" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="502.6" stroke-dashoffset="335" style="--full:502.6"/>
+          <defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--a2)"/><stop offset="1" stop-color="var(--a)"/></linearGradient></defs>
+        </svg>
+        <div class="c"><b class="num tick">00:10:52</b><span>esta sesión</span></div>
+      </div>
+      <div style="z-index:1">
+        <p class="A-hello">Buenas tardes · viernes 26 de diciembre</p>
+        <span class="chip"><span class="live"></span>En foco</span>
+        <h1 class="A-title">mejora diseño</h1>
+        <span class="A-pick">Foco: automático ▾</span>
+        <div class="A-acts">
+          <button class="cta">❚❚ Pausar</button>
+          <button class="ghost">Abrir chat</button>
+          <button class="ghost">Código</button>
+          <button class="ghost">Marcar hecha</button>
+        </div>
+      </div>
+      <div class="A-stats">
+        <div class="A-stat"><span>Jornada</span><b class="num">1,2 / 8 h</b><div class="tr"><i class="fillx" style="width:15%"></i></div></div>
+        <div class="A-stat"><span>Hoy en esta tarea</span><b class="num">38 min</b><div class="tr"><i class="fillx" style="width:32%"></i></div></div>
+        <div class="A-stat"><span>Uso IA · 5 h</span><b class="num">33 %</b><div class="tr"><i class="fillx w" style="width:33%"></i></div></div>
+        <div class="A-stat"><span>Uso IA · semana</span><b class="num">14 %</b><div class="tr"><i class="fillx w" style="width:14%"></i></div></div>
+      </div>
+    </div>
+
+    <div class="card A-day">
+      <p class="h">Tu día <em class="num">08:00 – 20:00</em></p>
+      <div class="track">
+        <div class="blk" style="left:8%;width:12%"></div>
+        <div class="mt" style="left:25%;width:6%"></div>
+        <div class="blk" style="left:46%;width:4%"></div>
+        <div class="now" style="left:52%"></div>
+      </div>
+      <div class="hours num"><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span></div>
+    </div>
+
+    <div class="A-grid">
+      <div class="card A-col">
+        <p class="h">Tareas de hoy <em>1 de 3</em></p>
+        <div class="tlist"></div>
+        <label class="add">＋ <input placeholder="Añade una tarea y pulsa Enter"></label>
+      </div>
+      <div style="display:grid;gap:22px;align-content:start">
+        <div class="card A-col">
+          <p class="h">Próximas</p>
+          <div class="up"><span class="t">Revisar PR del cliente HTTP</span><button>A hoy</button></div>
+          <div class="up"><span class="t">Exportar horas de noviembre</span><button>A hoy</button></div>
+          <div class="up"><span class="t">Documentar atajos de teclado</span><button>A hoy</button></div>
+        </div>
+        <div class="card A-col">
+          <p class="h">Semana <em class="num">6,4 h</em></p>
+          <div class="week"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== B ===================== -->
+  <section class="v wrap" id="B" aria-label="Propuesta B">
+    <div class="B-head">
+      <div><h1>Buenas tardes</h1><p>Viernes 26 de diciembre · te quedan 2 tareas hoy</p></div>
+      <button class="cta">＋ Nueva tarea</button>
+    </div>
+    <div class="B">
+      <div class="card focus">
+        <div style="position:relative">
+          <div class="lbl"><span class="live" style="background:#fff"></span>En foco ahora</div>
+          <h2>mejora diseño</h2>
+          <div class="big num tick">00:10:52</div>
+          <div class="sub">esta sesión · 38 min hoy en la tarea</div>
+          <div class="acts">
+            <button>❚❚ Pausar</button><button class="gl">Abrir chat</button><button class="gl">Código</button><button class="gl">Hecha</button>
+          </div>
+        </div>
+        <div style="display:grid;gap:12px;justify-items:end">
+          <span class="pickr">Cambiar foco ▾</span>
+          <div class="orb">
+            <svg width="170" height="170" viewBox="0 0 170 170" aria-hidden="true">
+              <circle cx="85" cy="85" r="70" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="12"/>
+              <circle class="ringp" cx="85" cy="85" r="70" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-dasharray="439.8" stroke-dashoffset="300" style="--full:439.8"/>
+            </svg>
+            <div style="position:absolute;inset:0;display:grid;place-content:center;text-align:center"><b class="num" style="font-size:26px">32 %</b><span style="font-size:12px;opacity:.85">de 2 h estimadas</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card jor">
+        <p class="h">Jornada</p>
+        <div class="kpi num">1,2 <small>/ 8 h</small></div>
+        <div class="liq"><i class="fillx" style="width:15%"></i></div>
+        <p style="margin:10px 0 0;font-size:12px;color:var(--muted)">Faltan 6,8 h · sales a las 19:40</p>
+      </div>
+      <div class="card ia">
+        <p class="h">Uso de la IA</p>
+        <div class="gauges">
+          <div class="gauge"><svg viewBox="0 0 120 66"><path d="M10 60a50 50 0 0 1 100 0" fill="none" stroke="var(--bg2)" stroke-width="10" stroke-linecap="round"/><path class="ringp" d="M10 60a50 50 0 0 1 100 0" fill="none" stroke="var(--warm)" stroke-width="10" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="105" style="--full:157"/></svg><b class="num">33 %</b>5 horas</div>
+          <div class="gauge"><svg viewBox="0 0 120 66"><path d="M10 60a50 50 0 0 1 100 0" fill="none" stroke="var(--bg2)" stroke-width="10" stroke-linecap="round"/><path class="ringp" d="M10 60a50 50 0 0 1 100 0" fill="none" stroke="var(--a)" stroke-width="10" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="135" style="--full:157"/></svg><b class="num">14 %</b>semana</div>
+        </div>
+      </div>
+      <div class="card tasks">
+        <p class="h">Tareas de hoy <em>1 de 3</em></p>
+        <div class="tlist"></div>
+        <label class="add">＋ <input placeholder="Añade una tarea y pulsa Enter"></label>
+      </div>
+      <div class="card next">
+        <p class="h">Próximas</p>
+        <div class="up"><span class="t">Revisar PR del cliente HTTP</span><button>A hoy</button></div>
+        <div class="up"><span class="t">Exportar horas de noviembre</span><button>A hoy</button></div>
+      </div>
+      <div class="card wk">
+        <p class="h">Semana <em class="num">6,4 h</em></p>
+        <div class="week"></div>
+      </div>
+      <div class="card day">
+        <p class="h">Línea del día <button class="ghost" style="font-size:12px;padding:4px 12px">Imputar horas</button></p>
+        <div class="track">
+          <div class="blk" style="left:8%;width:12%"></div><div class="mt" style="left:25%;width:6%"></div><div class="blk" style="left:46%;width:4%"></div><div class="now" style="left:52%"></div>
+        </div>
+        <div class="hours num"><span>8</span><span>10</span><span>12</span><span>14</span><span>16</span><span>18</span><span>20</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== C ===================== -->
+  <section class="v wrap" id="C" aria-label="Propuesta C">
+    <div class="C-top">
+      <div class="C-hello">
+        <h1>Buenas tardes.</h1>
+        <p>Llevas 1,2 h de 8. Te quedan 2 tareas y una reunión a las 16:00.</p>
+        <div class="C-sum">
+          <div><b class="num">1,2 h</b>trabajadas</div>
+          <div><b class="num">6,8 h</b>por cumplir</div>
+          <div><b class="num">6,4 h</b>esta semana</div>
+          <div><b class="num">33 %</b>uso IA (5 h)</div>
+        </div>
+      </div>
+      <div class="card C-mini">
+        <p class="h">Semana</p>
+        <div class="week" style="height:80px"></div>
+      </div>
+    </div>
+
+    <div class="C-body">
+      <div class="card C-time" aria-label="Agenda de hoy">
+        <div class="hr" style="top:2%">8:00</div><div class="hr" style="top:18%">10:00</div><div class="hr" style="top:34%">12:00</div>
+        <div class="hr" style="top:50%">14:00</div><div class="hr" style="top:66%">16:00</div><div class="hr" style="top:82%">18:00</div>
+        <div class="ev w" style="top:9%;height:13%">Postman Nexu<br>1 h 10</div>
+        <div class="ev m" style="top:26%;height:7%">Daily</div>
+        <div class="ev w" style="top:47%;height:5%">mejora diseño</div>
+        <div class="nw" style="top:53%"></div>
+        <div class="ev m" style="top:66%;height:8%">Revisión con cliente</div>
+      </div>
+
+      <div>
+        <div class="C-focus">
+          <span class="chip"><span class="live"></span>En foco</span>
+          <div class="row">
+            <div style="min-width:0"><h2>mejora diseño</h2><span class="A-pick">Cambiar foco ▾</span></div>
+            <div class="tm num"><span class="tick">00:10:52</span><small>esta sesión · 38 min hoy</small></div>
+          </div>
+          <div class="seg" aria-label="4 de 8 bloques de 15 min"><i class="f"></i><i class="f"></i><i class="h"></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="A-acts"><button class="cta">❚❚ Pausar</button><button class="ghost">Abrir chat</button><button class="ghost">Código</button><button class="ghost">Hecha</button></div>
+        </div>
+        <div class="card C-list">
+          <p class="h">Tareas de hoy <em>1 de 3</em></p>
+          <div class="tlist"></div>
+          <label class="add">＋ <input placeholder="Añade una tarea y pulsa Enter"></label>
+        </div>
+      </div>
+
+      <div class="C-side">
+        <div class="card C-mini">
+          <p class="h">Próximas</p>
+          <div class="up"><span class="t">Revisar PR del cliente HTTP</span><button>A hoy</button></div>
+          <div class="up"><span class="t">Exportar horas de noviembre</span><button>A hoy</button></div>
+          <div class="up"><span class="t">Documentar atajos</span><button>A hoy</button></div>
+        </div>
+        <div class="card C-mini">
+          <p class="h">Uso de la IA</p>
+          <div class="A-stat"><span>5 horas</span><b class="num">33 %</b><div class="tr"><i class="fillx w" style="width:33%"></i></div></div>
+          <div class="A-stat" style="margin-top:12px"><span>Semana</span><b class="num">14 %</b><div class="tr"><i class="fillx w" style="width:14%"></i></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="note"><b>A</b>: el foco es una banda grande con anillo y métricas a la derecha; el día y las listas debajo. <b>B</b>: mosaico de bloques de tamaños distintos, el foco en un bloque de color sólido. <b>C</b>: el día como columna vertical a la izquierda; frase-resumen arriba y foco + tareas al centro. En las tres el timer muestra la <b>sesión actual</b> (no el total histórico) y el ancho queda limitado en pantallas grandes.</p>
+  </main>
+</div>
+
+<script>
+const tasks=[["tarea 1","Nexu","30 min",false],["nueva aplicacion para gestionar gastos bancarios con billetera","Personal","2 h",false],["Postman Nexu","Nexu","1 h",true]];
+document.querySelectorAll('.tlist').forEach(l=>{l.innerHTML=tasks.map(([t,p,e,d])=>`<div class="task${d?' done':''}"><button class="ck" aria-label="Marcar">${d?'✓':''}</button><span class="t">${t}</span><span class="m">${p} · ${e}</span><button class="pl" aria-label="Iniciar">▶</button></div>`).join('');
+  l.querySelectorAll('.ck').forEach(b=>b.onclick=()=>{const r=b.parentElement;r.classList.toggle('done');b.textContent=r.classList.contains('done')?'✓':''})});
+const wk=[["L",1.8],["M",2.4],["X",0.6],["J",0.4],["V",1.2],["S",0],["D",0]];
+document.querySelectorAll('.week').forEach(w=>{w.innerHTML=wk.map(([d,h],i)=>`<div><span class="bar${h?' f':''}" style="height:${Math.max(6,h/2.5*100)}%;animation-delay:${i*60}ms" title="${h} h"></span><em class="${i===4?'td':''}" style="font-style:normal">${d}</em></div>`).join('')});
+let s=10*60+52;setInterval(()=>{s++;const f=n=>String(n).padStart(2,'0');document.querySelectorAll('.tick').forEach(e=>e.textContent=`${f(s/3600|0)}:${f((s/60|0)%60)}:${f(s%60)}`)},1000);
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.v').forEach(v=>{v.classList.toggle('on',v.id===b.dataset.v);if(v.id===b.dataset.v){v.style.display='none';v.offsetHeight;v.style.display=''}})});
+th.onclick=()=>{const d=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=d?'light':'dark';th.setAttribute('aria-pressed',!d);th.textContent=d?'Tema oscuro':'Tema claro'};
+</script>
+</body>
+</html>
