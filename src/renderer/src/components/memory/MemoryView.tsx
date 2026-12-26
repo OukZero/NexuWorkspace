@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { MemoryHit, MemoryStatus } from '../../../../shared/types'
+import type { MemoryHit, MemoryStatus, RouteResult } from '../../../../shared/types'
 import { useUi } from '../../ui'
 
 const SOURCE: Record<MemoryHit['source'], string> = { code: 'Código', docs: 'Docs', notes: 'Nota', memory: 'Recuerdo', chat: 'Chat', infra: 'Despliegue' }
@@ -15,7 +15,8 @@ export function MemoryView(): ReactNode {
   const ui = useUi()
   const [st, setSt] = useState<MemoryStatus | null>(null)
   const [q, setQ] = useState('')
-  const [hits, setHits] = useState<MemoryHit[] | null>(null)
+  const [res, setRes] = useState<RouteResult | null>(null)
+  const hits = res?.hits ?? null
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState({ title: '', text: '' })
   const seq = useRef(0) // descarta respuestas de búsquedas anteriores
@@ -42,10 +43,27 @@ export function MemoryView(): ReactNode {
     if (!q.trim()) return
     const mine = ++seq.current
     setBusy(true)
-    const r = await ui.run('memory:search', q, 10)
+    const r = await ui.run('memory:route', q)
     if (mine !== seq.current) return
     setBusy(false)
-    if (r) setHits(r)
+    if (r) setRes(r)
+  }
+
+  const vote = async (h: MemoryHit, v: number): Promise<void> => {
+    if (!res) return
+    // pulsar el mismo voto otra vez lo quita
+    const next = res.votes[h.path] === v ? 0 : v
+    if (!(await ui.run('memory:vote', h.path, next))) return
+    const votes = { ...res.votes }
+    if (next === 0) delete votes[h.path]
+    else votes[h.path] = next
+    setRes({ ...res, votes })
+  }
+
+  const copyContext = async (): Promise<void> => {
+    if (!res) return
+    await navigator.clipboard.writeText(res.context)
+    ui.toast('Contexto copiado: pégalo en un chat')
   }
 
   const reindex = async (full: boolean): Promise<void> => {
@@ -125,6 +143,13 @@ export function MemoryView(): ReactNode {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej.: dónde se registra un canal IPC" aria-label="Buscar en la memoria" />
           <button className="btn primary" disabled={busy || !q.trim() || !st?.chunks}>{busy ? 'Buscando…' : 'Buscar'}</button>
         </form>
+        {res && (
+          <div className="mem-route">
+            <span className="mem-intent">{res.label}</span>
+            <small>{res.why}</small>
+            {res.hits.length > 0 && <button className="btn sm" onClick={() => void copyContext()}>Copiar contexto</button>}
+          </div>
+        )}
         {!st?.chunks && !st?.indexing && <p className="mem-empty">Aún no hay nada indexado. Pulsa «Actualizar índice» para empezar.</p>}
         {hits && hits.length === 0 && <p className="mem-empty">Sin resultados.</p>}
         <ul className="mem-hits">
@@ -134,6 +159,10 @@ export function MemoryView(): ReactNode {
                 <span className={`mem-tag mem-tag-${h.source}`}>{SOURCE[h.source]}</span>
                 <code title={h.path}>{h.path.startsWith('memoria://') ? 'Recuerdo guardado' : h.path}</code>
                 <small>{Math.round(h.score * 100)} %</small>
+                <span className="mem-vote">
+                  <button className={res?.votes[h.path] === 1 ? 'on' : ''} onClick={() => void vote(h, 1)} aria-label="Útil" aria-pressed={res?.votes[h.path] === 1} title="Útil: sube este archivo en próximas búsquedas">👍</button>
+                  <button className={res?.votes[h.path] === -1 ? 'on' : ''} onClick={() => void vote(h, -1)} aria-label="No útil" aria-pressed={res?.votes[h.path] === -1} title="No útil: lo baja en próximas búsquedas">👎</button>
+                </span>
               </header>
               <pre>{h.text.length > 600 ? h.text.slice(0, 600) + '…' : h.text}</pre>
             </li>

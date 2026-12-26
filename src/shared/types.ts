@@ -1378,6 +1378,8 @@ export interface IpcChannels {
   'memory:reindex': { args: [boolean?]; ret: void } // true = desde cero; si no, solo lo que cambió
   'memory:remember': { args: [string, string?]; ret: true } // texto y título: guarda una decisión o dato a recordar (true para distinguir el éxito del error en `ui.run`)
   'memory:roots': { args: [string[]]; ret: void } // carpetas extra a indexar (además de las de las tareas)
+  'memory:route': { args: [string]; ret: RouteResult } // una instrucción: decide la intención y recupera el contexto que toca
+  'memory:vote': { args: [string, number]; ret: true } // ruta del fragmento y voto (+1 útil, −1 no, 0 quitar)
   'memory:export': { args: []; ret: string | null } // guarda el conocimiento (recuerdos, chats, notas, docs; sin código) en un archivo; devuelve la ruta o null si se cancela
   'memory:import': { args: []; ret: number | null } // carga un archivo exportado; devuelve cuántos elementos o null si se cancela
   'apiclient:load': { args: []; ret: ApiStore }
@@ -1703,6 +1705,20 @@ export interface MemoryHit {
   text: string
   /** Similitud (0–1, mayor = más parecido). */
   score: number
+}
+
+/** Respuesta del router: qué entendió de la instrucción y qué contexto cargó. */
+export interface RouteResult {
+  intent: string
+  /** Nombre legible de la intención. */
+  label: string
+  /** Por qué se eligió (palabras que coincidieron), para poder fiarse o corregirlo. */
+  why: string
+  hits: MemoryHit[]
+  /** Votos previos del usuario por ruta (+1 / −1). */
+  votes: Record<string, number>
+  /** Texto listo para pegar en un chat: el contexto recuperado y la instrucción. */
+  context: string
 }
 
 export interface MemoryStatus {

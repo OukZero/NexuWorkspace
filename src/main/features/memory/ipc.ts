@@ -4,10 +4,16 @@ import { dialog } from 'electron'
 import { api } from '../../api'
 import { getMain } from '../../windows'
 import { applyImport, buildExport, query, reindex, remember, status } from './indexer'
-import { setRoots } from './store'
+import { route } from './router'
+import { setRoots, setVote } from './store'
 
 export function registerMemoryIpc(): void {
   api('memory:search', (q, limit) => query(q, limit))
+  api('memory:route', (text) => route(text))
+  api('memory:vote', (p, vote) => {
+    setVote(p, vote)
+    return true as const
+  })
   api('memory:status', () => status())
   // el indexado puede tardar minutos: se lanza en segundo plano y el estado se consulta con `memory:status`
   api('memory:reindex', (full) => {

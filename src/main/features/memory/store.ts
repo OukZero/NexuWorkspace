@@ -29,6 +29,7 @@ function db(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS chunks (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, source TEXT NOT NULL, ord INTEGER NOT NULL, text TEXT NOT NULL, vec BLOB NOT NULL);
     CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);
     CREATE TABLE IF NOT EXISTS roots (path TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS feedback (path TEXT PRIMARY KEY, vote INTEGER NOT NULL, ts INTEGER NOT NULL);
   `)
   return conn
 }
@@ -69,6 +70,13 @@ export const counts = (): { files: number; chunks: number } => ({
   files: (db().prepare('SELECT COUNT(*) AS n FROM files').get() as { n: number }).n,
   chunks: (db().prepare('SELECT COUNT(*) AS n FROM chunks').get() as { n: number }).n
 })
+
+/** Votos 👍/👎 por archivo (+1 / −1). No se borran al reindexar: son del usuario, no del índice. */
+export const getVotes = (): Map<string, number> => new Map((db().prepare('SELECT path, vote FROM feedback').all() as { path: string; vote: number }[]).map((r) => [r.path, r.vote]))
+export function setVote(p: string, vote: number): void {
+  if (vote === 0) db().prepare('DELETE FROM feedback WHERE path = ?').run(p)
+  else db().prepare('INSERT OR REPLACE INTO feedback (path, vote, ts) VALUES (?, ?, ?)').run(p, vote > 0 ? 1 : -1, Date.now())
+}
 
 export interface DumpFile {
   path: string
