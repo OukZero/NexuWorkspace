@@ -38,10 +38,21 @@ export const DEFAULT_SOURCES: NewsSource[] = [
   gh('anthropics/claude-code'),
   gh('electron/electron'),
   gh('microsoft/TypeScript'),
-  gh('vitejs/vite')
+  gh('vitejs/vite'),
+  feed('spring', 'Spring', 'https://spring.io/blog.atom'),
+  feed('nextjs', 'Next.js', 'https://nextjs.org/feed.xml'),
+  feed('dotnet', '.NET', 'https://devblogs.microsoft.com/dotnet/feed/'),
+  feed('inside-java', 'Inside Java', 'https://inside.java/feed.xml'),
+  gh('spring-projects/spring-boot'),
+  gh('vercel/next.js'),
+  gh('dotnet/runtime'),
+  gh('nodejs/node')
 ]
 
-export const DEFAULT_TOPICS = ['ai', 'llm', 'agents', 'claude', 'typescript', 'react', 'electron', 'aws', 'architecture', 'best practices', 'security', 'testing', 'ide', 'vscode', 'agile']
+export const DEFAULT_TOPICS = ['ai', 'llm', 'agents', 'claude', 'typescript', 'react', 'electron', 'aws', 'architecture', 'best practices', 'security', 'testing', 'ide', 'vscode', 'agile', 'java', 'spring boot', 'spring', 'node.js', 'next.js', 'c#', '.net']
+
+// Versión de los valores por defecto: al subirla, se añaden una sola vez los que falten sin pisar lo que el usuario quitó después.
+const SEED_VERSION = 2
 
 const DEFAULT_CONFIG: NewsConfig = { enabled: true, hour: 8, aiSummary: true, telegram: true, topics: DEFAULT_TOPICS, sources: DEFAULT_SOURCES }
 
@@ -66,7 +77,18 @@ function init(): void {
 }
 
 export function getConfig(): NewsConfig {
-  const c = getKv<Partial<NewsConfig>>('news_config', {})
+  let c = getKv<Partial<NewsConfig>>('news_config', {})
+  if (c.sources?.length && getKv<number>('news_seed_v', 1) < SEED_VERSION) {
+    const ids = new Set(c.sources.map((s) => s.id))
+    const tps = new Set(c.topics ?? [])
+    c = {
+      ...c,
+      sources: [...c.sources, ...DEFAULT_SOURCES.filter((s) => !ids.has(s.id))],
+      topics: [...(c.topics ?? []), ...DEFAULT_TOPICS.filter((t) => !tps.has(t))]
+    }
+    setKv('news_config', c)
+  }
+  if (getKv<number>('news_seed_v', 1) < SEED_VERSION) setKv('news_seed_v', SEED_VERSION)
   return { ...DEFAULT_CONFIG, ...c, sources: c.sources?.length ? c.sources : DEFAULT_SOURCES, topics: c.topics?.length ? c.topics : DEFAULT_TOPICS }
 }
 export function setConfig(c: NewsConfig): void {
@@ -271,7 +293,7 @@ function plainDigest(items: NewsItem[]): string {
 }
 
 async function digest(cfg: NewsConfig, force: boolean): Promise<void> {
-  const rows = memDb().prepare('SELECT * FROM news_items WHERE score >= ? AND (digested = 0 OR ?) AND published >= ? ORDER BY score DESC, published DESC LIMIT 25').all(MIN_DIGEST, force ? 1 : 0, Date.now() - 3 * DAY) as Record<string, unknown>[]
+  const rows = memDb().prepare('SELECT * FROM news_items WHERE (score >= ? OR (urgent = 1 AND score >= ?)) AND (digested = 0 OR ?) AND (published >= ? OR urgent = 1) ORDER BY urgent DESC, score DESC, published DESC LIMIT 25').all(MIN_DIGEST, MIN_URGENT, force ? 1 : 0, Date.now() - 3 * DAY) as Record<string, unknown>[]
   const items = rows.map(rowToItem)
   if (!items.length) return
   let text = ''

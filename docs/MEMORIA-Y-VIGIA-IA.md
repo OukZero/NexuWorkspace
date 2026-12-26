@@ -33,7 +33,7 @@ No se entrena ninguna red propia: se usa recuperación semántica (RAG) con un m
 - Muestra qué contexto cargó y por qué; 👍/👎 y correcciones reajustan pesos por fuente.
 
 ### Fase 3 · Vigía diario
-- Fuentes editables en Ajustes (RSS/Atom, releases de GitHub, changelogs): Anthropic y otros proveedores de IA, Electron/React/TypeScript/Vite, IDEs (VS Code, JetBrains, Cursor), arXiv, Hacker News, blogs de buenas prácticas y metodologías.
+- Fuentes editables en Ajustes (RSS/Atom, releases de GitHub, changelogs): Anthropic y otros proveedores de IA, Electron/React/TypeScript/Vite, Java/Spring Boot, Node.js, Next.js, C#/.NET, IDEs (VS Code, JetBrains, Cursor), arXiv, Hacker News, blogs de buenas prácticas y metodologías.
 - Perfil de interés derivado de `package.json` + código indexado + temas fijados a mano.
 - Pipeline diario: descarga → dedup → puntuación por embeddings → top N → un resumen Haiku → categorías (afecta ya / oportunidad / cultura).
 - Alertas urgentes (deprecación o CVE de una dependencia usada) por reglas, sin IA.
