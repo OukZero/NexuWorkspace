@@ -1,0 +1,27 @@
+import { test } from '@playwright/test'
+import { launchApp, goTo, shot } from './app'
+test('composer', async () => {
+  const a = await launchApp()
+  const p = a.page
+  await p.getByText('Completo', { exact: true }).click()
+  await p.waitForTimeout(600)
+  await p.evaluate(() => (window as any).api.call('task:save', { title: 'Prueba compositor', status: 'today', priority: 'medium', folder: 'C:\Users\marti\Nexu\NexuWorkspace' }))
+  await goTo(p, 'Tablero')
+  await p.waitForTimeout(800)
+  const card = p.getByText('Prueba compositor').first()
+  await card.hover()
+  await p.locator('button[title="Chat de la tarea"]').first().click({ force: true })
+  await p.waitForTimeout(1800)
+  await shot(p, 'cmp-7')
+  const dots = p.locator('.cbtn.more')
+  console.log('COMPOSER', await p.locator('.composer.cbox').count(), await dots.count())
+  await dots.click()
+  await p.waitForTimeout(400)
+  await shot(p, 'cmp-8')
+  await p.locator('.cmore-pop .sel').first().click()
+  await p.waitForTimeout(400)
+  console.log('NESTED', await p.locator('.cmore-pop').count(), await p.locator('.sel-menu').count())
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('.composer textarea').click(); await p.waitForTimeout(500)
+  await p.locator('.composer textarea').fill(''); await p.waitForTimeout(400); await shot(p, 'cmp-9')
+  await a.close()
+})

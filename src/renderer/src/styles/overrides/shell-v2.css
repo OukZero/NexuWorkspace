@@ -52,9 +52,9 @@ html[data-dock="v2"] .tb-v2 { gap: 10px; align-items: center; }
 html[data-dock="v2"] .tb-cta { display: inline-flex; align-items: center; gap: 6px; height: 34px; white-space: nowrap; }
 
 /* V2 sobrio: sin decoración estacional ni mascota, cuadrículas y etiquetas más limpias */
-html[data-dock="v2"] .ambient, html[data-dock="v2"] .companion { display: none !important; }
+html[data-dock="v2"] .ambient { display: none !important; }
 /* las capas del body pintan el fondo elegido (imagen + velo): solo se ocultan si no hay imagen propia */
-html[data-dock="v2"]:not([data-bg="image"]) body::before, html[data-dock="v2"]:not([data-bg="image"]) body::after { display: none !important; }
+html[data-dock="v2"]:not([data-bg="image"]) body::after { display: none !important; }
 
 /* con imagen de fondo, las superficies V2 se vuelven cristal: respetan «Opacidad de paneles» y «Desenfoque de paneles» */
 html[data-dock="v2"][data-bg="image"] { --v2-gl: var(--glass, 78%); }

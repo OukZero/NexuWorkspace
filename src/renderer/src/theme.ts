@@ -72,6 +72,23 @@ interface Palette {
   over: string
 }
 
+/** Gira el matiz de un color #rrggbb (para sacar los tonos hermanos del acento). */
+function shiftHue(hex: string, deg: number): string {
+  const n = parseInt(hex.slice(1, 7), 16)
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + deg + 360) % 360
+  const l = (mx + mn) / 2, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+  // sin saturación (temas grises) se deja un mínimo para que el degradado se note
+  const S = Math.max(s, 0.35), L = Math.min(Math.max(l, 0.5), 0.68)
+  const c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = L - c / 2
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  const to = (v: number): string => Math.round((v + m) * 255).toString(16).padStart(2, '0')
+  return `#${to(R)}${to(G)}${to(B)}`
+}
+
 function mk(label: string, base: 'light' | 'dark', c: Palette, accent: string | [string, string]): Preset {
   const acc: [string, string] = typeof accent === 'string' ? [accent, accent] : accent
   const a = acc[base === 'dark' ? 0 : 1]
@@ -590,6 +607,8 @@ export interface BuiltinBg {
   rgb: [string, string, string]
 }
 export const BG_BUILTIN: BuiltinBg[] = [
+  // toma los colores del acento del tema (los tres tonos se calculan en applyTheme)
+  { id: 'tema', label: 'Del tema', rgb: ['0,0,0', '0,0,0', '0,0,0'] },
   { id: 'aurora', label: 'Aurora', rgb: ['118,102,255', '45,212,191', '236,72,153'] },
   { id: 'amanecer', label: 'Amanecer', rgb: ['255,138,76', '255,92,138', '255,200,87'] },
   { id: 'oceano', label: 'Océano', rgb: ['56,148,255', '30,215,215', '110,90,255'] },
@@ -635,11 +654,11 @@ let bgVer = 0
 /** Cambia cuando se elige, agrega o quita un fondo (para repintar la galería). */
 export const useBackgrounds = (): number => useSyncExternalStore(subscribe, () => bgVer)
 export const getBgLib = (): BgImage[] => (bgLib ??= readLib())
-/** Fondo activo: 'aurora' (por defecto), el id de uno integrado o «img:<id>» de una imagen propia. */
+/** Fondo activo: 'tema' (por defecto), el id de uno integrado o «img:<id>» de una imagen propia. */
 export const getBgActive = (): string => {
-  const a = read('bgActive') || 'aurora'
-  if (a.startsWith('img:')) return getBgLib().some((x) => 'img:' + x.id === a) ? a : 'aurora'
-  return BG_BUILTIN.some((b) => b.id === a) ? a : 'aurora'
+  const a = read('bgActive') || 'tema'
+  if (a.startsWith('img:')) return getBgLib().some((x) => 'img:' + x.id === a) ? a : 'tema'
+  return BG_BUILTIN.some((b) => b.id === a) ? a : 'tema'
 }
 /** Imagen de fondo activa (data URL) o ''. */
 export const getBgImage = (): string => {
@@ -742,6 +761,14 @@ function apply(): void {
   else accent = (p?.accent ?? ACCENTS.indigo)[theme === 'light' ? 1 : 0]
   root.style.setProperty('--accent', accent)
   root.style.setProperty('--on-accent', luminance(accent) > 0.4 ? '#0b0d14' : '#ffffff')
+  // tonos hermanos del acento (análogo cálido y análogo frío): dan degradados y brillos coherentes con cada tema
+  const acc2 = shiftHue(accent, 30), acc3 = shiftHue(accent, -30)
+  root.style.setProperty('--accent2', acc2)
+  root.style.setProperty('--accent3', acc3)
+  if (builtin.id === 'tema' && !img) {
+    const al = theme === 'light' ? [0.3, 0.22, 0.16] : [0.4, 0.28, 0.2]
+    ;[accent, acc2, acc3].forEach((c, i) => root.style.setProperty('--g' + (i + 1), rgba(c, al[i])))
+  }
 
   // tipografía
   const ui = A.uiFont ? `"${A.uiFont}", ${UI_STACK}` : UI_STACK

@@ -36,6 +36,7 @@ import { useAppMode } from '../../modes'
 import { NO_COPILOT, activeProvider } from '../../../../shared/provider'
 import { BackgroundPicker } from '../ui/BackgroundPicker'
 import { G, type GlyphName } from '../plaza/glyphs'
+import { NowCard } from '../media/NowCard'
 
 
 const THEMES: Array<[ThemeMode, string]> = [
@@ -491,12 +492,16 @@ export function TopTools({ onSearch, fullscreen, onFullscreen }: { onSearch: () 
           <span>Buscar o ejecutar…</span>
           <kbd>Ctrl K</kbd>
         </button>
+        <NowCard />
         <TimerBar />
         <button className="btn primary tb-cta" onClick={ui.openNewTab}>
           <G n="plus" size={14} /> Nueva tarea
         </button>
         <NotificationBell variant="top" />
         <UpdateChip />
+        <button className="ib" title={fullscreen ? 'Salir de pantalla completa (F11)' : 'Pantalla completa (F11)'} aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} aria-pressed={fullscreen} onClick={onFullscreen}>
+          <G n={fullscreen ? 'shrink' : 'expand'} size={16} />
+        </button>
         <button className="ib tn-quit" title="Cerrar Nexu por completo" aria-label="Cerrar la aplicación" onClick={() => void closeApp()}>
           <G n="x" size={16} />
         </button>
