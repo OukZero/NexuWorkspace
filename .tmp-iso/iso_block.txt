@@ -1,0 +1,142 @@
+type Side = 'S' | 'N' | 'E' | 'W'
+const cu = (n: number): string => `calc(var(--c) * ${n})`
+
+/** Caja fija al mundo: hasta cuatro caras y una tapa. `art` pone dibujo en una cara; las demás son lisas con el tono `tone`. */
+function Box({ wc, dc, hc, art, cull, tone, cap, alpha }: { wc: number; dc: number; hc: number; art?: Partial<Record<Side, ReactNode>>; cull?: ReadonlySet<Side>; tone?: string; cap?: string; alpha?: number }): ReactNode {
+  const place: Record<Side, CSSProperties> = {
+    S: { left: 0, top: '100%' },
+    N: { left: '100%', top: 0, transform: 'rotateZ(180deg)' },
+    E: { left: '100%', top: '100%', transform: 'rotateZ(-90deg)' },
+    W: { left: 0, top: 0, transform: 'rotateZ(90deg)' }
+  }
+  const sides: Side[] = ['S', 'N', 'E', 'W']
+  return (
+    <>
+      {sides.filter((k) => !cull?.has(k)).map((k) => (
+        <div key={k} className="iso-sub" style={place[k]}>
+          <div
+            className={`iso-card ${art?.[k] ? '' : `iso-side s${k}`}`}
+            style={{ width: cu(k === 'S' || k === 'N' ? wc : dc), height: cu(hc), top: cu(-hc), ...(tone ? { '--tone': tone } : null), ...(alpha != null ? { opacity: alpha } : null) } as CSSProperties}
+          >
+            {art?.[k]}
+          </div>
+        </div>
+      ))}
+      <div className="iso-top" style={{ transform: `translateZ(${cu(hc)})`, ...(cap ? { background: cap } : null), ...(alpha != null ? { opacity: alpha } : null) }} />
+    </>
+  )
+}
+
+function isoBox(p: Prop, children: ReactNode): ReactNode {
+  const long = p.rot === 1 || p.rot === 3
+  const wc = long ? 1 : p.n
+  const dc = long ? p.n : 1
+  return (
+    <div
+      className="plaza-prop iso-prop"
+      style={{ left: `${(p.x / PLAZA_COLS) * 100}%`, top: `${(p.y / PLAZA_ROWS) * 100}%`, width: `${(wc / PLAZA_COLS) * 100}%`, height: `${(dc / PLAZA_ROWS) * 100}%` }}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Vista isométrica: la pieza es una caja fija al mundo; al girar la cámara se ve su otro lado. El frente (con dibujo) mira al sur, o al oeste/este si está tumbada. */
+function SpriteIso({ p }: { p: Prop }): ReactNode {
+  const rise = RISE[p.ch]!
+  const long = p.rot === 1 || p.rot === 3
+  const hc = (1 + rise) * 1.15
+  const front: Side = p.rot === 1 ? 'W' : p.rot === 3 ? 'E' : 'S'
+  const art = (
+    <svg viewBox={`0 0 ${p.n * T} ${T + rise * T}`} preserveAspectRatio="none" aria-hidden="true">
+      <Art p={p} />
+    </svg>
+  )
+  return isoBox(p, <Box wc={long ? 1 : p.n} dc={long ? p.n : 1} hc={hc} art={{ [front]: art }} />)
+}
+
+/** Sillas: cuatro dibujos cruzados en el centro; según desde dónde se mire se ve el frente, el perfil o el respaldo, gire como gire la cámara. */
+function ChairIso({ p }: { p: Prop }): ReactNode {
+  const rise = RISE[p.ch]!
+  const hc = (1 + rise) * 1.15
+  const order: ChairFace[] = ['d', 'l', 'u', 'r'] // sur, oeste, norte, este (sentido horario visto desde arriba)
+  const idxF = order.indexOf(p.face)
+  const views: { side: Side; at: number; rot: number }[] = [
+    { side: 'S', at: 0, rot: 0 },
+    { side: 'N', at: 2, rot: 180 },
+    { side: 'E', at: 3, rot: -90 },
+    { side: 'W', at: 1, rot: 90 }
+  ]
+  return isoBox(
+    { ...p, rot: 0, n: 1 },
+    views.map((v) => (
+      <div key={v.side} className="iso-sub" style={{ left: '50%', top: '50%', transform: `rotateZ(${v.rot}deg)` }}>
+        <div className="iso-card" style={{ width: cu(1), height: cu(hc), left: cu(-0.5), top: cu(-hc + 0.5) }}>
+          <svg viewBox={`0 0 ${T} ${T + rise * T}`} preserveAspectRatio="none" aria-hidden="true">
+            <Art p={{ ...p, n: 1, face: order[(idxF - v.at + 4) % 4]! }} />
+          </svg>
+        </div>
+      </div>
+    ))
+  )
+}
+
+/** Resto de piezas (plantas, lámparas…): dos dibujos cruzados y visibles por ambos lados, para que no cambien de sitio al girar la cámara. */
+function CrossIso({ p }: { p: Prop }): ReactNode {
+  const rise = RISE[p.ch]!
+  const hc = (1 + rise) * 1.15
+  const flip = p.flip ? { transform: 'scaleX(-1)' } : undefined
+  return isoBox(
+    p,
+    <>
+      <div className="iso-sub" style={{ left: '50%', top: '50%' }}>
+        <div className="iso-card dbl" style={{ width: cu(p.n), height: cu(hc), left: cu(-p.n / 2), top: cu(-hc + 0.5) }}>
+          <svg viewBox={`0 0 ${p.n * T} ${T + rise * T}`} preserveAspectRatio="none" aria-hidden="true" style={flip}>
+            <Art p={p} />
+          </svg>
+        </div>
+      </div>
+      <div className="iso-sub" style={{ left: '50%', top: '50%', transform: 'rotateZ(90deg)' }}>
+        <div className="iso-card dbl" style={{ width: cu(1), height: cu(hc), left: cu(-0.5), top: cu(-hc + 0.5) }}>
+          <svg viewBox={`0 0 ${T} ${T + rise * T}`} preserveAspectRatio="none" aria-hidden="true" style={flip}>
+            <Art p={{ ...p, n: 1 }} />
+          </svg>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** Muros en volumen (vista isométrica): una caja por celda con solo las caras que dan al exterior; la cara sur lleva el dibujo (ventanas, puertas, apliques). */
+function WallsIso({ l, lamps }: { l: PlazaLayout; lamps: ReadonlySet<string> }): ReactNode {
+  const out: ReactNode[] = []
+  for (let y = 0; y < PLAZA_ROWS; y++) {
+    for (let x = 0; x < PLAZA_COLS; x++) {
+      if (!solid(l, x, y)) continue
+      const c = l.obj[y]![x]!
+      const cull = new Set<Side>()
+      if (solid(l, x, y + 1)) cull.add('S')
+      if (solid(l, x, y - 1)) cull.add('N')
+      if (solid(l, x + 1, y)) cull.add('E')
+      if (solid(l, x - 1, y)) cull.add('W')
+      const tone = c === 'E' ? '#6a3f35' : c === 'G' ? '#2a4560' : '#3b2e5a'
+      const cap = c === 'E' ? '#4b2a2a' : c === 'G' ? '#2a4560' : '#2d2347'
+      const art: Partial<Record<Side, ReactNode>> = cull.has('S')
+        ? {}
+        : {
+            S: (
+              <svg viewBox={`${x * T} ${y * T} ${T} ${T}`} preserveAspectRatio="none" aria-hidden="true">
+                <WallTile l={l} x={x} y={y} lamps={lamps} />
+              </svg>
+            )
+          }
+      out.push(
+        <div key={`${x},${y}`} className="plaza-prop iso-prop" style={{ left: `${(x / PLAZA_COLS) * 100}%`, top: `${(y / PLAZA_ROWS) * 100}%`, width: `${100 / PLAZA_COLS}%`, height: `${100 / PLAZA_ROWS}%` }}>
+          <Box wc={1} dc={1} hc={1.5} art={art} cull={cull} tone={tone} cap={cap} alpha={c === 'G' ? 0.6 : undefined} />
+        </div>
+      )
+    }
+  }
+  return <>{out}</>
+}
+

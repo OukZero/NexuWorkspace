@@ -1,5 +1,6 @@
 // Comandos de shell que las conversaciones pueden ejecutar. Una sola lista (en Ajustes) se traduce a la sintaxis de cada proveedor.
 import { getDb } from './db'
+import { commandRule } from '../shared/provider'
 
 /** Comandos permitidos por el usuario (uno por línea en Ajustes). */
 export function allowedCommands(): string[] {
@@ -22,15 +23,7 @@ export const copilotDeny = (): string[] => COPILOT_BLOCKED.map(shell)
 
 // ---------- aprobación interactiva (Claude) ----------
 const SPLIT = /&&|\|\||[;|\r\n]/
-// programas cuyo subcomando importa: «git checkout» se aprueba aparte de «git push»
-const SUBCOMMAND = new Set(['git', 'npm', 'npx', 'pnpm', 'yarn', 'dotnet', 'docker', 'kubectl', 'gh', 'az', 'aws'])
-
-/** Regla que «Permitir siempre» agrega para un comando: el programa y, si procede, su subcomando. */
-export function ruleFor(command: string): string | undefined {
-  const [first, second] = command.trim().split(/\s+/)
-  if (!first) return undefined
-  return SUBCOMMAND.has(first) && second && !second.startsWith('-') ? `${first} ${second}` : first
-}
+export const ruleFor = commandRule
 
 /** ¿Todos los tramos del comando (separados por && || ; |) coinciden con comandos ya permitidos? */
 export function isAllowed(command: string): boolean {

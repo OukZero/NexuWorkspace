@@ -1,0 +1,30 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const jsx_runtime_1 = require("react/jsx-runtime");
+const server_1 = require("react-dom/server");
+const PlazaScene_1 = require("../src/renderer/src/components/PlazaScene");
+const PlazaWalker_1 = require("../src/renderer/src/components/PlazaWalker");
+const plazaMap_1 = require("../src/shared/plazaMap");
+const fs_1 = require("fs");
+const F = (process.argv[2] || 'l');
+const cx = 3, cy = 6;
+const rotRows = (plazaMap_1.DEFAULT_PLAZA_LAYOUT.rot ?? plazaMap_1.DEFAULT_PLAZA_LAYOUT.obj.map((r) => " ".repeat(r.length))).map((r) => r.split(""));
+rotRows[cy][cx] = process.env.CH === 'J' ? (F === 'u' ? '2' : F === 'l' ? '1' : '3') : F;
+const objRows = plazaMap_1.DEFAULT_PLAZA_LAYOUT.obj.map((r, i) => i === cy ? r.slice(0, cx) + (process.env.CH || r[cx]) + r.slice(cx + 1) : r);
+const L2 = { ...plazaMap_1.DEFAULT_PLAZA_LAYOUT, obj: objRows, rot: rotRows.map((r) => r.join('')) };
+const peers = [[cx, cy, F]];
+const ch = { name: 'a', role: 'x', skin: '#e8b890', hair: 'corto', gear: 'gorroNavidad', outfit: 'santa' };
+const pick = process.argv[2];
+const sel = peers;
+let peerHtml = '';
+for (const [x, y, f] of sel) {
+    const z = y * 10 + (process.env.ZB ? 5 : 3);
+    const mag = parseFloat(process.argv[3] || '0');
+    const oyv = process.argv[4] || '0';
+    const zz = process.argv[5];
+    const ox = f === 'l' ? -mag : f === 'r' ? mag : 0;
+    peerHtml += `<div class="plaza-peer" data-sit="1" data-dir="${f === 'u' ? 'u' : 's'}" ${f !== 'u' ? `style="--face:${f === 'l' ? -1 : 1};--ox:${ox};--oy:${oyv};left:${(x + .5) / plazaMap_1.PLAZA_COLS * 100}%;top:${(y + .5) / plazaMap_1.PLAZA_ROWS * 100}%;z-index:${zz ?? z}"` : `style="--ox:0;--oy:0;left:${(x + .5) / plazaMap_1.PLAZA_COLS * 100}%;top:${(y + .5) / plazaMap_1.PLAZA_ROWS * 100}%;z-index:${z}"`}><div class="plaza-av">${(0, server_1.renderToStaticMarkup)((0, jsx_runtime_1.jsx)(PlazaWalker_1.PlazaWalker, { c: ch, style: "gather" }))}</div></div>`;
+}
+const css = ['cockpit', 'extra', 'equipo', 'nuevo-diseno', 'sorvo'].map(n => (0, fs_1.readFileSync)(`src/renderer/src/styles/${n}.css`, 'utf8')).join('\n');
+(0, fs_1.writeFileSync)('.pv/scene.json', JSON.stringify(sel));
+(0, fs_1.writeFileSync)('.pv/out.html', `<body style="margin:0;background:#111"><style>${css}</style><div style="width:1000px"><div class="plaza-room" style="--cols:${plazaMap_1.PLAZA_COLS};--rows:${plazaMap_1.PLAZA_ROWS};aspect-ratio:${plazaMap_1.PLAZA_COLS}/${plazaMap_1.PLAZA_ROWS}">${(0, server_1.renderToStaticMarkup)((0, jsx_runtime_1.jsx)(PlazaScene_1.PlazaScene, { layout: L2 }))}${peerHtml}</div></div>`);

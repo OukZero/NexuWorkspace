@@ -1,11 +1,16 @@
 import type { View } from './ui'
 
+/** Secciones que dependen de Claude Code (agentes con edición, guion de vídeo): bloqueadas con Copilot. */
+export const CLAUDE_ONLY_VIEWS: View[] = ['team', 'videos']
+
 /** Secciones del menú lateral: [vista, icono, nombre]. Su orden y visibilidad se configuran en Apariencia. */
 export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, string]> }> = [
   {
     title: 'Hoy',
     items: [
+      ['modules', '▣', 'Módulos'],
       ['today', '⌂', 'Inicio'],
+      ['guide', '❓', 'Guía'],
       ['board', '▦', 'Tablero'],
       ['workspace', '▥', 'Espacio'],
       ['chat', '💬', 'Chats']
@@ -14,22 +19,39 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
   {
     title: 'Tiempo',
     items: [
-      ['hours', '⏱', 'Horas'],
-      ['redmine', '✓', 'Redmine'],
+      ['hours', '⏱', 'Imputación de horas'],
+      ['redmine', '✓', 'Calendario Redmine'],
       ['dashboard', '▤', 'Productividad'],
       ['usage', '◔', 'Consumo IA']
     ]
   },
   {
-    title: 'Herramientas',
+    title: 'Trabajo',
     items: [
       ['notes', '✎', 'Notas'],
       ['meetings', '●', 'Reuniones'],
+      ['arch', '🏛', 'Arquitectura'],
+      ['diagrams', '⬡', 'Diagramas'],
+      ['learn', '🎓', 'Aprender'],
+      ['groups', '🗂', 'Carpetas']
+    ]
+  },
+  {
+    title: 'Agentes y vídeo',
+    items: [
+      ['team', '🧑‍💻', 'Equipo'],
+      ['videos', '🎬', 'Videos']
+    ]
+  },
+  {
+    title: 'Extras',
+    items: [
       ['web', '🌐', 'Navegador'],
       ['api', '⇄', 'API'],
       ['music', '♫', 'Música'],
-      ['groups', '🗂', 'Carpetas'],
-      ['whatsapp', '💬', 'WhatsApp']
+      ['whatsapp', '💬', 'WhatsApp'],
+      ['social', '👥', 'Social'],
+      ['fintoc', '🏦', 'Fintoc']
     ]
   }
 ]

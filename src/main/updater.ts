@@ -4,8 +4,12 @@ import { app } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { UpdateState } from '../shared/types'
 import { clip } from '../shared/util'
-import { broadcast, getDb } from './db'
+import { broadcast, commit, getDb } from './db'
 import { lifecycle } from './lifecycle'
+import { stopActive } from './features/time/timer'
+import { cleanup } from './quit'
+import { showUpdating } from './splash'
+import { markInjectedToken } from './childEnv'
 
 const HOUR = 3_600_000
 let state: UpdateState = { status: app.isPackaged ? 'idle' : 'dev', current: app.getVersion() }
@@ -23,11 +27,22 @@ export const getState = (): UpdateState => state
 /** Mensaje comprensible para los fallos típicos (repositorio privado, sin red, sin publicaciones). */
 function explain(e: Error): string {
   const m = e.message || String(e)
-  if (/404|Not Found/i.test(m)) return 'No hay publicaciones accesibles en GitHub (¿el repositorio es privado o todavía no se publicó una versión con «npm run release»?).'
+  if (/401|403|Bad credentials/i.test(m)) return 'GitHub rechazó el token de actualizaciones: revísalo en Ajustes (debe tener permiso de lectura de Contents en el repositorio).'
+  // el texto original (URL y código) va al final: con un 404 no se sabe qué petición falló sin verlo
+  if (/404|Not Found/i.test(m)) return `No hay publicaciones accesibles en GitHub. Si el repositorio es privado, pon un token de solo lectura en Ajustes → Actualizaciones; si no, aún no se ha publicado ninguna versión. [${clip(m.split('\n')[0], 260)}]`
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|net::|getaddrinfo/i.test(m)) return 'Sin conexión con GitHub: se reintentará más tarde.'
   if (/latest\.yml/i.test(m)) return 'La publicación no incluye latest.yml: usa «npm run release» para publicarla.'
-  if (/app-update\.yml/i.test(m)) return 'Esta copia no trae la configuración de actualizaciones. Instala la versión con el instalador (Nexo-Workspace-Setup) para que se actualice sola.'
+  if (/app-update\.yml/i.test(m)) return 'Esta copia no trae la configuración de actualizaciones. Instala la versión con el instalador (Nexu-Workspace-Setup) para que se actualice sola.'
   return clip(m.split('\n')[0], 220)
+}
+
+/** Token de solo lectura para repos privados: el de Ajustes, o GH_TOKEN del equipo. Nunca va en el instalador. */
+function applyToken(): void {
+  const t = (getDb().settings.updateToken || process.env.GH_TOKEN || '').trim()
+  if (!t) return
+  if (process.env.GH_TOKEN !== t) markInjectedToken(t) // solo si lo pone la app: un GH_TOKEN propio del usuario no se toca
+  process.env.GH_TOKEN = t // electron-updater lo usa para pedir los assets privados
+  autoUpdater.addAuthHeader(`token ${t}`)
 }
 
 function wire(): void {
@@ -52,6 +67,7 @@ export async function check(): Promise<UpdateState> {
   wire()
   if (['checking', 'downloading', 'ready'].includes(state.status)) return state
   autoUpdater.autoDownload = auto()
+  applyToken()
   try {
     await autoUpdater.checkForUpdates()
   } catch (e) {
@@ -63,6 +79,7 @@ export async function check(): Promise<UpdateState> {
 export async function download(): Promise<void> {
   if (!app.isPackaged || state.status !== 'available') return
   set({ status: 'downloading', percent: 0 })
+  applyToken()
   try {
     await autoUpdater.downloadUpdate()
   } catch (e) {
@@ -74,7 +91,19 @@ export async function download(): Promise<void> {
 export function install(): void {
   if (state.status !== 'ready') throw new Error('Todavía no hay una actualización descargada.')
   lifecycle.quitting = true // sin esto «cerrar a la bandeja» impediría salir
-  autoUpdater.quitAndInstall(false, true)
+  // el instalador arranca ya, antes del cierre: se para el timer, se guarda y se matan los procesos hijo para que no bloqueen archivos
+  try {
+    stopActive()
+    commit()
+  } catch {
+    /* sin datos que guardar */
+  }
+  cleanup()
+  // pantalla «Actualizando…» unos segundos y luego se instala, para que no parezca que la app solo se cierra
+  void showUpdating(state.version).then(() => {
+    // isSilent=true: el Setup de NSIS corre con /S (sin asistente); el segundo true reabre la app al terminar
+    autoUpdater.quitAndInstall(true, true)
+  })
 }
 
 export function initUpdater(): void {

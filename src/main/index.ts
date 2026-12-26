@@ -1,50 +1,61 @@
 import { APP_ID } from './appid'
 import { app, globalShortcut, shell } from 'electron'
+import { execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import * as auth from './auth'
-import * as chat from './chat'
+import * as chat from './features/ai/chat'
 import { commit, getDb, initDb, save } from './db'
 import { registerIpc } from './ipc'
-import { killPtysOf } from './pty'
+import { killPtysOf } from './features/dev/pty'
 import { lifecycle } from './lifecycle'
 import { cleanup } from './quit'
-import { registerMockupProtocol, registerMockupScheme } from './mockups'
-import { registerNoteProtocol, registerNoteScheme } from './notes'
+import { registerMockupProtocol, registerMockupScheme } from './features/ai/mockups'
+import { registerNoteProtocol, registerNoteScheme } from './features/notes/service'
+import { registerVideoProtocol, registerVideoScheme } from './features/video/ipc'
 import { showSplash } from './splash'
-import { pollCi } from './ci'
-import { checkFocusBlocks, checkMeetings } from './calendar'
-import { checkDaily, checkIdle, checkReminder, generateRecurring } from './scheduler'
-import { restart as startTelegram, stop as stopTelegram } from './telegram'
-import { activeEntry, stopActive } from './timer'
+import { pollCi } from './features/dev/ci'
+import { checkFocusBlocks, checkMeetings } from './features/calendar/service'
+import { checkDaily, checkIdle, checkReminder, generateRecurring } from './features/time/scheduler'
+import { restart as startTelegram, stop as stopTelegram } from './features/telegram/service'
+import { activeEntry, stopActive } from './features/time/timer'
 import { initUpdater } from './updater'
 import { applyLoginItem, destroyTray, initTray } from './tray'
 import { createWindows, emit, openSkills, showWin } from './windows'
 import { notify } from './notify'
-import { recommendedPending } from './skills'
-import { openWhatsApp, registerWhatsAppIpc } from './whatsapp'
-import { initWebviews } from './web'
+import { recommendedPending } from './features/ai/skills'
+import { openWhatsApp, registerWhatsAppIpc } from './features/whatsapp/service'
+import { initWebviews } from './features/web/service'
 import { initContextMenu } from './contextMenu'
-import { initMeetings } from './meetings'
+import { initMeetings } from './features/meetings/service'
 
 // La app se llamaba "mis-tareas": se conserva esa carpeta de datos para no perder tareas, horas ni chats al renombrar.
 // SHUTOKI_DATA_DIR permite probar con datos descartables sin tocar los reales.
+// SHUTOKI_TEST=1 (solo sin empaquetar y con SHUTOKI_DATA_DIR): modo de pruebas E2E, sin sesión ni efectos fuera de la app.
+const TEST_MODE = !app.isPackaged && process.env['SHUTOKI_TEST'] === '1' && !!process.env['SHUTOKI_DATA_DIR']
+if (TEST_MODE) process.env['SHUTOKI_AUTH'] = 'off'
 app.setPath('userData', process.env['SHUTOKI_DATA_DIR'] || path.join(app.getPath('appData'), 'mis-tareas'))
 app.setAppUserModelId(APP_ID) // agrupa la app en la barra de tareas de Windows con su propio icono
 registerMockupScheme() // debe registrarse antes de que la app esté lista
 registerNoteScheme()
+registerVideoScheme()
 
 /**
  * Windows toma el nombre y el icono de las notificaciones del acceso directo del menú Inicio que tenga este AppUserModelId.
  * El instalador ya lo crea; en desarrollo (electron.exe) no existe y salía «Electron», así que se crea uno.
  */
 function ensureStartMenuShortcut(): void {
-  if (process.platform !== 'win32' || app.isPackaged) return
+  if (process.platform !== 'win32') return
   try {
     const root = path.join(__dirname, '../..')
     const launcher = path.join(root, 'tools', 'launch.ps1')
     const icon = path.join(root, 'resources', 'nexo.ico')
-    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nexo Workspace.lnk')
+    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nexu Workspace.lnk')
+    if (app.isPackaged) {
+      // se reescribe siempre apuntando a este .exe y con el AppUserModelId: un acceso directo viejo o sin él deja el nombre e icono de «Electron» en la barra y los avisos
+      shell.writeShortcutLink(lnk, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), icon: process.execPath, iconIndex: 0, description: 'Nexu Workspace', appUserModelId: APP_ID })
+      return
+    }
     // los accesos antiguos («Shutoki», «Shutoki One») tenían otro identificador y mantenía el icono viejo
     for (const old of ['Shutoki.lnk', 'Shutoki One.lnk']) fs.rmSync(path.join(path.dirname(lnk), old), { force: true })
     shell.writeShortcutLink(lnk, 'create', {
@@ -53,7 +64,7 @@ function ensureStartMenuShortcut(): void {
       cwd: root,
       icon,
       iconIndex: 0,
-      description: 'Nexo Workspace',
+      description: 'Nexu Workspace',
       appUserModelId: APP_ID
     })
   } catch {
@@ -61,9 +72,31 @@ function ensureStartMenuShortcut(): void {
   }
 }
 
+/**
+ * Identidad de los avisos de Windows (nombre e icono) registrada por AppUserModelId: no depende del acceso directo ni de la caché de iconos.
+ * El icono se copia fuera de app.asar porque el sistema no puede leerlo desde ahí.
+ */
+function registerToastIdentity(): void {
+  if (process.platform !== 'win32') return
+  try {
+    const src = path.join(__dirname, '../../resources/icon.png')
+    const dst = path.join(app.getPath('userData'), 'toast-icon.png')
+    if (fs.existsSync(src)) fs.writeFileSync(dst, fs.readFileSync(src))
+    const key = `HKCU\\Software\\Classes\\AppUserModelId\\${APP_ID}`
+    const add = (name: string, value: string): void => {
+      execFile('reg', ['add', key, '/v', name, '/t', 'REG_EXPAND_SZ', '/d', value, '/f'], { windowsHide: true }, () => undefined)
+    }
+    add('DisplayName', 'Nexu Workspace')
+    if (fs.existsSync(dst)) add('IconUri', dst)
+  } catch {
+    /* sin acceso al registro: los avisos usan el icono del acceso directo */
+  }
+}
+
 let gotLock = app.requestSingleInstanceLock()
-// tras «Reiniciar la aplicación», la instancia anterior puede tardar un poco en soltar el bloqueo
-for (let i = 0; !gotLock && process.argv.includes('--restarted') && i < 50; i++) {
+// tras «Reiniciar la aplicación» o tras actualizar (el instalador relanza con --force-run), la instancia anterior puede tardar un poco en soltar el bloqueo
+const relaunched = process.argv.includes('--restarted') || process.argv.includes('--force-run')
+for (let i = 0; !gotLock && relaunched && i < 50; i++) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200)
   gotLock = app.requestSingleInstanceLock()
 }
@@ -81,16 +114,20 @@ if (!gotLock) {
       s.skillsPrompted = true
       commit()
       if (!missing.length) return
-      notify({ kind: 'attention', title: 'Skills recomendadas para Claude', body: `Faltan ${missing.length}: ${missing.join(', ')}. Haz click para instalarlas.`, tg: false, onClick: openSkills })
+      notify({ kind: 'attention', title: 'Skills recomendadas para Claude', body: `Faltan ${missing.length}${missing.length > 3 ? '' : `: ${missing.join(', ')}`}. Haz click para verlas e instalarlas.`, tg: false, onClick: openSkills })
     }, 20000)
   }
 
   void app.whenReady().then(async () => {
-    if (!process.argv.includes('--hidden')) showSplash() // primero: lo demás tarda un poco
-    ensureStartMenuShortcut()
+    if (!TEST_MODE && !process.argv.includes('--hidden')) showSplash() // primero: lo demás tarda un poco
+    if (!TEST_MODE) {
+      ensureStartMenuShortcut()
+      registerToastIdentity()
+    }
     initDb()
     registerMockupProtocol()
     registerNoteProtocol()
+    registerVideoProtocol()
     registerIpc()
     registerWhatsAppIpc()
     initWebviews()
@@ -101,6 +138,7 @@ if (!gotLock) {
     if (db.heartbeat) for (const e of db.entries) if (!e.end) e.end = Math.max(e.start, db.heartbeat)
     await auth.initAuth() // sin sesión válida el renderer solo muestra el login y el IPC rechaza todo lo demás
     createWindows()
+    if (TEST_MODE) return // sin bandeja, atajos globales, actualizador, Telegram ni sondeos periódicos
     initTray(openWhatsApp)
     applyLoginItem()
     initUpdater()

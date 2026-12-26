@@ -1,51 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { GUIDE_SEEN_KEY } from './components/layout/GuideView'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { IpcChannels, Task } from '../../shared/types'
 import { workFolder } from '../../shared/util'
-import { AddEntryModal } from './components/AddEntryModal'
-import { Board } from './components/Board'
-import { ChatView } from './components/Chat'
-import { DiffModal } from './components/DiffModal'
-import { Groups } from './components/Groups'
-import { History } from './components/History'
-import { RedmineView } from './components/RedmineView'
-import { Hours } from './components/Hours'
-import { NewTabModal } from './components/NewTabModal'
-import { SettingsView } from './components/SettingsView'
-import { TopNav } from './components/Sidebar'
-import { StatusBar } from './components/StatusBar'
-import { ConvTabs, TaskTabs, type TaskMode } from './components/TabBar'
-import { G } from './components/glyphs'
-import { TaskHead } from './components/TaskHead'
-import { DesignView } from './components/DesignView'
-import { GitView } from './components/GitView'
-import { FilesView, type FileRequest } from './components/FilesView'
-import { CommandPalette } from './components/CommandPalette'
-import { Assistant } from './components/Assistant'
-import { TerminalDock, type TermRequest } from './components/TerminalDock'
-import { Confetti } from './components/Confetti'
+import { NO_COPILOT, activeProvider } from '../../shared/provider'
+import { CLAUDE_ONLY_VIEWS } from './navDefs'
+import { useAppMode } from './modes'
+import { ModePicker } from './components/layout/ModulesView'
+import { EmptyState, Skeleton } from './components/ui/EmptyState'
+import { AddEntryModal } from './components/tasks/AddEntryModal'
+import { ChatView } from './components/chat/Chat'
+import { DiffModal } from './components/git/DiffModal'
+import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { NewTabModal } from './components/tasks/NewTabModal'
+import { Rail, TopTools } from './components/layout/Sidebar'
+import { StatusBar } from './components/layout/StatusBar'
+import { RedmineBar } from './components/hours/RedmineBar'
+import { ConvTabs, TaskTabs, type TaskMode } from './components/layout/TabBar'
+import { G } from './components/plaza/glyphs'
+import { TaskHead } from './components/tasks/TaskHead'
+const DesignView = lazy(() => import('./components/design/DesignView').then((m) => ({ default: m.DesignView })))
+const GitView = lazy(() => import('./components/git/GitView').then((m) => ({ default: m.GitView })))
+import type { FileRequest } from './components/git/FilesView'
+const FilesView = lazy(() => import('./components/git/FilesView').then((m) => ({ default: m.FilesView })))
+import { CommandPalette } from './components/layout/CommandPalette'
+import { Assistant } from './components/layout/Assistant'
+import { TerminalDock, type TermRequest } from './components/chat/TerminalDock'
+import { Confetti } from './components/ui/Confetti'
+import { Ambient } from './components/ui/Ambient'
+import { Companion } from './components/chat/Companion'
 import { confettiEnabled, getFocus, getName, setFocusMode, useFocusMode } from './theme'
 import { getLayout, setLayout, useLayout } from './layout'
-import { ConfirmDialog } from './components/ConfirmDialog'
-import { TaskInfoModal } from './components/TaskInfoModal'
-import type { ConfirmRequest } from './components/ConfirmDialog'
-import { HelpModal } from './components/HelpModal'
-import { TaskModal } from './components/TaskModal'
-import { MusicView } from './components/MusicView'
-import { WhatsAppView } from './components/WhatsAppView'
-import { NotesView } from './components/NotesView'
-import { ApiClientView } from './components/ApiClientView'
-import { MeetingsView } from './components/MeetingsView'
-import { WebView } from './components/WebView'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
+import { TaskInfoModal } from './components/tasks/TaskInfoModal'
+import type { ConfirmRequest } from './components/ui/ConfirmDialog'
+import { HelpModal } from './components/layout/HelpModal'
+import { TaskModal } from './components/tasks/TaskModal'
 import { addTab } from './webTabs'
-import { WebHost } from './components/webHost'
-import { PANEL_LABEL } from './components/TabBar'
-import { Panel } from './components/Panel'
-import { ConvPane } from './components/ConvPane'
-import { Workspace } from './components/Workspace'
+import { WebHost } from './components/web/webHost'
+import { PANEL_LABEL } from './components/layout/TabBar'
+import { Panel } from './components/layout/Panel'
+import { ConvPane } from './components/chat/ConvPane'
+import { VIEWS } from './views'
+const SocialDock = lazy(() => import('./components/plaza/SocialDock').then((m) => ({ default: m.SocialDock })))
 import { toggleFullscreen, useFullscreen } from './fullscreen'
-import { Usage } from './components/Usage'
-import { Dashboard } from './components/Dashboard'
 import { openConvs } from './conversations'
 import { activeEntry, call, findTask, peek, useDB } from './store'
 import { UiContext, type Ui, type View } from './ui'
@@ -87,8 +85,10 @@ function loadSaved(): Saved {
 export function App(): ReactNode {
   const db = useDB()
   const focus = useFocusMode()
+  const appMode = useAppMode()
   const saved = useRef(loadSaved()).current
-  const [view, setView] = useState<View>(popTask ? 'chat' : 'today')
+  const [view, setView] = useState<View>(popTask ? 'chat' : localStorage.getItem(GUIDE_SEEN_KEY) ? 'modules' : 'guide') // la primera vez, la guía
+  const socialSeen = useRef(false)
   const [panel, setPanel] = useState<View>('today') // última vista del panel (para volver desde una tarea)
   const [taskTabs, setTaskTabs] = useState<string[]>(saved.tasks)
   const [sel, setSel] = useState<Record<string, string>>(saved.sel)
@@ -385,7 +385,10 @@ export function App(): ReactNode {
       setActiveTask(taskId)
       setView('chat')
     },
-    celebrate: () => confettiEnabled() && setConfetti((n) => n + 1),
+    celebrate: () => {
+      window.dispatchEvent(new Event('shutoki:celebrate')) // sonido y reacción del acompañante
+      if (confettiEnabled()) setConfetti((n) => n + 1)
+    },
     openHelp: () => setModal({ kind: 'help' }),
     run
   }
@@ -457,6 +460,27 @@ export function App(): ReactNode {
     }
   }, [dockOpen, dockH])
 
+  // X de cierre (pseudo-elemento ::before de los diálogos): un clic en su esquina superior derecha equivale a Escape o,
+  // si el diálogo sigue abierto, a pulsar su fondo.
+  useEffect(() => {
+    const onClick = (e: MouseEvent): void => {
+      const t = e.target as HTMLElement | null
+      const box = t?.closest<HTMLElement>('.dialog:not(.duel-end), .dev-dialog > *')
+      if (!box || (t !== box && !(t as HTMLElement).matches('.dialog'))) return
+      const r = box.getBoundingClientRect()
+      if (e.clientX < r.right - 40 || e.clientY > r.top + 40) return
+      if (getComputedStyle(box, '::before').content === 'none') return
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      requestAnimationFrame(() => {
+        if (!box.isConnected) return
+        const bg = box.closest<HTMLElement>('.modal, .dev-dialog') ?? box.parentElement
+        for (const n of ['mousedown', 'mouseup', 'click']) bg?.dispatchEvent(new MouseEvent(n, { bubbles: true }))
+      })
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') setModal(null)
@@ -523,18 +547,27 @@ export function App(): ReactNode {
   const openTasks = db.tasks.filter((t) => !t.archived && (!t.recurrence || t.recurrence.type === 'none') && (t.status === 'today' || t.status === 'doing')).length
   const activeTaskObj = findTask(db, active)
   const SUBS: Record<string, string> = {
+    modules: 'Elige qué módulos usar y para qué sirve cada uno',
+    guide: 'Cómo configurar y usar la app',
     board: 'Arrastra las tarjetas entre columnas',
     workspace: 'Divide la pantalla en paneles según lo que necesites ver',
-    hours: 'Revisa el día, corrige y exporta para imputar',
+    hours: 'Elige qué imputar en Redmine y cuántas horas',
     history: 'Todas tus conversaciones, abiertas y cerradas',
-    redmine: 'Horas imputadas y pendientes',
+    redmine: 'Revisa en el calendario qué días tienes imputados',
     usage: 'Consumo de la IA y límites de tu plan',
     dashboard: 'Horas, tareas, foco y consumo de un vistazo',
     whatsapp: 'WhatsApp Web dentro de la app',
+    social: 'Comparte novedades con tu equipo',
+    fintoc: 'Links bancarios activos y vencidos de tu organización',
     web: 'Pestañas integradas para webs de trabajo',
     notes: 'Se guardan como archivos Markdown en tu equipo',
     api: 'Cliente HTTP: peticiones, colecciones y entornos (compatible con Postman)',
     meetings: 'Graba la voz, transcribe en tu equipo y obtén el resumen',
+    arch: 'Diseña la arquitectura con Claude: opciones según tipo de tarea y alcance',
+    diagrams: 'BPMN, flujo, UML y ER: dibújalos a mano o pídeselos a la IA',
+    learn: 'Cursos de diseño UI/UX, diseño de sistemas y despliegues en AWS',
+    videos: 'Graba videos de funcionalidades de tus apps web: guion con IA, voz y MP4',
+    team: 'Agentes especializados con su propio prompt y skills; tu personaje decora la sala',
     music: 'Spotify: reproduce, pausa y cambia de pista sin salir de la app',
     groups: 'Conjuntos de carpetas a los que la IA puede acceder',
     settings: 'Preferencias de la aplicación'
@@ -548,55 +581,17 @@ export function App(): ReactNode {
         ? { title: `${hello}${myName ? ', ' + myName : ''}`, sub: `${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · ${openTasks} ${openTasks === 1 ? 'tarea activa' : 'tareas activas'}` }
         : { title: PANEL_LABEL[view] ?? 'Panel', sub: SUBS[view] ?? '' }
 
+// la plaza no se desmonta al cambiar de vista: así sigues conectado, oyendo y visible para el equipo
+  const socialOn = view === 'social' || socialSeen.current
+  if (view === 'social') socialSeen.current = true
+  const Registered = view === 'social' ? undefined : VIEWS[view]
   let content: ReactNode
-  switch (view) {
-    case 'board':
-      content = <Board />
-      break
-    case 'workspace':
-      content = <Workspace />
-      break
-    case 'hours':
-      content = <Hours />
-      break
-    case 'dashboard':
-      content = <Dashboard />
-      break
-    case 'usage':
-      content = <Usage />
-      break
-    case 'history':
-      content = <History />
-      break
-    case 'redmine':
-      content = <RedmineView />
-      break
-    case 'music':
-      content = <MusicView />
-      break
-    case 'notes':
-      content = <NotesView />
-      break
-    case 'meetings':
-      content = <MeetingsView />
-      break
-    case 'web':
-      content = <WebView />
-      break
-    case 'api':
-      content = <ApiClientView />
-      break
-    case 'whatsapp':
-      content = <WhatsAppView />
-      break
-    case 'groups':
-      content = <Groups />
-      break
-    case 'settings':
-      content = <SettingsView />
-      break
-    case 'chat':
-      content =
+  if (view === 'social') content = null
+  else if (Registered && CLAUDE_ONLY_VIEWS.includes(view) && activeProvider(db.settings) === 'copilot')
+    content = <EmptyState kind="tasks" title="Módulo bloqueado" text={NO_COPILOT} />
+  else if (Registered) content = <Registered />
+  else if (view === 'chat') {
+    content =
         active && mode === 'design' ? <DesignView key={active} taskId={active} /> : active && mode === 'files' ? <FilesView key={active} taskId={active} request={fileReq} /> : active && mode === 'git' ? <GitView key={active} taskId={active} /> : activeConv ? (
           <div className={`wb${popTask ? ' solo' : ''}`}>
             {!popTask && active && <ConvPane taskId={active} active={activeConv} unread={unreadConvs} onSelect={(id) => showConv(active, id)} onClose={(id) => void closeConv(id)} onNew={() => void newConversation(active)} onMore={ui.openNewTab} />}
@@ -605,16 +600,14 @@ export function App(): ReactNode {
         ) : (
           <Panel />
         )
-      break
-    default:
-      content = <Panel />
-  }
+  } else content = <Panel />
 
   return (
     <UiContext.Provider value={ui}>
+      {!popTask && appMode.picker && <ModePicker />}
+      {!popTask && <Rail onSearch={() => setModal({ kind: 'palette' })} />}
       <main>
         <div className="topstack">
-          {!popTask && <TopNav onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />}
           {!popTask && (
             <header className="topbar">
               <button className="tb-back" title="Volver atrás (Alt+←)" aria-label="Volver atrás" disabled={!canBack && !modal} onClick={goBack}>
@@ -624,6 +617,7 @@ export function App(): ReactNode {
                 <h1>{heading.title}</h1>
                 <small>{heading.sub}</small>
               </div>
+              <TopTools onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />
             </header>
           )}
           {(!popTask && view === 'chat' && (tabs.length > 0 || active)) || (popTask && active) ? (
@@ -667,13 +661,22 @@ export function App(): ReactNode {
           {!popTask && active && view === 'chat' && <TaskHead taskId={active} mode={mode} onMode={(m) => setModes((s) => ({ ...s, [active]: m }))} />}
         </div>
         <div className="scroll">
-          <section id="view">{content}</section>
+          <section id="view">
+            {socialOn && (
+              <div className={view === 'social' ? 'soc-on' : undefined} style={{ display: view === 'social' ? 'contents' : 'none' }}>
+                <ErrorBoundary>
+                  <Suspense fallback={<Skeleton />}><SocialDock /></Suspense>
+                </ErrorBoundary>
+              </div>
+            )}
+            {view !== 'social' && <ErrorBoundary key={view}><Suspense fallback={<Skeleton />}>{content}</Suspense></ErrorBoundary>}
+          </section>
           <WebHost />
         </div>
         {!popTask && active && dockOpen && db.settings.terminalMode !== 'external' && (
           <TerminalDock taskId={active} request={termReq} height={dockH} onHeight={setDockH} onClose={() => setDockOpen(false)} />
         )}
-        {active && <StatusBar taskId={active} onOpenGit={() => setModes((s) => ({ ...s, [active]: 'git' }))} />}
+        {!popTask && <StatusBar taskId={active ?? ''} onOpenGit={() => active && setModes((s) => ({ ...s, [active]: 'git' }))} />}
       </main>
       {modal && (
         <div className="modal">
@@ -688,6 +691,7 @@ export function App(): ReactNode {
         </div>
       )}
       {confirmReq && <ConfirmDialog req={confirmReq} onAnswer={answerConfirm} />}
+      <RedmineBar />
       {toastState && (
         <div className={`toast ${toastState.err ? 'err' : ''}`} role="status">
           <span className="toast-ico" aria-hidden>
@@ -713,6 +717,8 @@ export function App(): ReactNode {
         </button>
       )}
       {confetti > 0 && <Confetti key={confetti} onDone={() => setConfetti(0)} />}
+      <Ambient />
+      {!popTask && <Companion />}
     </UiContext.Provider>
   )
 }

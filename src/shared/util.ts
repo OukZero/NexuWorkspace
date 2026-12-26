@@ -1,4 +1,7 @@
-export const pad = (n: number): string => String(n).padStart(2, '0')
+/** Dirección fija de Redmine: no se edita desde Ajustes. */
+export const REDMINE_URL = 'https://redminemss.seidor.es'
+
+export const pad =(n: number): string => String(n).padStart(2, '0')
 
 export const dayKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 

@@ -1,0 +1,17 @@
+/* Inicio: héroe horizontal (anillo a la izquierda, tarea y acciones a la derecha). Va el último para ganar a sorvo.css. */
+html .hg-body .hm-focus.hm-hero, html .bento .hm-focus.hm-hero { display: flex; flex-direction: column; text-align: left; overflow: hidden; padding-block: 14px; }
+html .hm-hero .hm-hero-body { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; gap: 22px; }
+html .hm-hero .hm-ring { flex: none; margin: 0; display: grid; place-items: center; min-height: 0; }
+html .hm-hero .hm-ring .tring { width: 132px !important; height: 132px !important; max-height: none; aspect-ratio: auto; }
+html .hm-hero .hm-ring .tring b { font-size: 24px; }
+html .hm-hero .hm-hero-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+html .hm-hero h2 { margin: 0; font-size: 20px; }
+html .hm-hero .tags { justify-content: flex-start; margin: 0; }
+html .hm-hero .hm-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+html .hm-hero .hm-btns .btn { flex: 0 0 auto; padding: 7px 12px; }
+html .hm-hero .hm-btns .btn.wide { grid-column: auto; padding: 10px 22px; font-weight: 650; font-size: 14px; }
+html .hm-hero .hm-focus-h { flex: none; margin-bottom: 6px; }
+html .hm-hero .hm-hero-body > * { min-width: 0; }
+@container (max-width: 620px) { html .hm-hero .hm-hero-body { flex-direction: column; align-items: flex-start; } }
+html .hm-hero .tring circle:first-child { stroke: color-mix(in srgb, var(--accent) 22%, transparent); }
+html .hm-hero .tring small { white-space: nowrap; }

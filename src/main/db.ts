@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import type { DB, Settings } from '../shared/types'
+import { REDMINE_URL } from '../shared/util'
 import { readLegacyJson, type Store } from './store'
 import { sqliteStore } from './sqlite-store'
 
@@ -7,13 +8,16 @@ export const DEFAULT_SETTINGS: Settings = {
   openMode: 'chat', // 'chat' = chat de la app, 'desktop' = Claude Desktop (claude://code/new), 'terminal' = PowerShell + claude
   summaryMode: 'ai', // resumen automático al pausar/detener: 'ai' (claude -p), 'local' (sin IA) u 'off'
   claudeCmd: 'claude',
-  whisperCmd: '', // whisper-cli.exe de whisper.cpp; vacío = transcripción de reuniones sin configurar
+  whisperCmd: '', // whisper-cli.exe propio; vacío = el que viene integrado en la app
   whisperModel: '',
   whisperLang: 'es',
   meetingKeepAudio: false,
+  meetingsDir: '',
+  meetingAudioDays: 0,
   myNames: '',
   meetingAutoTasks: true,
   copilotCmd: 'copilot',
+  geminiCmd: 'gemini',
   copilotModels: [
     'auto',
     'claude-sonnet-5.5',
@@ -50,7 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultContext: ['task', 'branch', 'notes'],
   autoSessionNotes: true,
   reviewInstructions: '',
-  redmineUrl: '',
+  redmineUrl: REDMINE_URL,
   redmineActivity: 'Work (Office)',
   promptTemplate:
     'Trabaja en esta tarea:\n\n# {{title}}\n\n{{description}}\n\nProyecto: {{project}}\nCliente: {{client}}\n\nAntes de editar, revisa el código relevante y propón un plan breve.'
@@ -85,6 +89,7 @@ function normalize(raw: Partial<DB>): DB {
     ...raw,
     settings: { ...DEFAULT_SETTINGS, ...raw.settings }
   }
+  d.settings.redmineUrl = REDMINE_URL // fija: pisa lo que hubiera guardado
   // las listas de modelos de Copilot de las primeras versiones tenían nombres inventados: se reemplazan por la lista real
   const oldModels = ['auto\nclaude-sonnet-5\ngpt-5.4', 'auto\nclaude-sonnet-5\nclaude-opus-5-5\nclaude-haiku-5-5\ngpt-5.4\ngpt-5.4-mini\ngemini-3-pro']
   if (oldModels.includes(d.settings.copilotModels)) d.settings.copilotModels = DEFAULT_SETTINGS.copilotModels
@@ -129,7 +134,7 @@ export const backupsDir = (): string => current().backupsDir()
 
 /** Reemplaza todos los datos (importar): antes se guarda una copia de lo actual. */
 export function replaceDb(raw: Partial<DB>): void {
-  if (!Array.isArray(raw.tasks) || !Array.isArray(raw.entries)) throw new Error('El archivo no parece una exportación de Nexo Workspace (faltan tareas u horas).')
+  if (!Array.isArray(raw.tasks) || !Array.isArray(raw.entries)) throw new Error('El archivo no parece una exportación de Nexu Workspace (faltan tareas u horas).')
   current().snapshot('pre-importacion')
   db = normalize(raw)
   commit()

@@ -166,6 +166,17 @@ export interface RedmineLine {
   /** Cambios guardados a mano para esta línea y ese día. */
   draft?: RedmineDraft
   drafted?: boolean
+  /** Línea creada a mano (sin tarea de Nexu): sus horas se editan directamente. */
+  manual?: boolean
+}
+
+export interface RedmineManualLine {
+  id: string
+  project: string
+  issue: string
+  activity: string
+  hours: number
+  comment: string
 }
 
 /** Lo que el usuario corrige en una línea de la previsualización de Redmine; los campos que faltan usan el valor automático. */
@@ -285,10 +296,13 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system'
   text: string
   ts: number
-  action?: 'login'
+  action?: 'login' | 'install'
   attachments?: Attachment[]
   /** Contexto automático que se anexó a este mensaje (solo etiquetas, para mostrarlas). */
   context?: string[]
+  /** Respuesta de un agente del equipo (en vez del asistente de la conversación). */
+  agentId?: string
+  agentName?: string
 }
 
 /** Consumo de la sesión de Claude de un chat (acumulado desde que se creó o se reinició). */
@@ -308,8 +322,8 @@ export interface ChatUsage {
   updatedAt: number
 }
 
-/** Con qué se ejecuta una conversación: Claude Code o el CLI de GitHub Copilot. */
-export type Provider = 'claude' | 'copilot'
+/** Con qué se ejecuta una conversación: Claude Code, el CLI de GitHub Copilot o el CLI de Gemini (clave de API). */
+export type Provider = 'claude' | 'copilot' | 'gemini'
 
 /** Solicitud de permiso de Claude Code para usar una herramienta (p. ej. ejecutar un comando). */
 export interface PermissionRequest {
@@ -328,7 +342,7 @@ export type PermissionChoice = 'allow' | 'always' | 'deny'
 
 /** Cómo se tratan los comandos de shell que no están en la lista permitida. */
 export type CommandPolicy = 'ask' | 'all' | 'list'
-export type MiniFormat = 'full' | 'compact' | 'timer'
+export type MiniFormat = 'full' | 'compact' | 'timer' | 'edge'
 export type ChatMode = 'agent' | 'ask'
 
 /** Copia del trabajo guardada antes de cada respuesta de la IA, para poder volver atrás. */
@@ -429,7 +443,7 @@ export interface Chat {
   /** Aviso de límite de la cuenta ya mostrado en este chat (para no repetirlo). */
   limitHint?: string
   /** 'design' = conversación de la pestaña Diseño (no aparece entre las conversaciones normales). */
-  kind?: 'design' | 'review'
+  kind?: 'design' | 'review' | 'diagram'
   taskId: string
   createdAt: number
   title?: string
@@ -547,6 +561,16 @@ export interface MockupFile {
   size: number
 }
 
+/** Guía de estilo del front: se inyecta en toda conversación de la pestaña Diseño para que los mockups sean coherentes. */
+export interface DesignStyle {
+  /** Descripción libre: personalidad, tono, colores (hex), tipografías, radios, espaciado, componentes, qué evitar. */
+  brief: string
+  /** Webs de referencia que Claude consulta con WebFetch. */
+  links: string[]
+  /** Capturas/logos de referencia (copiados a la carpeta de estilo de la app). */
+  refs: { name: string; path: string }[]
+}
+
 export interface Subtask {
   id: string
   text: string
@@ -575,12 +599,18 @@ export interface Settings {
   whisperLang: string
   /** Reuniones: conservar el audio grabado tras transcribirlo (por defecto se borra). */
   meetingKeepAudio: boolean
+  /** Reuniones: carpeta donde se guardan grabaciones y transcripciones. Vacío = la carpeta de datos de la app. */
+  meetingsDir: string
+  /** Reuniones: días que se conserva el audio (con «conservar audio» activo). 0 = indefinidamente. */
+  meetingAudioDays: number
   /** Nombres y alias con los que te nombran en las reuniones, separados por comas. Vacío = se usa el de tu correo. */
   myNames: string
   /** Proponer tareas automáticamente al terminar el resumen de una reunión (nunca las crea sin que las confirmes). */
   meetingAutoTasks: boolean
   /** Comando del CLI de GitHub Copilot. */
   copilotCmd: string
+  /** Comando del CLI de Gemini. La clave se lee de la variable de entorno GEMINI_API_KEY, no se guarda en la app. */
+  geminiCmd: string
   /** Modelos de Copilot que se ofrecen en el selector, uno por línea. */
   copilotModels: string
   /** Comandos de shell que Claude y Copilot pueden ejecutar sin preguntar, uno por línea (ej. «git status», «npm run»). */
@@ -598,6 +628,8 @@ export interface Settings {
   autocompactTokens: number
   /** Modelo de Claude de los chats nuevos («haiku», «sonnet», «opus»); vacío = el que use el CLI. */
   defaultChatModel?: string
+  /** Proveedor de las conversaciones nuevas (Claude, Copilot o Gemini); las existentes conservan el suyo. */
+  defaultProvider?: Provider
   /** Migración única que activó la compactación automática (los chats largos disparaban el consumo). */
   tokenSavingsApplied?: boolean
   /** Umbrales de contexto para las recomendaciones (en tokens). */
@@ -658,6 +690,8 @@ export interface Settings {
   meetingRemindMin?: number
   spotifyFocusUri?: string
   spotifyAuto?: boolean
+  /** Letra en dos líneas bajo el reproductor de la barra superior (activada si no se dice lo contrario). */
+  spotifyLyricsBar?: boolean
   /** Dispositivo elegido para reproducir (id y nombre: el id cambia en el reproductor web, el nombre sirve de respaldo). */
   spotifyDeviceId?: string
   spotifyDeviceName?: string
@@ -675,8 +709,12 @@ export interface Settings {
   baseBranch?: string
   /** Buscar y descargar versiones nuevas sola (por defecto sí). */
   autoUpdate?: boolean
+  /** Token de GitHub de solo lectura para actualizar desde un repositorio privado (si no, se usa GH_TOKEN). */
+  updateToken?: string
   /** Copia de la apariencia (temas, tipografía, menú…); la interfaz la valida al leerla. */
   appearance?: Record<string, unknown>
+  /** Perfil de uso elegido (qué módulos se muestran), módulos extra activados a mano y si se pregunta al abrir. */
+  profile?: { mode?: string; extras?: string[]; ask?: boolean }
 }
 
 export interface TelegramStatus {
@@ -722,6 +760,97 @@ export interface FocusBlock {
   notified?: boolean
 }
 
+export interface FintocStatus {
+  configured: boolean
+  mode?: 'live' | 'test' | 'desconocido'
+}
+/** `login_required` = el banco rechazó las credenciales y hay que reconectar (Fintoc no expone fecha de vencimiento). */
+export type FintocLinkStatus = 'active' | 'inactive' | 'login_required'
+export interface FintocLink {
+  id: string
+  status: FintocLinkStatus
+  mode: 'live' | 'test'
+  institution: string
+  country: string
+  username: string
+  holderType: string
+  /** RUT del titular (sociedad); vacío si Fintoc no lo informa. */
+  holderId: string
+  createdAt: number
+  lastRefreshedAt: number | null
+  refreshStatus: string | null
+}
+export interface FintocLinks {
+  links: FintocLink[]
+  fetchedAt: number
+  /** Ids de links para los que hay un link_token guardado (necesario para refrescar y ver cuentas/movimientos). */
+  tokenIds: string[]
+  /** Nombre de cada sociedad por RUT (aprendido de las cuentas o puesto a mano). */
+  holderNames: Record<string, string>
+}
+/** Evento de Fintoc que requiere atención: credenciales cambiadas o refresh fallido/rechazado. */
+export interface FintocAlert {
+  id: string
+  type: 'credentials_changed' | 'refresh_failed' | 'refresh_rejected'
+  createdAt: number
+  linkId: string | null
+  accountId: string | null
+  /** Motivo (public_error del refresh intent) si Fintoc lo informa. */
+  reason: string | null
+}
+export interface FintocAccount {
+  id: string
+  name: string
+  number: string
+  type: string
+  currency: string
+  holderName: string
+  /** Importes en la unidad mínima de la moneda (CLP sin decimales). */
+  available: number | null
+  current: number | null
+  refreshedAt: number | null
+  refreshStatus: string | null
+}
+export interface FintocLinkDetail {
+  linkId: string
+  hasToken: boolean
+  accounts: FintocAccount[]
+  events: FintocAlert[]
+}
+export interface FintocRefreshResult {
+  id: string
+  status: string
+}
+export interface FintocMovement {
+  id: string
+  amount: number
+  currency: string
+  postDate: number
+  transactionDate: number | null
+  description: string
+  comment: string
+  referenceId: string
+  type: string
+  status: string
+  /** Movimiento aún no confirmado por el banco (puede cambiar o desaparecer). */
+  pending: boolean
+  counterpart: string
+  counterpartId: string
+  counterpartAccount: string
+}
+export interface FintocMovementsQuery {
+  linkId: string
+  accountId: string
+  /** yyyy-mm-dd */
+  since: string
+  until: string
+}
+export interface FintocMovements {
+  movements: FintocMovement[]
+  /** true si se alcanzó el tope de páginas y faltan movimientos. */
+  truncated: boolean
+}
+
 export interface SpotifyStatus {
   configured: boolean
   connected: boolean
@@ -738,6 +867,11 @@ export interface SpotifyNow {
   device?: string
   /** Volumen del dispositivo (0-100); no viene si el dispositivo no permite cambiarlo desde la API. */
   volume?: number
+}
+/** Letra de una canción: sincronizada (tiempo en ms por línea) o, si no existe, texto plano. */
+export interface SpotifyLyrics {
+  synced?: { t: number; text: string }[]
+  plain?: string
 }
 export type SpotifyAction = 'play' | 'pause' | 'next' | 'prev' | 'focus'
 /** Dispositivo en el que puede sonar Spotify (este equipo, el móvil, un altavoz…). */
@@ -769,9 +903,244 @@ export interface SpotifySearchResult {
 }
 
 /** Proyecto de Redmine (por nombre) con su id y las tareas conocidas. */
+/** Avance de la lectura de proyectos y tareas de Redmine (se emite mientras corre y al terminar). */
+export interface RedmineProgress {
+  running: boolean
+  step: string
+  done: number
+  /** 0 = aún no se sabe cuánto falta */
+  total: number
+  error?: string
+  result?: string
+}
+
 export type RedmineCatalog = Record<string, { id: string; issues: Array<{ id: string; label: string }> }>
 
+/** Agente del equipo: un Claude con su propio prompt de sistema, modelo y skills. */
+export interface TeamAgent {
+  id: string
+  name: string
+  emoji: string
+  color: string
+  model: 'haiku' | 'sonnet' | 'opus'
+  prompt: string
+  skills: string[]
+  /** Puede leer y modificar archivos de `workdir` (agente desarrollador). Sin carpeta elegida no se ejecuta. */
+  canEdit?: boolean
+  workdir?: string
+  /** Documentos de referencia fijos (p. ej. una estimación previa para el estimador): se le pasan en cada encargo. */
+  refs?: Attachment[]
+  /** Apariencia del robot (opcional: los agentes antiguos usan los valores por defecto). */
+  look?: RobotLook
+}
+
+export interface RobotLook {
+  head?: 'redonda' | 'cuadrada' | 'tv' | 'domo'
+  eyes?: 'pixel' | 'redondos' | 'visor' | 'felices' | 'enojados' | 'dormidos' | 'estrellas' | 'guino'
+  antenna?: 'bola' | 'doble' | 'helice' | 'ninguna'
+  acc?: 'ninguno' | 'gorro' | 'sombrero' | 'corona' | 'audifonos' | 'lentes' | 'orejas' | 'halo' | 'cuernos' | 'parche' | 'gafasSol'
+  /** Boca bajo la pantalla; 'ninguna' deja solo los ojos. */
+  mouth?: 'ninguna' | 'sonrisa' | 'neutral' | 'o' | 'diente'
+  cheeks?: 'ninguno' | 'rubor' | 'pecas'
+  /** Ropa sobre el cuerpo. */
+  outfit?: 'ninguna' | 'corbata' | 'mono' | 'bufanda' | 'capa' | 'delantal' | 'chaleco' | 'hoodie'
+}
+
+/** Personaje del usuario: rasgos que el avatar dibuja en capas. Los opcionales se añadieron después. */
+export interface TeamCharacter {
+  name: string
+  role: string
+  skin: string
+  hair: 'corto' | 'rizado' | 'gorro' | 'largo' | 'mono' | 'rapado' | 'cresta' | 'calvo' | 'raya' | 'ondulado' | 'afro' | 'melena' | 'coleta' | 'trenzas' | 'flequillo' | 'undercut' | 'despeinado'
+  /** 'barba' es heredado: ahora va en `facial`. */
+  gear: 'ninguno' | 'lentes' | 'sol' | 'audifonos' | 'gorra' | 'aretes' | 'barba' | 'orejas' | 'lazo' | 'halo' | 'corona' | 'bandana' | 'sombrero' | 'cinta' | 'mascarilla' | 'parche' | 'collar' | 'flor' | 'cuernos' | 'monoculo' | 'gorroNavidad' | 'astas'
+  outfit: 'sudadera' | 'camisa' | 'bata' | 'polera' | 'chaqueta' | 'traje' | 'capucha' | 'overol' | 'delantal' | 'bufanda' | 'rayas' | 'hawaiana' | 'vestido' | 'kimono' | 'armadura' | 'camiseta' | 'jersey' | 'santa' | 'blusa' | 'top' | 'vestidoLargo' | 'falda'
+  /** Cuerpo del personaje; cambia las prendas que se ofrecen primero. Los personajes antiguos no lo traen (= hombre). */
+  gender?: 'hombre' | 'mujer'
+  /** Color del accesorio (si no, el propio de cada uno). */
+  gearColor?: string
+  /** Segundo accesorio, con su propio color. */
+  gear2?: TeamCharacter['gear']
+  gear2Color?: string
+  hairColor?: string
+  eyeColor?: string
+  outfitColor?: string
+  mouth?: 'sonrisa' | 'grande' | 'neutral' | 'sorpresa' | 'lengua' | 'enojada'
+  face?: 'normal' | 'pecas' | 'rubor' | 'lunar' | 'cicatriz'
+  facial?: 'ninguno' | 'barba' | 'bigote' | 'perilla'
+  /** Pantalón (largo o corto) y su color. */
+  pants?: 'largo' | 'corto'
+  pantsColor?: string
+  /** Calzado y su color. */
+  shoes?: 'zapatillas' | 'botas' | 'formales'
+  shoesColor?: string
+  /** Cinturón y su color. */
+  belt?: 'ninguno' | 'fino' | 'ancho' | 'hebilla'
+  beltColor?: string
+}
+
+/** Equipo de agentes + personaje + adornos de la sala (ids de adorno, en orden de colocación). */
+export interface AgentTeam {
+  character: TeamCharacter
+  agents: TeamAgent[]
+  /** Obsoleto: adornos en emoji. Se migran a `props` al abrir la vista. */
+  decor: string[]
+  /** Objetos colocados libremente en la sala (x/y en % de la sala, anclados por el centro). */
+  props?: TeamProp[]
+  /** Chat general del equipo: cada solicitud y la respuesta del agente al que se asignó (últimos 60). */
+  chat?: TeamChatMsg[]
+  /** Plantillas de estimación que reemplazan a las de por defecto (vacío = usar la de por defecto). */
+  estimateTemplates?: { technical?: string; commercial?: string }
+  /** Varias conversaciones; si existe, sustituye a `chat` (que se migra a la primera). */
+  chats?: TeamConv[]
+  activeChat?: string
+}
+
+/** Un paso del guion de un video: la acción en la página, lo que se narra y el subtítulo. */
+export interface VideoStep {
+  action: 'goto' | 'click' | 'fill' | 'press' | 'scroll' | 'wait'
+  /** Selector CSS/Playwright (click, fill, press); URL en goto; píxeles en scroll; ms en wait. */
+  target?: string
+  value?: string
+  /** Texto que se narra con la voz del sistema (y se muestra como subtítulo). */
+  say: string
+  /** Nº de la instrucción del paso a paso a la que responde este paso (0 = intro/cierre). */
+  item?: number
+  /** Cámara en clic/escritura: auto (según el tamaño del control), off (sin zoom) o in (fuerza el acercamiento). */
+  zoom?: 'off' | 'in'
+}
+
+/** Credenciales de prueba para entrar a la app antes de grabar. Nunca se guardan en disco. */
+export interface VideoLogin {
+  user: string
+  password: string
+  /** Opcional: si la pantalla de entrada no es la URL de la app. */
+  loginUrl?: string
+  /** Si es true el video empieza sin sesión y el guion incluye los pasos de login (usa {{usuario}} y {{contraseña}}). */
+  showLogin?: boolean
+}
+
+export interface VideoProject {
+  id: string
+  title: string
+  url: string
+  goal: string
+  steps: VideoStep[]
+  createdAt: number
+  /** Nombre del MP4 final dentro de la carpeta del proyecto; vacío hasta que se graba. */
+  file: string
+  /** Campos del formulario de este video (se guardan para no perderlos). Nunca incluyen credenciales. */
+  notes?: string
+  model?: string
+  useLogin?: boolean
+  showLogin?: boolean
+  loginUrl?: string
+  style?: string
+  /** Voz de la narración: dalia, jorge, elvira, alvaro (neuronales, en línea) o sapi (local). */
+  voice?: string
+  /** Hay una grabación guardada (video sin zoom ni subtítulos + audios): permite reajustar el zoom sin volver a grabar. */
+  session?: boolean
+  /** Cambia con cada montaje; evita que el reproductor muestre una versión en caché. */
+  rev?: number
+}
+
+/** Avance de la generación del guion o de la grabación. */
+export interface VideoProgress {
+  id: string
+  text: string
+  /** Fotograma JPEG en base64 de lo que se está grabando (vista en vivo); sin texto de avance. */
+  frame?: string
+}
+
+/** Línea de progreso en vivo de un agente (herramienta que usa o fase del plan). */
+export interface TeamProgress {
+  agentId: string
+  text: string
+}
+
+/** Una conversación del chat de equipo. */
+export interface TeamConv {
+  id: string
+  name: string
+  msgs: TeamChatMsg[]
+  /** Carpeta del proyecto de esta conversación: la usan todos los agentes. */
+  workdir?: string
+}
+
+export interface TeamChatMsg {
+  id: string
+  role: 'user' | 'agent' | 'system'
+  text: string
+  at: number
+  /** Agente que respondió (role 'agent') o al que se asignó la solicitud. */
+  agentId?: string
+  /** Por qué se eligió ese agente (lo explica el enrutador). */
+  reason?: string
+  /** Archivos adjuntos a la solicitud (role 'user'). */
+  attachments?: Attachment[]
+}
+
+export interface TeamOrchestration {
+  steps: Array<{ agentId: string; instruction: string; output: string }>
+  summary: string
+}
+
+export interface TeamProp {
+  id: string
+  /** Clave del asset (planta, gato, sofá…). */
+  k: string
+  x: number
+  y: number
+  /** Escala 0.6–2. */
+  s: number
+  flip?: boolean
+}
+
+/** Diseño de arquitectura guiado por Claude: de la aclaración de requisitos a opciones, decisión y ADR. */
+export interface ArchDoc {
+  id: string
+  title: string
+  /** Tipo de solución: 'app-web', 'api', 'integracion', 'datos', 'automatizacion', 'otro'… */
+  kind: string
+  /** Alcance: prototipo/pequeño, mediano o grande/producción. */
+  scope: 'small' | 'medium' | 'large'
+  /** Carpeta de un proyecto existente (opcional): Claude la lee para proponer algo coherente con lo que ya hay. */
+  dir: string
+  brief: string
+  messages: { role: 'user' | 'assistant'; text: string; at: number }[]
+  createdAt: number
+  updatedAt: number
+}
+
+/** Progreso de una lección de «Aprender»; el temario está en `shared/courses.ts`. */
+export interface LessonState {
+  /** lección redactada por la IA (se guarda para no volver a pagarla) */
+  text?: string
+  generatedAt?: number
+  done?: boolean
+}
+
+/** Tipos de diagrama: los cinco primeros se dibujan con Mermaid (texto); BPMN usa un modelador gráfico (XML). */
+export type DiagramType = 'flow' | 'sequence' | 'class' | 'state' | 'er' | 'bpmn'
+
+/** Diagrama guardado. `code` es Mermaid o XML BPMN según `type`; `convId` es la conversación con la IA que lo ayuda a generarlo. */
+export interface Diagram {
+  id: string
+  title: string
+  type: DiagramType
+  code: string
+  taskId?: string
+  convId?: string
+  createdAt: number
+  updatedAt: number
+}
+
 export interface DB {
+  diagrams?: Diagram[]
+  architectures?: ArchDoc[]
+  /** Progreso en «Aprender», por id de lección. */
+  learning?: Record<string, LessonState>
+  designStyle?: DesignStyle
   tasks: Task[]
   entries: Entry[]
   settings: Settings
@@ -784,11 +1153,14 @@ export interface DB {
   commands?: string[]
   /** Cambios a mano en la imputación de Redmine, por día y por línea (se quitan al imputar). */
   rmDrafts?: Record<string, Record<string, RedmineDraft>>
+  /** Imputaciones manuales pendientes por día (no vienen del timer). */
+  rmManual?: Record<string, RedmineManualLine[]>
   limits?: RateLimits
   heartbeat?: number
   lastDailyDay?: string
   /** Centro de notificaciones: lo que la app avisó (también lo que no llegó a mostrarse como aviso del sistema). */
   notifications?: AppNotification[]
+  agentTeam?: AgentTeam
   /** Bloques de tiempo reservados para una tarea (solo locales, no se escriben en el calendario). */
   focusBlocks?: FocusBlock[]
 }
@@ -796,6 +1168,171 @@ export interface DB {
 /** Tarea nueva o parcial: sin id se crea una nueva. */
 export type TaskInput = Partial<Task>
 export type EntryPatch = Partial<Entry> & { id: string }
+
+/** Sesión del apartado social (Supabase Auth, independiente del acceso a la app). */
+export interface SocialStatus {
+  signedIn: boolean
+  email?: string
+  name?: string
+  /** cuenta creada pero sin confirmar: falta el código que llegó al correo */
+  pending?: boolean
+  id?: string
+}
+/** Publicación del feed social. */
+export interface SocialPost {
+  id: string
+  userId: string
+  author: string
+  body: string
+  createdAt: string
+  mine: boolean
+}
+
+/** Mascota que acompaña a una persona en la plaza: `kind` es el emoji del animal. */
+export interface SocialPet {
+  kind: string
+  name: string
+  /** sigue = va tras su dueño · libre = pasea sola por la plaza · quieta = se queda donde está (se la llama para que vuelva) */
+  mode?: 'sigue' | 'libre' | 'quieta'
+  /** Celda de la cama (pieza `q` del mapa) que le has asignado: solo la usa tu cliente, que es quien simula la mascota. */
+  bed?: { x: number; y: number }
+  /** Sombrero/gorro, ropa del cuerpo y complemento del cuello (ver PET_HATS, PET_WEARS y PET_NECKS). Los ven todos. */
+  hat?: string
+  wear?: string
+  neck?: string
+}
+/** Prendas de la mascota: id → etiqueta. */
+export const PET_HATS: Array<[string, string]> = [['ninguno', 'Sin gorro'], ['santa', '🎅 Gorro de Papá Noel'], ['astas', '🦌 Astas de reno'], ['fiesta', '🎉 Gorro de fiesta'], ['corona', '👑 Corona'], ['copa', '🎩 Sombrero de copa'], ['lazo', '🎀 Lazo'], ['aureola', '😇 Aureola']]
+export const PET_WEARS: Array<[string, string]> = [['ninguno', 'Sin ropa'], ['jersey', '🎄 Jersey navideño'], ['capa', '🦸 Capa'], ['chaleco', '🦺 Chaleco'], ['rayas', 'Camiseta de rayas']]
+export const PET_NECKS: Array<[string, string]> = [['ninguno', 'Nada'], ['bufanda', '🧣 Bufanda'], ['campana', '🔔 Collar con cascabel'], ['pajarita', '🎀 Pajarita'], ['guirnalda', '✨ Guirnalda']]
+/** Conjunto navideño completo de un clic. */
+export const PET_XMAS = { hat: 'santa', wear: 'jersey', neck: 'campana' }
+export const PET_MODES = ['sigue', 'libre', 'quieta']
+/** Qué hace la mascota ahora mismo (se emite con su posición para que los demás la vean igual). */
+export const PET_STATES = ['idle', 'sit', 'sleep', 'eat']
+/** Animales disponibles para crear una mascota. */
+export const PET_KINDS = ['🐱', '🐶', '🐰', '🐥', '🦊', '🐹', '🐭', '🐢', '🐲', '🦜', '⚡']
+
+/** Persona conectada a la plaza social: su personaje y dónde está (x/y en celdas del mapa, ver plazaMap.ts). */
+export interface SocialPeer {
+  id: string
+  name: string
+  /** Mascota que la acompaña (opcional). */
+  pet?: SocialPet
+  /** Habitación (despacho 1–6) de la que se ha adueñado, y cuándo: ante un choque gana quien la reclamó antes. */
+  room?: number
+  roomAt?: number
+  x: number
+  y: number
+  character: TeamCharacter
+  /** Estilo de dibujo elegido en Apariencia (clasico, chibi, plano, pixel, kawaii). */
+  style?: string
+  /** Cómo está: se muestra junto al nombre. */
+  status?: PresenceStatus
+  /** Tarea en la que trabaja (solo si decidió compartirla). */
+  task?: string
+  /** Sentado en un asiento: lo decide quien se sienta, así todos lo ven igual. */
+  sit?: boolean
+  /** Micro, cámara, pantalla y llamada de la sala: quien lo tiene activo avisa para que se conecte la gente cercana. */
+  media?: SocialMedia
+}
+export interface SocialMedia {
+  mic?: boolean
+  cam?: boolean
+  share?: boolean
+  call?: boolean
+  /** interruptores que esta persona ha tocado: [clave, 1 encendido | 0 apagado, marca de tiempo]. Clave = "x,y" de una lámpara o "zN" de una sala sin lámparas */
+  lights?: [string, number, number][]
+  /** ordenadores (celdas "x,y" de escritorio) que esta persona dejó encendidos a mano */
+  pcs?: string[]
+}
+/** Mensaje de señalización WebRTC (oferta, respuesta, candidatos…) de un compañero. */
+export interface SocialRtc {
+  id: string
+  data: unknown
+}
+/** Mensaje del combate 1vs1 entre dos compañeros (solo lo recibe su destinatario). Ver shared/battle.ts. */
+export interface SocialBattle {
+  /** Quién lo envía. */
+  id: string
+  kind: 'invite' | 'accept' | 'start' | 'decline' | 'pick' | 'cancel'
+  /** Identificador del combate. */
+  bid: string
+  /** invite: semilla del azar · accept/invite: animal y nombre de la mascota · pick: turno y acción. */
+  data?: unknown
+}
+export interface ScreenSource {
+  id: string
+  name: string
+  thumb: string
+}
+export type PresenceStatus = 'disponible' | 'ocupado' | 'reunion' | 'fuera'
+/** Diagrama compartido de la llamada: el modelo completo en JSON (quien edita lo reenvía entero). */
+export interface SocialBoard {
+  id: string
+  type: string
+  code: string
+}
+/** Toque de un compañero para llamar tu atención. */
+export interface SocialBuzz {
+  id: string
+}
+/** Reacción rápida sobre un personaje. */
+export interface SocialEmote {
+  id: string
+  emoji: string
+}
+/** Alguien cambió la oficina: llega el diseño completo. */
+export interface SocialLayout {
+  id: string
+  obj: string[]
+  floor: string[]
+  rot?: string[]
+}
+/** Oficina con dueño, guardada en el servidor: sigue siendo suya (con su mascota) aunque esté desconectado. */
+export interface SocialOffice {
+  room: number
+  owner: string
+  name: string
+  pet?: SocialPet
+  /** instante de la reclamación (ms) */
+  at: number
+}
+export interface SocialOffices {
+  /** false = falta ejecutar supabase/schema.sql: las oficinas funcionan como antes, solo mientras estás conectado */
+  ready: boolean
+  admin: boolean
+  offices: SocialOffice[]
+}
+
+/** Imagen o nota de voz adjunta a un mensaje (data URL pequeño: viaja por el canal en tiempo real). */
+export interface SocialAttach {
+  kind: 'img' | 'voice'
+  data: string
+  /** duración de la nota de voz, en segundos */
+  secs?: number
+}
+export interface SocialSay {
+  id: string
+  text: string
+  attach?: SocialAttach
+  /** Mensaje para toda la oficina; si no, solo lo oye quien está cerca. */
+  all?: boolean
+  /** Mensaje privado: solo lo ven quien lo envía y este destinatario. */
+  to?: string
+}
+/** Posición de alguien que camina (llega por broadcast, unas 10 veces por segundo). */
+export interface SocialMove {
+  id: string
+  x: number
+  y: number
+  /** Velocidad en celdas/s: el receptor proyecta la posición entre mensajes. */
+  vx?: number
+  vy?: number
+  sit?: boolean
+  /** Solo en las mascotas (id `pet:<dueño>`): idle · sit · sleep · eat. */
+  st?: string
+}
 
 export interface IpcChannels {
   state: { args: []; ret: DB }
@@ -845,15 +1382,55 @@ export interface IpcChannels {
   'meetings:summarize': { args: [string]; ret: Meeting } // rehace solo el resumen a partir de la transcripción
   'meetings:retry': { args: [string]; ret: Meeting } // repite la transcripción (si aún está el audio) y el resumen
   'meetings:delete': { args: [string]; ret: void }
+  'meetings:modelStatus': { args: []; ret: ModelStatus } // modelo de voz por defecto: si está y cómo va la descarga
+  'meetings:downloadModel': { args: []; ret: void } // lanza la descarga; el progreso se consulta con modelStatus
+  'meetings:moveTo': { args: [string]; ret: number } // mueve las reuniones a otra carpeta y la fija como destino; devuelve cuántas
   'meetings:extract': { args: [string]; ret: Meeting } // busca tareas en la reunión (las propone, no las crea)
   'meetings:createTasks': { args: [string, MeetingTask[]]; ret: number } // crea las tareas elegidas y las vincula a la reunión; devuelve cuántas
   'badges:get': { args: []; ret: Record<string, number> } // sin leer actuales (para pintar al abrir o recargar la ventana)
   'whatsapp:open': { args: []; ret: void } // lleva a la vista de WhatsApp dentro de la app
+  'window:social': { args: ['open' | 'close' | 'pin' | 'unpin' | 'state']; ret: { open: boolean; pinned: boolean } } // plaza en su propia ventana
+  'social:status': { args: []; ret: SocialStatus }
+  'social:signUp': { args: [string, string, string]; ret: SocialStatus } // correo, contraseña, nombre visible
+  'social:signIn': { args: [string, string]; ret: SocialStatus }
+  'social:recover': { args: [string]; ret: void } // envía el código de recuperación al correo
+  'social:resetPassword': { args: [string, string, string]; ret: SocialStatus } // correo, código, contraseña nueva
+  'social:signOut': { args: []; ret: SocialStatus }
+  'social:feed': { args: []; ret: SocialPost[] }
+  'social:post': { args: [string]; ret: SocialPost }
+  'social:delete': { args: [string]; ret: void }
+  'social:join': { args: [string?, { x: number; y: number; sit?: boolean }?]; ret: void } // entra a la plaza: tu personaje aparece para los demás
+  'social:leave': { args: []; ret: void }
+  'social:petMove': { args: [number, number, number?, number?, string?]; ret: void } // posición y estado (idle/sit/sleep/eat) de tu mascota (la simulas tú y los demás la ven)
+  'social:claimRoom': { args: [number | null, number?]; ret: void } // adueñarse de un despacho (1–6) o soltarlo (null); el 2.º es el instante de la reclamación original
+  'social:offices': { args: []; ret: SocialOffices }
+  'social:officeClaim': { args: [number]; ret: void } // guarda la oficina (1–6) como tuya; suelta la que tuvieras
+  'social:officeRelease': { args: [number]; ret: void } // la tuya, o la de cualquiera si eres admin
+  'social:refresh': { args: [string?, (SocialPet | null)?]; ret: void } // tu personaje o estilo cambió (Apariencia o la plaza): vuelve a publicarlo a los demás
+  'social:move': { args: [number, number, number?, number?, boolean?]; ret: void } // x, y, velocidad y si estás sentado
+  'social:say': { args: [string, boolean?, string?, SocialAttach?]; ret: void } // texto, «para todos» (sin límite de distancia) y, opcional, id del destinatario de un mensaje privado
+  'social:presence': { args: [PresenceStatus, boolean]; ret: void } // cómo estás y si compartes tu tarea activa
+  'social:emote': { args: [string]; ret: void }
+  'social:buzz': { args: [string]; ret: void } // toque a un compañero para avisarle de que le hablas
+  'social:board': { args: [string, string]; ret: void }
+  'social:boardAi': { args: [string, string]; ret: string } // tipo de diagrama, descripción -> JSON del diagrama (una sola llamada a Haiku, solo bajo demanda)
+  'social:media': { args: [SocialMedia]; ret: void } // qué medios tienes activos (visible para los demás)
+  'social:rtc': { args: [string, unknown]; ret: void } // señalización WebRTC hacia un compañero
+  'social:battle': { args: [string, SocialBattle['kind'], string, unknown?]; ret: void } // destinatario, tipo, id del combate, datos (combate Pokémon)
+  'social:screenSources': { args: []; ret: ScreenSource[] }
+  'social:screenChoose': { args: [string | null]; ret: void } // la próxima captura de pantalla usará esta fuente
+  'social:layoutLoad': { args: []; ret: { obj: string[]; floor: string[]; rot?: string[] } | null } // oficina compartida del equipo
+  'social:lightsLoad': { args: []; ret: string[] } // interruptores guardados de las zonas comunes ("clave|0/1|marca")
+  'social:lightsSave': { args: [string[]]; ret: void }
+  'social:layoutSave': { args: [{ obj: string[]; floor: string[]; rot?: string[] }]; ret: void }
   'window:fullscreen': { args: [boolean?]; ret: boolean } // pantalla completa de la ventana actual (sin argumento alterna); devuelve el estado nuevo
   'win:restore': { args: []; ret: void }
   'mini:resize': { args: [number, number]; ret: void } // tamaño que necesita la ventana flotante (formato completo)
   'mini:hide': { args: []; ret: void } // oculta la ventana flotante hasta la próxima vez que se minimice la principal
   'claude:login': { args: []; ret: void }
+  'claude:install': { args: []; ret: void } // terminal con el instalador oficial de Claude Code
+  'copilot:status': { args: []; ret: { installed: boolean; version?: string; loggedIn: boolean | null } } // ¿existe el CLI y hay sesión?
+  'copilot:login': { args: []; ret: void } // terminal con `copilot login`
   'claude:open': { args: [string]; ret: void }
   'vscode:open': { args: [string]; ret: void }
   'chat:send': { args: [string, string, Attachment[]?, ChatContext?]; ret: true }
@@ -886,6 +1463,7 @@ export interface IpcChannels {
   'attach:pick': { args: [string]; ret: Attachment[] } // convId -> archivos elegidos y copiados
   'attach:save': { args: [string, string, Uint8Array]; ret: Attachment } // convId, nombre, bytes (pegar / arrastrar)
   'attach:preview': { args: [string]; ret: string | null } // ruta -> data URL (miniatura)
+  'chat:askAgent': { args: [string, string, string]; ret: true } // convId, agente, mensaje: el agente responde dentro del hilo de la tarea (solo lectura)
   'chat:cancel': { args: [string]; ret: void }
   'chat:permit': { args: [string, string, PermissionChoice]; ret: void } // convId, id de la solicitud, decisión
   'chat:config': { args: [string, { provider?: Provider; model?: string; mode?: ChatMode; profileId?: string }]; ret: void } // proveedor y modelo de la conversación
@@ -922,6 +1500,23 @@ export interface IpcChannels {
   'mockup:list': { args: [string]; ret: MockupFile[] }
   'mockup:delete': { args: [string, string]; ret: void }
   'mockup:export': { args: [string, string, 'png' | 'pdf', number]; ret: string | null } // tarea, archivo, formato, ancho
+  'design:style-get': { args: []; ret: DesignStyle }
+  'design:style-save': { args: [{ brief: string; links: string[] }]; ret: DesignStyle }
+  'design:style-add': { args: [string, Uint8Array]; ret: DesignStyle } // nombre, bytes de una imagen de referencia
+  'design:style-remove': { args: [string]; ret: DesignStyle }
+  'arch:list': { args: []; ret: ArchDoc[] }
+  'arch:save': { args: [Pick<ArchDoc, 'title' | 'kind' | 'scope' | 'dir' | 'brief'> & { id?: string }]; ret: ArchDoc }
+  'arch:delete': { args: [string]; ret: ArchDoc[] }
+  /** step: 'start' | 'options' | 'compare' | 'decide' | 'adr' | 'free'. Devuelve el documento con la respuesta añadida. */
+  'arch:ask': { args: [string, string, string?]; ret: ArchDoc }
+  'learn:list': { args: []; ret: Record<string, LessonState> }
+  'learn:open': { args: [string, boolean?]; ret: LessonState } // la redacta la IA si no está guardada; true = rehacerla
+  'learn:done': { args: [string, boolean]; ret: LessonState }
+  'diagram:list': { args: []; ret: Diagram[] }
+  'diagram:save': { args: [{ id?: string; title: string; type: DiagramType; code: string }]; ret: Diagram }
+  'diagram:delete': { args: [string]; ret: Diagram[] }
+  'diagram:chat': { args: [string, string]; ret: string } // diagrama, tarea -> id de la conversación con la IA (se crea si hace falta)
+  'diagram:export': { args: [string, 'svg' | 'png' | 'mmd' | 'bpmn', string]; ret: string | null } // nombre, formato, contenido (PNG en base64)
   'mockup:reveal': { args: [string]; ret: void }
   'chat:close': { args: [string]; ret: void }
   'chat:reopen': { args: [string]; ret: void }
@@ -936,16 +1531,47 @@ export interface IpcChannels {
   'files:find': { args: [string, string, string]; ret: string[] }
   'notif:read': { args: [string]; ret: void }
   'notif:clear': { args: []; ret: void }
+  'team:get': { args: []; ret: AgentTeam }
+  'team:save': { args: [AgentTeam]; ret: void }
+  'team:ask': { args: [string, string, Attachment[]?, string?, string?]; ret: string } // id del agente, mensaje y adjuntos -> respuesta
+  'team:orchestrate': { args: [string, Attachment[]?, string?, string?]; ret: TeamOrchestration } // el orquestador reparte la solicitud entre los agentes y integra el resultado
+  'team:qa': { args: [string?]; ret: string } // el agente QA prueba en la app aislada lo que cambió el último commit/los cambios sin confirmar
+  'team:cancel': { args: []; ret: void } // detiene los agentes que se estén ejecutando
+  'video:script': { args: [{ url: string; goal: string; login?: VideoLogin; model?: string; notes?: string; id?: string; style?: string }]; ret: VideoProject } // abre la app (con login si hace falta), lee sus controles y pide el guion a Claude
+  'video:record': { args: [VideoProject, VideoLogin?]; ret: VideoProject } // ejecuta el guion con Playwright, narra con SAPI y monta el MP4 con FFmpeg
+  'video:remux': { args: [VideoProject]; ret: VideoProject } // vuelve a montar el MP4 desde la grabación guardada (solo cambia el zoom; no abre el navegador)
+  'video:list': { args: []; ret: VideoProject[] }
+  'video:save': { args: [VideoProject]; ret: VideoProject } // guarda cambios del guion
+  'video:delete': { args: [string]; ret: void }
+  'video:reveal': { args: [string]; ret: void } // muestra el video en el Explorador
+  'video:cancel': { args: []; ret: void }
+  'team:route': { args: [string, string?]; ret: { agentId: string; reason: string } } // solicitud -> agente que debe atenderla
   'telegram:status': { args: []; ret: TelegramStatus }
   'telegram:save': { args: [{ token: string; on: boolean; details: boolean }]; ret: TelegramStatus }
   'telegram:link': { args: []; ret: string }
   'telegram:unlink': { args: []; ret: TelegramStatus }
   'telegram:test': { args: []; ret: void }
+  'fintoc:status': { args: []; ret: FintocStatus }
+  /** Guarda (cifrada) la secret key; vacía la borra. Nunca se devuelve al renderer. */
+  'fintoc:saveKey': { args: [string]; ret: FintocStatus }
+  'fintoc:links': { args: [boolean?]; ret: FintocLinks }
+  /** Credenciales cambiadas y refresh fallidos/rechazados de los últimos `days` días (GET /v2/events). */
+  'fintoc:alerts': { args: [number?]; ret: FintocAlert[] }
+  /** Guarda (cifrado) el link_token de un link; vacío lo borra. Fintoc no lo devuelve al listar links. */
+  'fintoc:setLinkToken': { args: [string, string]; ret: string[] }
+  /** Pone (o borra, si va vacío) el nombre de la sociedad de un RUT. Devuelve el mapa completo. */
+  'fintoc:setHolderName': { args: [string, string]; ret: Record<string, string> }
+  'fintoc:syncHolderNames': { args: []; ret: { learned: number; pending: string[] } }
+  'fintoc:linkDetail':{ args: [string]; ret: FintocLinkDetail }
+  'fintoc:refresh': { args: [string]; ret: FintocRefreshResult }
+  'fintoc:movements': { args: [FintocMovementsQuery]; ret: FintocMovements }
   'spotify:status': { args: []; ret: SpotifyStatus }
-  'spotify:save': { args: [{ clientId: string; focusUri: string; auto: boolean }]; ret: SpotifyStatus }
+  'spotify:save': { args: [{ clientId: string; focusUri: string; auto: boolean; lyricsBar?: boolean }]; ret: SpotifyStatus }
   'spotify:connect': { args: []; ret: SpotifyStatus }
   'spotify:disconnect': { args: []; ret: SpotifyStatus }
   'spotify:now': { args: []; ret: SpotifyNow | null }
+  /** Letra de la canción (título, artista, duración en ms); null si no se encuentra. */
+  'spotify:lyrics': { args: [string, string, number?]; ret: SpotifyLyrics | null }
   'spotify:control': { args: [SpotifyAction]; ret: void }
   'spotify:devices': { args: []; ret: SpotifyDevice[] }
   'spotify:volume': { args: [number]; ret: void } // volumen 0-100 del dispositivo activo
@@ -959,6 +1585,8 @@ export interface IpcChannels {
   'spotify:play': { args: [string]; ret: void }
   /** Añade una canción (spotify:track:…) a la cola. */
   'spotify:queue': { args: [string]; ret: void }
+  'redmine:manualAdd': { args: [string, Omit<RedmineManualLine, 'id'>]; ret: void } // día y línea nueva
+  'redmine:manualDel': { args: [string, string]; ret: void } // día e id
   'redmine:login': { args: []; ret: void }
   'redmine:days': { args: [string, string]; ret: RedmineDay[] }
   'redmine:send': { args: [string, string[], Record<string, number>, Record<string, string>?]; ret: RedmineResult }
@@ -1147,6 +1775,14 @@ export interface ApiResponse {
 export type MeetingStatus = 'recording' | 'transcribing' | 'summarizing' | 'done' | 'error'
 
 /** Reunión grabada: su audio se transcribe en local y Claude redacta el resumen. */
+/** Modelo de voz por defecto de las reuniones (se descarga la primera vez). */
+export interface ModelStatus {
+  present: boolean
+  downloading: boolean
+  percent: number
+  error?: string
+}
+
 export interface Meeting {
   id: string
   title: string
@@ -1196,9 +1832,25 @@ export interface Api {
   onPtyExit(cb: (d: { id: string; code: number }) => void): Unsubscribe
   onQuickAdd(cb: () => void): Unsubscribe
   onGoto(cb: (view: string) => void): Unsubscribe
+  onRedmineProgress(cb: (p: RedmineProgress) => void): Unsubscribe
   onUpdate(cb: (s: UpdateState) => void): Unsubscribe
   onAuth(cb: (s: AuthStatus) => void): Unsubscribe
   onFullscreen(cb: (on: boolean) => void): Unsubscribe
   /** Mensajes sin leer por servicio de mensajería (id de la vista → número). */
   onBadges(cb: (b: Record<string, number>) => void): Unsubscribe
+  /** Qué está haciendo ahora el agente que ejecuta una solicitud del chat de equipo. */
+  onTeamProgress(cb: (p: TeamProgress) => void): Unsubscribe
+  /** Avance al generar el guion o grabar un video. */
+  onVideoProgress(cb: (p: VideoProgress) => void): Unsubscribe
+  onSocialRoom(cb: (peers: SocialPeer[]) => void): Unsubscribe
+  onSocialSay(cb: (m: SocialSay) => void): Unsubscribe
+  onSocialPos(cb: (m: SocialMove) => void): Unsubscribe
+  onSocialEmote(cb: (m: SocialEmote) => void): Unsubscribe
+  onSocialBuzz(cb: (m: SocialBuzz) => void): Unsubscribe
+  onSocialBoard(cb: (m: SocialBoard) => void): Unsubscribe
+  onSocialLayout(cb: (m: SocialLayout) => void): Unsubscribe
+  onSocialOffice(cb: () => void): Unsubscribe
+  onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
+  onSocialBattle(cb: (m: SocialBattle) => void): Unsubscribe
+  onSocialWindow(cb: (open: boolean) => void): Unsubscribe
 }

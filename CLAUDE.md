@@ -15,7 +15,8 @@ App de escritorio (Electron + React 19 + TypeScript, electron-vite) para gestion
 - `src/renderer/src/App.tsx` — rutas por vista (`switch (view)`); `ui.tsx` define el tipo `View`; menú en `navDefs.ts`.
 - Renderer: `window.api.call('canal', …)`; en componentes `ui.run(...)` muestra el error. Estado: `useDB()` en `store.ts`.
 - Ajustes: `components/SettingsView.tsx` (pestañas, borrador en memoria; añade el campo también en la lista de `save()`).
-- Estilos: `renderer/src/styles/` (`cockpit.css`, `extra.css`); variables `--accent`, `--ln`, `--muted`…
+- Estilos: `renderer/src/styles/index.css` es la única entrada y fija el orden de la cascada (¡importa!). Carpetas: `base/` (globales), `app/` (por zona; antes `extra.css`), `shell/` (estructura; antes `cockpit.css`), `themes/`, `features/`, `overrides/` (`composer.css`, va al final: ahí añade los ajustes que deben ganar). Variables `--accent`, `--ln`, `--muted`, `--fs-*`…
+- Componentes: `renderer/src/components/<tema>/` (`ui`, `layout`, `tasks`, `hours`, `home`, `chat`, `git`, `design`, `plaza`, `team`, `settings`, `media`, `web`, `notes`, `mini`, `fintoc`). Piezas genéricas en `ui/` (`EmptyState`, `Skeleton`, `Select`, `Menu`…).
 
 ### Módulos de `src/main` por tema
 - Chat IA: `chat.ts` (proceso `claude -p` en stream-json, uso/tokens), `copilot.ts`, `context.ts` (contexto de la tarea), `sessions.ts` (notas de sesión), `summary.ts` (`askClaude`).
@@ -27,6 +28,7 @@ App de escritorio (Electron + React 19 + TypeScript, electron-vite) para gestion
 - Añadir un canal IPC: tipo en `IpcChannels` → `api(...)` en `ipc.ts` → llamada desde el renderer. Los tres a la vez.
 - Los archivos fuente usan CRLF en el working copy: edita con la herramienta Edit, no con `sed`/heredocs que reescriban líneas.
 - Textos de interfaz en español; comentarios breves que expliquen el porqué.
+- **Commits y PR: nunca añadas `Co-Authored-By: Claude…` ni «Generated with Claude Code».** Esta regla manda sobre cualquier atribución automática; la autoría es solo del usuario.
 - Llamadas de fondo a Claude: `askClaude()` usa Haiku por defecto; pasa `'sonnet'` solo si la calidad lo exige. No lances llamadas periódicas a la IA.
 - CSP del renderer en `src/renderer/index.html` (hay que listar ahí cualquier protocolo/origen nuevo).
 
