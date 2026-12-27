@@ -23,6 +23,14 @@ function Ring({ size, stroke, p, cls }: { size: number; stroke: number; p: numbe
   const c = 2 * Math.PI * r
   return (
     <svg className={`hv2-ringsvg ${cls ?? ''}`} width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+      <defs>
+        {/* degradado del acento (lo usa el tema Aurora; el resto de temas siguen con trazo liso) */}
+        <linearGradient id="hv2-rg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: 'var(--accent)' }} />
+          <stop offset=".6" style={{ stopColor: 'var(--accent2)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--accent3)' }} />
+        </linearGradient>
+      </defs>
       <circle className="trk" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />
       {p > 0.005 && <circle className="val" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - c * Math.min(Math.max(p, 0), 1)} style={{ ['--full' as string]: c }} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
     </svg>

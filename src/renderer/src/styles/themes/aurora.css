@@ -1,0 +1,208 @@
+/* Tema Aurora (claro y oscuro): cristal, luces de acento, grano y degradados.
+   Va el último del index.css; el selector extra `body` gana a los overrides V2. */
+
+html[data-preset^="aurora"] {
+  --au-r: 18px;
+  --au-glass: color-mix(in srgb, var(--panel) 72%, transparent);
+  --au-glass2: color-mix(in srgb, var(--panel2) 60%, transparent);
+  --au-edge: color-mix(in srgb, var(--accent) 22%, var(--line));
+  --au-grad: linear-gradient(135deg, var(--accent), var(--accent2));
+  /* barra lateral teñida con el acento de cada variante */
+  --au-rail: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 13%, var(--au-glass)),
+    color-mix(in srgb, var(--accent3) 7%, var(--au-glass)));
+  --au-btn-glow: var(--accent);
+}
+
+/* Grano fino sobre toda la app */
+html[data-preset^="aurora"]::after {
+  content: ''; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+html[data-preset="auroraclaro"]::after { opacity: .07; mix-blend-mode: multiply; }
+
+/* Cristal: carriles, paneles y barras */
+html[data-preset^="aurora"] body :is(.v2rail, .v2panel) { background: var(--au-rail); }
+html[data-preset^="aurora"] body .topbar {
+  background: var(--au-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-color: var(--au-edge);
+}
+
+/* Tarjetas con cristal y foco de luz que sigue al cursor */
+html[data-preset^="aurora"] body :is(.hv2-card, .kb-card, .gcard, .set-card, .card, .bc, .kb-col) {
+  position: relative;
+  background: var(--au-glass);
+  border: 1px solid var(--au-edge);
+  border-radius: var(--au-r);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+html[data-preset^="aurora"] body :is(.hv2-card, .kb-card, .gcard, .set-card, .card)::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  opacity: 0; transition: opacity .25s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+}
+html[data-preset^="aurora"] body :is(.hv2-card, .kb-card, .gcard, .set-card, .card):hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+  box-shadow: 0 10px 34px -14px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+html[data-preset^="aurora"] body :is(.hv2-card, .kb-card, .gcard, .set-card, .card):hover::before { opacity: 1; }
+
+/* Modales */
+html[data-preset^="aurora"] body :is(.modal, .dialog) {
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  border: 1px solid var(--au-edge);
+  border-radius: 22px;
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .55);
+}
+
+/* Botón primario y títulos */
+html[data-preset^="aurora"] body .btn.primary {
+  background: var(--au-grad); color: var(--on-accent); border-color: transparent;
+  box-shadow: 0 6px 22px -8px var(--au-btn-glow);
+}
+html[data-preset^="aurora"] body .btn.primary:hover { filter: brightness(1.08); box-shadow: 0 8px 28px -6px var(--au-btn-glow); }
+html[data-preset^="aurora"] body .tb-title h1 {
+  background: linear-gradient(100deg, var(--text), var(--accent) 60%, var(--accent2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* Inicio: hero, anillo y barras */
+html[data-preset^="aurora"] body .hv2-hero {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+    radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--accent3) 14%, transparent), transparent 60%),
+    var(--au-glass);
+}
+html[data-preset^="aurora"] body .hv2-ringsvg .val {
+  stroke: url(#hv2-rg);
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+html[data-preset^="aurora"] body .hv2-ringsvg .trk { stroke: color-mix(in srgb, var(--text) 10%, transparent); }
+html[data-preset^="aurora"] body .hv2-trk i {
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+html[data-preset^="aurora"] body .hv2-week .bar.f {
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+}
+html[data-preset^="aurora"] body .hv2-week .bar.td {
+  box-shadow: 0 0 16px -2px var(--accent);
+}
+html[data-preset^="aurora"] body .hv2-trow,
+html[data-preset^="aurora"] body .v2-link { transition: transform .15s, background .15s; }
+html[data-preset^="aurora"] body .hv2-trow:hover,
+html[data-preset^="aurora"] body .v2-link:hover { transform: translateX(3px); }
+
+/* Tablero: cabeceras de columna con las tres luces */
+html[data-preset^="aurora"] body .kb-col:nth-child(3n+1) { border-top: 2px solid var(--accent); }
+html[data-preset^="aurora"] body .kb-col:nth-child(3n+2) { border-top: 2px solid var(--accent2); }
+html[data-preset^="aurora"] body .kb-col:nth-child(3n)   { border-top: 2px solid var(--accent3); }
+
+/* Chat: burbuja del usuario con degradado */
+html[data-preset^="aurora"] body .msg.user .bubble,
+html[data-preset^="aurora"] body .msg.user > div {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, var(--user)), var(--user));
+  border: 1px solid var(--au-edge);
+}
+
+/* Campos: anillo de foco */
+html[data-preset^="aurora"] body :is(input, textarea, select):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+/* Animaciones (apagadas con movimiento reducido o data-motion="off") */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-preset^="aurora"]:not([data-motion="off"]) body .hv2-trk i::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent);
+    transform: translateX(-100%); animation: au-sweep 2.8s ease-in-out infinite;
+  }
+  html[data-preset^="aurora"]:not([data-motion="off"]) body .hv2-trk i { position: relative; overflow: hidden; }
+  html[data-preset^="aurora"]:not([data-motion="off"]) body .hv2-chip.live { animation: au-ping 2.2s ease-in-out infinite; }
+}
+@keyframes au-sweep { to { transform: translateX(100%); } }
+@keyframes au-ping {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent2) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px transparent; }
+}
+
+/* El blur y el borde de rail/panel se mantienen; solo cambia el fondo (arriba). */
+html[data-preset^="aurora"] body :is(.v2rail, .v2panel) {
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-color: var(--au-edge);
+}
+
+/* ================= Variantes: barra lateral y efecto de botones ================= */
+
+/* Océano: barra azul profunda, botón con barrido de brillo al pasar el ratón */
+html[data-preset="auroraoceano"] {
+  --au-rail: linear-gradient(180deg, #0b2a47 0%, #071a2d 55%, #050f1a 100%);
+  --au-btn-glow: #1e8fd6;
+}
+html[data-preset="auroraoceano"] body .btn.primary { position: relative; overflow: hidden; }
+html[data-preset="auroraoceano"] body .btn.primary::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform .6s ease;
+}
+html[data-preset="auroraoceano"] body .btn.primary:hover::after { transform: translateX(120%); }
+
+/* Esmeralda: barra verde bosque, botón con aura que respira */
+html[data-preset="auroraesmeralda"] {
+  --au-rail: linear-gradient(180deg, #0d3023 0%, #08201a 55%, #050f0b 100%);
+  --au-btn-glow: #12a566;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-preset="auroraesmeralda"]:not([data-motion="off"]) body .btn.primary { animation: au-breathe 3.2s ease-in-out infinite; }
+}
+@keyframes au-breathe {
+  0%, 100% { box-shadow: 0 6px 20px -8px #12a566; }
+  50% { box-shadow: 0 8px 32px -4px #4be39a; }
+}
+
+/* Atardecer: barra cálida, botón con degradado de tres tonos que se desplaza */
+html[data-preset="auroraatardecer"] {
+  --au-rail: linear-gradient(180deg, #3a1618 0%, #230f12 55%, #130a0b 100%);
+  --au-btn-glow: #e5592b;
+}
+html[data-preset="auroraatardecer"] body .btn.primary {
+  background: linear-gradient(110deg, var(--accent), var(--accent2) 35%, var(--accent3) 70%, var(--accent));
+  background-size: 220% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-preset="auroraatardecer"]:not([data-motion="off"]) body .btn.primary:hover { animation: au-slide 1.4s linear infinite; }
+}
+@keyframes au-slide { to { background-position: -220% 0; } }
+
+/* Orquídea: barra violeta, botón "cristal" con borde de neón y relleno suave */
+html[data-preset="auroraorquidea"] {
+  --au-rail: linear-gradient(180deg, #2c1250 0%, #1a0d30 55%, #0f0817 100%);
+  --au-btn-glow: #d58bff;
+}
+html[data-preset="auroraorquidea"] body .btn.primary {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent3) 22%, transparent));
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: inset 0 0 14px -4px var(--accent), 0 0 18px -6px var(--accent);
+}
+html[data-preset="auroraorquidea"] body .btn.primary:hover { box-shadow: inset 0 0 20px -2px var(--accent), 0 0 28px -4px var(--accent); }
+
+/* Brisa (claro): barra menta clara, botón que se eleva con sombra suave */
+html[data-preset="aurorabrisa"] {
+  --au-rail: linear-gradient(180deg, #cfeee4 0%, #e0f1ec 60%, #eaf5f2 100%);
+  --au-btn-glow: #0e7f67;
+}
+html[data-preset="aurorabrisa"]::after { opacity: .06; mix-blend-mode: multiply; }
+html[data-preset="aurorabrisa"] body .btn.primary { transition: transform .15s, box-shadow .15s, filter .15s; }
+html[data-preset="aurorabrisa"] body .btn.primary:hover { transform: translateY(-2px); }
+html[data-preset="aurorabrisa"] body .btn.primary:active { transform: translateY(0); }
