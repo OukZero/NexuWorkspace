@@ -5,6 +5,7 @@ import type { MemoryHit, MemoryStatus, Task } from '../../../shared/types'
 import { dataPath, getDb } from '../../db'
 import { tasksRepo } from '../../data/repos'
 import { DIMS, MODEL, embed, modelState } from './embedder'
+import { redact } from './redact'
 import { type DumpFile, clearAll, counts, dump, fileHash, getRoots, indexedPaths, putDumped, putFile, removeFile, search } from './store'
 
 const CODE = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.cs', '.java', '.go', '.rs', '.sql', '.html', '.css', '.sh', '.ps1'])
@@ -51,13 +52,7 @@ export function chunk(text: string, max = 1200): string[] {
 
 const isInfra = (name: string): boolean => !LOCKFILE.test(name) && (INFRA_EXT.has(path.extname(name).toLowerCase()) || INFRA_NAME.test(name))
 
-/** Tapa credenciales evidentes antes de vectorizar: el texto se guarda y se puede exportar. */
-export function redact(text: string): string {
-  return text
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[clave privada oculta]')
-    .replace(/\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, '[clave AWS oculta]')
-    .replace(/(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)(\w*)(\s*[:=]\s*)(['"]?)[^\s'",]{6,}/gi, '$1$2$3$4[oculto]')
-}
+export { redact }
 
 function* walk(dir: string, depth = 0): Generator<string> {
   if (depth > 12) return

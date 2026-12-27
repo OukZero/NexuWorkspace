@@ -39,6 +39,11 @@ function db(): DatabaseSync {
 /** Acceso al SQLite de la memoria para otros módulos (el vigía guarda aquí sus tablas). */
 export const memDb = db
 
+/** Descarta la caché de vectores (tras restaurar una copia la base cambia por debajo). */
+export const dropCache = (): void => {
+  cache = null
+}
+
 export function getKv<T>(key: string, fallback: T): T {
   const r = db().prepare('SELECT value FROM kv WHERE key = ?').get(key) as { value: string } | undefined
   if (!r) return fallback

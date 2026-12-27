@@ -1387,6 +1387,23 @@ export interface IpcChannels {
   'news:read': { args: [string | null]; ret: void } // marca una novedad (o todas, con null) como leída
   'memory:export': { args: []; ret: string | null } // guarda el conocimiento (recuerdos, chats, notas, docs; sin código) en un archivo; devuelve la ruta o null si se cancela
   'memory:import': { args: []; ret: number | null } // carga un archivo exportado; devuelve cuántos elementos o null si se cancela
+  'personal:status': { args: []; ret: PersonalStatus }
+  'personal:facts': { args: [FactFilter?]; ret: PersonalFact[] }
+  'personal:fact-create': { args: [FactInput]; ret: FactResult } // las inferencias siempre entran como «propuesto»
+  'personal:fact-confirm': { args: [number]; ret: PersonalFact } // solo el usuario confirma: propuesto → confirmado
+  'personal:fact-update': { args: [number, FactPatch]; ret: PersonalFact } // corrección explícita del usuario
+  'personal:fact-invalidate': { args: [number]; ret: PersonalFact } // → obsoleto
+  'personal:fact-replace': { args: [number, FactInput]; ret: PersonalFact } // el anterior queda «reemplazado» y enlazado al nuevo
+  'personal:fact-delete': { args: [number]; ret: true }
+  'personal:fact-provenance': { args: [number]; ret: FactProvenance }
+  'personal:episodes': { args: [EpisodeFilter?]; ret: PersonalEpisode[] }
+  'personal:episode-create': { args: [EpisodeInput]; ret: PersonalEpisode }
+  'personal:episode-delete': { args: [number]; ret: true }
+  'personal:observations': { args: [ObservationFilter?]; ret: PersonalObservation[] }
+  'personal:observation-create': { args: [ObservationInput]; ret: PersonalObservation }
+  'personal:backup': { args: []; ret: PersonalBackup | null } // copia ahora (null si ya hay una de hoy)
+  'personal:backups': { args: []; ret: PersonalBackup[] } // diarias e instantáneas
+  'personal:restore': { args: [string]; ret: true } // nombre de una copia de la lista; antes guarda una instantánea de lo actual
   'apiclient:load': { args: []; ret: ApiStore }
   'apiclient:save': { args: [ApiStore]; ret: void }
   'apiclient:send': { args: [ApiRequest, Record<string, string>]; ret: ApiResponse } // petición y variables del entorno
@@ -1975,4 +1992,129 @@ export interface Api {
   onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
   onSocialBattle(cb: (m: SocialBattle) => void): Unsubscribe
   onSocialWindow(cb: (open: boolean) => void): Unsubscribe
+}
+
+// ── Personal AI: memoria personal (memoria.db) ──
+/** Origen de un recuerdo: solo `user` es información explícita; el resto nunca se confirma solo. */
+export type PersonalSource = 'user' | 'conversation' | 'inference' | 'statistic'
+export type FactCategory = 'profile' | 'procedural'
+export type FactStatus = 'proposed' | 'confirmed' | 'outdated' | 'superseded'
+
+export interface PersonalFact {
+  id: number
+  category: FactCategory
+  key: string
+  value: string
+  confidence: number // 0..1
+  status: FactStatus
+  sourceType: PersonalSource
+  sourceId: string
+  supersededBy: number | null
+  createdAt: number
+  updatedAt: number
+}
+export interface FactInput {
+  category: FactCategory
+  key: string
+  value: string
+  confidence?: number
+  sourceType: PersonalSource
+  sourceId?: string
+}
+export interface FactPatch {
+  value?: string
+  confidence?: number
+}
+export interface FactFilter {
+  category?: FactCategory
+  status?: FactStatus
+  /** Por defecto solo propuestos y confirmados. */
+  includeInactive?: boolean
+  limit?: number
+}
+export interface FactResult {
+  fact: PersonalFact
+  created: boolean
+  /** Ya existía el mismo valor. */
+  duplicate: boolean
+  /** Existe un recuerdo confirmado con otro valor: no se sobrescribe. `fact` es el existente. */
+  conflict: boolean
+}
+export interface FactChange {
+  id: number
+  factId: number
+  at: number
+  action: 'create' | 'refresh' | 'confirm' | 'update' | 'invalidate' | 'replace' | 'superseded'
+  oldValue: string | null
+  newValue: string | null
+  oldStatus: FactStatus | null
+  newStatus: FactStatus | null
+  sourceType: PersonalSource
+  sourceId: string
+}
+export interface FactProvenance {
+  fact: PersonalFact
+  history: FactChange[]
+}
+
+export type EpisodeType = 'decision' | 'problem_solved' | 'result' | 'milestone' | 'experience' | 'session_summary'
+export interface PersonalEpisode {
+  id: number
+  type: EpisodeType
+  title: string
+  summary: string
+  sourceType: PersonalSource
+  sourceId: string
+  occurredAt: number
+  createdAt: number
+}
+export interface EpisodeInput {
+  type: EpisodeType
+  title: string
+  summary: string
+  sourceType: PersonalSource
+  sourceId?: string
+  occurredAt?: number
+}
+export interface EpisodeFilter {
+  type?: EpisodeType
+  since?: number
+  limit?: number
+}
+
+export interface PersonalObservation {
+  id: number
+  metric: string
+  description: string
+  sampleSize: number
+  confidence: number
+  periodStart: number
+  periodEnd: number
+  createdAt: number
+}
+export interface ObservationInput {
+  metric: string
+  description: string
+  sampleSize: number
+  confidence: number
+  periodStart: number
+  periodEnd: number
+}
+export interface ObservationFilter {
+  metric?: string
+  limit?: number
+}
+
+export interface PersonalBackup {
+  name: string
+  bytes: number
+  at: number
+  kind: 'daily' | 'snapshot' // diaria o instantánea previa a migrar/restaurar
+}
+export interface PersonalStatus {
+  schemaVersion: number
+  facts: Record<FactStatus, number>
+  episodes: number
+  observations: number
+  lastBackup: PersonalBackup | null
 }
