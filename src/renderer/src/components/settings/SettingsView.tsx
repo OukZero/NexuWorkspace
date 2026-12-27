@@ -280,6 +280,7 @@ export function SettingsView(): ReactNode {
       limitAlerts: s.limitAlerts !== false,
       prAutoReview: s.prAutoReview !== false,
       claudeWeb: s.claudeWeb !== false,
+      personalAi: s.personalAi === true,
       cheapAt: s.cheapAt ?? 0,
       profiles: s.profiles,
       taskTemplates: s.taskTemplates,
@@ -517,6 +518,12 @@ export function SettingsView(): ReactNode {
                   Permitir que Claude consulte páginas web (WebFetch y WebSearch) en los chats
                 </Toggle>
                 <div className="meta">El contenido de una página es externo y podría intentar darle órdenes: desactívalo si trabajas con sitios que no controlas.</div>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <Toggle checked={s.personalAi === true} onChange={(v) => set('personalAi', v)}>
+                  Usar mi memoria personal en los chats
+                </Toggle>
+                <div className="meta">Añade al mensaje, como datos y no como instrucciones, los recuerdos confirmados que vengan al caso (pocos y breves). Se envían al proveedor del chat (Claude, Copilot o Gemini). Desactivarlo no borra nada.</div>
               </div>
             </Card>
 

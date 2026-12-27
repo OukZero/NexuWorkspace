@@ -686,6 +686,8 @@ export interface Settings {
   outlookClientId?: string
   /** Permitir que Claude consulte páginas web (WebFetch y WebSearch) en todos los chats; por defecto sí. */
   claudeWeb?: boolean
+  /** Personal AI en el chat: antepone al mensaje los recuerdos confirmados relevantes (datos, no instrucciones). Por defecto desactivado; desactivarlo no borra nada. */
+  personalAi?: boolean
   /** Sitios guardados para los paneles «Web». */
   webLinks?: WebLink[]
   outlookTenant?: string
@@ -1404,6 +1406,8 @@ export interface IpcChannels {
   'personal:backup': { args: []; ret: PersonalBackup | null } // copia ahora (null si ya hay una de hoy)
   'personal:backups': { args: []; ret: PersonalBackup[] } // diarias e instantáneas
   'personal:restore': { args: [string]; ret: true } // nombre de una copia de la lista; antes guarda una instantánea de lo actual
+  'personal:context-preview': { args: [string]; ret: PersonalContextReport } // mensaje -> qué recuerdos se usarían (no escribe nada; respeta el ajuste)
+  'personal:context-last': { args: [string]; ret: PersonalContextReport | null } // conversación -> recuerdos usados en su último mensaje
   'apiclient:load': { args: []; ret: ApiStore }
   'apiclient:save': { args: [ApiStore]; ret: void }
   'apiclient:send': { args: [ApiRequest, Record<string, string>]; ret: ApiResponse } // petición y variables del entorno
@@ -2110,6 +2114,25 @@ export interface PersonalBackup {
   bytes: number
   at: number
   kind: 'daily' | 'snapshot' // diaria o instantánea previa a migrar/restaurar
+}
+/** Un recuerdo que entró en el contexto de un mensaje (sin su contenido: solo qué es, de dónde viene y por qué). */
+export interface PersonalContextUse {
+  kind: 'fact' | 'episode' | 'observation' | 'document'
+  /** Id del recuerdo (hecho/episodio/observación) o ruta del fragmento documental. */
+  id: string
+  /** Categoría y clave, título o métrica. */
+  label: string
+  /** Solo hechos: `confirmed` o `proposed` (tentativo). */
+  status?: FactStatus
+  sourceType?: PersonalSource
+  sourceId?: string
+  reason: string
+}
+export interface PersonalContextReport {
+  enabled: boolean
+  used: PersonalContextUse[]
+  estimatedTokens: number
+  at: number
 }
 export interface PersonalStatus {
   schemaVersion: number

@@ -14,6 +14,7 @@ import { openCopilotLogin } from '../dev/launch'
 import { listLearning, openLesson, setLessonDone } from './learning'
 import { buildContext, expandVars, repoDirOf, taskById as findTask, withContext } from './context'
 import { addStyleRef, deleteMockup, exportMockup, getStyle, listMockups, removeStyleRef, revealMockups, saveStyle } from './mockups'
+import { personalForChat, remember as rememberReport } from '../personal/context/runtime'
 import * as sessions from './sessions'
 import * as skills from './skills'
 import { summarizeConversation } from './summary'
@@ -67,8 +68,13 @@ export function registerAiIpc(): void {
       const task = findTask(c.taskId)
       const text = await expandVars(task, rawText)
       const preview = ctx?.kinds.length ? await buildContext(task, ctx) : null
-      if (preview?.text || text !== rawText) {
-        chat.send(convId, text, files, { model: preview ? withContext(preview, text) : text, labels: preview?.labels ?? [] })
+      // memoria personal (opcional, desactivada por defecto): va delante como datos; con el ajuste apagado no hace nada
+      const mem = await personalForChat(text, task)
+      rememberReport(convId, mem)
+      if (preview?.text || mem.text || text !== rawText) {
+        const body = preview ? withContext(preview, text) : text
+        const labels = [...(preview?.labels ?? []), ...(mem.used.length ? [`Memoria personal (${mem.used.length})`] : [])]
+        chat.send(convId, text, files, { model: mem.text ? `${mem.text}\n\n${body}` : body, labels })
         return true
       }
     }
