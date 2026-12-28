@@ -143,6 +143,29 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#e8edfa', panel: '#f5f7ff', panel2: '#dbe4f8', line: '#c6d2ee', text: '#131a35', muted: '#55608a', user: '#d3e2ff', code: '#dfe7f8', over: '#edf1ff' },
     ['#22d3ee', '#0b7fa6']
   ),
+  // Neón: el más vistoso; las luces, barras animadas y bordes que brillan están en aurora.css
+  auroraneon: aurora(
+    'Aurora Neón',
+    'dark',
+    { bg: '#05030d', panel: '#0c0818', panel2: '#150e28', line: '#2a1b4a', text: '#f3eeff', muted: '#9a8bc4', user: '#2f1a63', code: '#030108', over: '#110a20' },
+    ['#00f0ff', '#0a8cff'],
+    ['#ff2bd6', '#b6ff3c']
+  ),
+  auroraneonclaro: aurora(
+    'Aurora Neón claro',
+    'light',
+    { bg: '#f6f3ff', panel: '#ffffff', panel2: '#ece6fb', line: '#d9cff3', text: '#150f2b', muted: '#6a5f8f', user: '#e0d6ff', code: '#ece6fb', over: '#f1ecfd' },
+    ['#0aa5d6', '#0a6cff'],
+    ['#e0189f', '#6fb300']
+  ),
+  // Pulso: el efecto (haz de luz que recorre el borde) está en la propia barra lateral
+  aurorapulso: aurora(
+    'Aurora Pulso',
+    'dark',
+    { bg: '#07080d', panel: '#100e0b', panel2: '#1b1710', line: '#33281a', text: '#fff5e6', muted: '#b39d80', user: '#4a3210', code: '#050507', over: '#14110c' },
+    ['#ffb347', '#ff7a18'],
+    ['#ff4d6d', '#ffe29a']
+  ),
   // ---- Variantes Aurora (misma estructura y efectos; cambian tono, barra lateral y botones en aurora.css) ----
   auroraoceano: aurora(
     'Aurora Océano',
