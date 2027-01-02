@@ -14,6 +14,7 @@ import { ProfilesEditor, TaskTemplatesEditor } from '../tasks/ListEditors'
 import { UpdateCard } from '../ui/UpdateCard'
 import { MeetingsStorageSettings } from './MeetingsStorageSettings'
 import { AppearanceSettings } from './AppearanceSettings'
+import { ExclusionsSettings } from './ExclusionsSettings'
 import { SkillsWindow } from '../chat/SkillsWindow'
 import { ALL_CONTEXT, CONTEXT_HINT, CONTEXT_LABEL, DEFAULT_CONTEXT, profilesOf, taskTemplatesOf, templatesOf } from '../../../../shared/templates'
 
@@ -45,6 +46,7 @@ const CARD_TAB: Record<string, Tab> = {
   'Límites de la cuenta': 'ia',
   'Contexto automático': 'ia',
   'Contexto de los chats': 'ia',
+  'Memoria personal': 'ia',
   'Prompt inicial': 'prompts',
   'Plantillas de prompts': 'prompts',
   'Perfiles de agente': 'prompts',
@@ -280,6 +282,7 @@ export function SettingsView(): ReactNode {
       limitAlerts: s.limitAlerts !== false,
       prAutoReview: s.prAutoReview !== false,
       claudeWeb: s.claudeWeb !== false,
+      personalAi: s.personalAi === true,
       cheapAt: s.cheapAt ?? 0,
       profiles: s.profiles,
       taskTemplates: s.taskTemplates,
@@ -520,6 +523,14 @@ export function SettingsView(): ReactNode {
               </div>
             </Card>
 
+            <Card icon="ia" title="Memoria personal" sub="Asistente personal, recuerdos y exclusiones">
+              <Toggle checked={s.personalAi === true} onChange={(v) => set('personalAi', v)}>
+                Activar el asistente personal y su memoria
+              </Toggle>
+              <div className="meta">Activa la sección «Asistente» (conversaciones, proyectos, grafo y planes) y usa tus recuerdos confirmados en los chats, como datos y no como instrucciones (pocos y breves). Además, cuando preguntas por tu trabajo, consulta en solo lectura tus tareas, tiempo, notas, reuniones y conversaciones, y adjunta lo necesario. Todo ello se envía al proveedor del chat (Claude, Copilot o Gemini). Pulsa «Guardar» para aplicarlo. Desactivarlo no borra nada.</div>
+              <ExclusionsSettings />
+            </Card>
+
             <Card icon="card" title="Plantillas de prompts" sub="Los marcados con ★ salen como botones; búscalos con # en el chat">
             <div className="grid2">
               <div style={wide}>
@@ -715,7 +726,7 @@ export function SettingsView(): ReactNode {
 
           {tab === 'sistema' && (
             <>
-            <AccountSettings />
+            <AccountSettings wrap={(c) => <Card icon="sistema" title="Cuenta" sub="Tu sesión en este equipo">{c}</Card>} />
             <Card icon="sistema" title="Terminal" sub="Dónde y con qué se abre">
             <div className="grid2">
               <div>

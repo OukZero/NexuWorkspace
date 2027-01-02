@@ -1,11 +1,11 @@
-# Shutoki AI Workspace
+# Nexu Workspace
 
 App de escritorio (Electron + React 19 + TypeScript, electron-vite) para gestionar tareas con timer, horas → Excel/Redmine, chat con Claude/Copilot, Git/GitHub, notas, reuniones (whisper.cpp local), Telegram, Spotify, WhatsApp y navegador. Interfaz y mensajes en español.
 
 ## Comandos
 - `npm run typecheck` — tipos de main y renderer (hazlo siempre antes de dar algo por terminado).
-- `npx electron-vite build` — compila. `npm run dev` abre la app en desarrollo.
-- `npm run pack` — genera `release\win-unpacked\Shutoki AI Workspace.exe` (falla con EBUSY si la app está abierta).
+- `npx electron-vite build` — compila. `npm run dev` abre la app en desarrollo, con datos aparte en `%APPDATA%\mis-tareas-dev` (los reales solo los abren el `.exe` y `tools/launch*.ps1`; ver `src/main/datadir.ts`).
+- `npm run pack` — genera `release\win-unpacked\Nexu Workspace.exe` (falla con EBUSY si la app está abierta).
 - No hay tests automáticos.
 
 ## Dónde está cada cosa

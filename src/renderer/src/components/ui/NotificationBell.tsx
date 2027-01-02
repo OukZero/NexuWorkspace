@@ -6,8 +6,8 @@ import { useDB, useNow } from '../../store'
 import { useUi } from '../../ui'
 import { G } from '../plaza/glyphs'
 
-const ICON: Record<NotificationKind, string> = { daily: '☀', reminder: '⏱', done: '✓', attention: '!', permission: '🔐', idle: '⏸', ci: '⚙', whatsapp: '💬', calendar: '📅' }
-const TONE: Record<NotificationKind, string> = { daily: 'accent', reminder: 'warn', done: 'ok', attention: 'danger', permission: 'warn', idle: 'muted', ci: 'accent', whatsapp: 'ok', calendar: 'warn' }
+const ICON: Record<NotificationKind, string> = { daily: '☀', reminder: '⏱', done: '✓', attention: '!', permission: '🔐', idle: '⏸', ci: '⚙', whatsapp: '💬', calendar: '📅', news: '📰' }
+const TONE: Record<NotificationKind, string> = { daily: 'accent', reminder: 'warn', done: 'ok', attention: 'danger', permission: 'warn', idle: 'muted', ci: 'accent', whatsapp: 'ok', calendar: 'warn', news: 'accent' }
 
 function ago(ts: number, now: number): string {
   const s = Math.max(0, Math.round((now - ts) / 1000))

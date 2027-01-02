@@ -1,4 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { IntentBar, INTENTS, usePlanAvailability } from '../assistant/IntentBar'
+import { PlanPanel } from '../assistant/PlanPanel'
+import { ProjectsDialog } from '../assistant/ProjectsDialog'
+import { type Intent, resolveIntent } from '../../../../shared/intent'
 import { createPortal } from 'react-dom'
 import * as Popover from '@radix-ui/react-popover'
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
@@ -28,7 +32,8 @@ import { Select, type SelectOption } from '../ui/Select'
 import { SidePanel } from '../layout/SidePanel'
 import { ChatSideV2 } from './ChatSideV2'
 import { ChatTrail } from './ChatTrail'
-import { useAppearance } from '../../theme'
+import { MessageRow } from './MessageRow'
+import { LearnPrompt } from '../assistant/LearnPrompt'
 
 // atajos fijos que no son plantillas: comandos / de Claude Code
 const COMMAND_CHIPS = ['/compact', '/context']
@@ -47,6 +52,8 @@ const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').t
 const DEFAULT_COMMANDS = ['compact', 'context', 'autocompact', 'clear', 'init', 'model', 'code-review', 'security-review']
 
 const kb = (n: number): string => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
+const PAGE = 40
 
 function Thumb({ a }: { a: Attachment }): ReactNode {
   const [src, setSrc] = useState<string | null>(null)
@@ -124,7 +131,6 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   const messages = chat?.messages ?? []
   const running = !!chat?.running
   // V2: barra de modos segmentada, modelo como píldora y columna bento en vez del inspector
-  const v2 = useAppearance().dock === 'v2'
 
   const [input, setInputState] = useState(() => getInputDraft(convId))
   const [live, setLive] = useState('')
@@ -156,6 +162,8 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   const box = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
   const stick = useRef(true) // true = el usuario está al final y seguimos el scroll
+  // en el DOM solo van los últimos: con cientos de mensajes cada tecla tardaba segundos
+  const [shown, setShown] = useState(PAGE)
 
   // primera conversación de la tarea: precarga el prompt para revisarlo y enviarlo con Enter
   useEffect(() => {
@@ -214,6 +222,20 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
     el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'
   }, [input])
 
+  // Nexu unificado (Hito 11): con la memoria activada, las conversaciones normales usan Preguntar / Editar / Planificar.
+  // Diseño, revisión y diagramas conservan sus propios modos.
+  const unified = db.settings.personalAi === true && !chat?.kind
+  const intent: Intent = chat?.mode === 'agent' ? 'edit' : chat?.mode === 'plan' ? 'plan' : 'ask'
+  const setIntent = (v: Intent): void => void ui.run('chat:config', convId, { mode: v === 'edit' ? 'agent' : v })
+  const resolved = resolveIntent(intent, input.trim()).intent
+  const [projectsOpen, setProjectsOpen] = useState(false)
+  const [availTick, setAvailTick] = useState(0)
+  // cambiar las carpetas de la tarea cambia lo que se puede editar: se vuelve a comprobar
+  const planInfo = usePlanAvailability(convId, unified && resolved !== 'ask', `${availTick} ${JSON.stringify([task?.folder, task?.groupIds, task?.launch, db.groups])}`)
+  const planBlocked = unified && resolved !== 'ask' && !planInfo.canPlan && !input.trimStart().startsWith('/')
+  const sendNexu = (text: string, sent: Attachment[], ctx?: { kinds: ContextKind[]; terminal?: string }): Promise<unknown> =>
+    unified && !text.startsWith('/') ? ui.run('nexu:send', convId, { text, intent, files: sent, ctx }) : ui.run('chat:send', convId, text, sent, ctx)
+
   const send = async (override?: { text: string; kinds: ContextKind[] }): Promise<void> => {
     const text = (override?.text ?? input).trim()
     if (!text && !files.length) return
@@ -233,7 +255,8 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
     setLive('')
     stick.current = true
     const ctx = kinds.length ? { kinds, ...(kinds.includes('terminal') ? { terminal: readTerminal(taskId) } : {}) } : undefined
-    const r = await ui.run('chat:send', convId, text, sent, ctx)
+    if (planBlocked && !override) return setInput(text), setFiles(sent), setCtxKinds(kinds)
+    const r = await sendNexu(text, sent, ctx)
     if (r === undefined) {
       // falló: no perder lo escrito, los adjuntos ni el contexto elegido
       setInput(text)
@@ -423,7 +446,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   const retry = async (): Promise<void> => {
     const last = [...messages].reverse().find((m) => m.role === 'user')
     if (!last) return ui.toast('No hay mensaje que reintentar', true)
-    await ui.run('chat:send', convId, last.text, last.attachments)
+    await sendNexu(last.text, last.attachments ?? [])
   }
 
   const reset = async (): Promise<void> => {
@@ -511,41 +534,30 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               <G n="list" />
             </button>
           )}
-          {/* en V2 el historial ya está en la lista de conversaciones («Ver todas en Historial») */}
-          {!v2 && (
-            <button className="ib" title="Historial: todas tus conversaciones, abiertas y cerradas" aria-label="Abrir el historial" onClick={() => ui.go('history')}>
-              <G n="history" />
-            </button>
-          )}
-
           <div className="ch-title">
-            {/* V2: la conversación es el título y la tarea va en el subtítulo, como en el mockup */}
-            {v2 ? <b title={chat ? convLabel(chat) : 'Conversación nueva'}>{chat ? convLabel(chat) : 'Conversación nueva'}</b> : <b title={task?.title}>{task?.title}</b>}
+            {/* la conversación es el título y la tarea va en el subtítulo */}
+            <b title={chat ? convLabel(chat) : 'Conversación nueva'}>{chat ? convLabel(chat) : 'Conversación nueva'}</b>
             {folder && (
               <span className="chip" title={folder}>
                 <G n="folders" size={11} /> {baseName(folder)}
               </span>
             )}
             {task?.project && task.project !== (folder ? baseName(folder) : '') && <span className="chip ai">{task.project}</span>}
-            {v2 && (
-              <small className="ch-sub">
-                {task?.title ?? 'Sin tarea'} · {messages.filter((m) => m.role !== 'system').length} mensajes
-              </small>
-            )}
+            <small className="ch-sub">
+              {task?.title ?? 'Sin tarea'} · {messages.filter((m) => m.role !== 'system').length} mensajes
+            </small>
           </div>
           <span className="ch-sp" />
-          {v2 && chat?.worktree && (
+          {chat?.worktree && (
             <span className="ch-branch" title={`Trabaja aislada en la rama ${chat.worktree.branch} (desde ${chat.worktree.base})`}>
               <G n="git" size={12} /> {chat.worktree.branch}
             </span>
           )}
-          {v2 && (
-            <button className="ch-sum" disabled={summarizing || !messages.length} onClick={summarize} title="Agrega lo hecho a «Lo realizado» de la tarea">
-              <G n="bullets" size={13} /> {summarizing ? 'Resumiendo…' : 'Resumir'}
-            </button>
-          )}
-          {/* con la columna V2 abierta el contexto ya se ve en su medidor */}
-          {!(v2 && lay.sideOpen) && ctxPill}
+          <button className="ch-sum" disabled={summarizing || !messages.length} onClick={summarize} title="Agrega lo hecho a «Lo realizado» de la tarea">
+            <G n="bullets" size={13} /> {summarizing ? 'Resumiendo…' : 'Resumir'}
+          </button>
+          {/* con la columna abierta el contexto ya se ve en su medidor */}
+          {!lay.sideOpen && ctxPill}
           {!taskSlot && checksBtn}
           {moreMenu}
         </div>
@@ -572,34 +584,23 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 {provider === 'copilot' && chat?.kind !== 'design' && <CopilotStatus />}
               </div>
             )}
-            {messages.map((m, i) => (
-              <div key={i} className={`mrow ${m.role}${i > 0 && messages[i - 1].role === m.role ? ' cont' : ''}`}>
-                {m.role === 'assistant' && (
-                  <span className="ch-av ai" aria-hidden>
-                    <G n="sparkle" size={14} />
-                  </span>
-                )}
-                <div className={`msg ${m.role}`} data-ai={m.role === 'assistant' ? provider : undefined}>
-                  {m.role === 'assistant' && (
-                    <div className="mhead">
-                      <b className="mwho">{m.agentName ? `🤖 ${m.agentName}` : ai}</b>
-                      {m.ts > 0 && <span className="time">{hhmm(m.ts)}</span>}
-                    </div>
-                  )}
-                  {m.role === 'user' && (
-                    <div className="mhead">
-                      <b className="mwho">Tú</b>
-                      {m.ts > 0 && <span className="time">{hhmm(m.ts)}</span>}
-                    </div>
-                  )}
-                  {m.attachments?.length ? <AttachmentList items={m.attachments} /> : null}
-                  {v2 && m.role === 'assistant' && <ChatTrail items={trailFor(i)} />}
-                  {m.role === 'user' ? <UserText text={m.text} /> : <Markdown text={m.text} />}
-                  {m.context?.length ? (
-                    <div className="msg-ctx" title="Datos que se anexaron automáticamente a este mensaje">
-                      📎 {m.context.join(' · ')}
-                    </div>
-                  ) : null}
+            {messages.length > shown && (
+              <button className="btn sm ghost" onClick={() => ((stick.current = false), setShown((n) => n + PAGE))}>
+                Mostrar anteriores ({messages.length - shown})
+              </button>
+            )}
+            {messages.slice(-shown).map((m, j) => {
+              const i = Math.max(0, messages.length - shown) + j // posición real en la conversación
+              return (
+              <MessageRow key={i} role={m.role} who={m.role === 'user' ? 'Tú' : m.role === 'system' ? 'Sistema' : m.agentName ? `🤖 ${m.agentName}` : ai} ts={m.ts} provider={provider} cont={i > 0 && messages[i - 1].role === m.role} copy={m.text}>
+                {m.attachments?.length ? <AttachmentList items={m.attachments} /> : null}
+                {m.role === 'assistant' && <ChatTrail items={trailFor(i)} />}
+                {m.role === 'user' ? <UserText text={m.text} /> : <Markdown text={m.text} />}
+                {m.context?.length ? (
+                  <div className="msg-ctx" title="Datos que se anexaron automáticamente a este mensaje">
+                    {m.context.join(' · ')}
+                  </div>
+                ) : null}
                   {m.action === 'login' && (
                     <div className="foot" style={{ marginTop: 8 }}>
                       <button className="btn sm primary" onClick={login}>
@@ -620,26 +621,14 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                       </button>
                     </div>
                   )}
-                  {m.text.trim() && (
-                    <div className="mtools">
-                      <button className="mcopy" title="Copiar el mensaje (Markdown)" onClick={() => void copyMsg(i, m.text)}>
-                        <G n={copied === i ? 'check' : 'copy'} size={13} /> {copied === i ? 'Copiado' : 'Copiar'}
-                      </button>
-                    </div>
-                  )}
                   {m.role === 'user' && chat?.checkpoints?.some((c) => c.msgTs === m.ts) && !running && (
                     <button className="rewind" title="Devuelve los archivos a como estaban justo antes de este mensaje" onClick={() => void rewind(m.ts)}>
                       ↩ Volver a antes de esto
                     </button>
                   )}
-                </div>
-                {m.role === 'user' && (
-                  <span className="ch-av me" aria-hidden>
-                    TU
-                  </span>
-                )}
-              </div>
-            ))}
+              </MessageRow>
+              )
+            })}
             {chat?.pending?.map((p) => (
               <div key={p.id} className="perm">
                 <div className="perm-title">
@@ -663,31 +652,24 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               </div>
             ))}
             {running && (
-              <div className="mrow assistant">
-                <span className="ch-av ai" aria-hidden>
-                  <G n="sparkle" size={14} />
-                </span>
-                <div className="msg assistant live" data-ai={provider}>
-                  <div className="mhead">
-                    <b className="mwho">{ai}</b>
-                    {live && <span className="time">escribiendo…</span>}
-                  </div>
-                  {v2 && <ChatTrail items={trailFor(messages.length)} />}
-                  {live ? (
-                    <Markdown text={live} />
-                  ) : (
-                    <span className="typing">
-                      <i />
-                      <i />
-                      <i />
-                      {/* V2: el estado ya se lee en el recuadro del agente; aquí solo los puntos */}
-                      {!(v2 && lay.sideOpen) && <>&nbsp;Trabajando…</>}
-                    </span>
-                  )}
-                </div>
-              </div>
+              <MessageRow role="assistant" who={ai} status={live ? 'escribiendo…' : undefined} provider={provider} live>
+                <ChatTrail items={trailFor(messages.length)} />
+                {live ? (
+                  <Markdown text={live} />
+                ) : (
+                  <span className="typing">
+                    <i />
+                    <i />
+                    <i />
+                    {/* con la columna abierta el estado ya se lee en el recuadro del agente */}
+                    {!lay.sideOpen && <>&nbsp;Trabajando…</>}
+                  </span>
+                )}
+              </MessageRow>
             )}
+            {unified && <PlanPanel convId={convId} tick={messages.length} />}
           </div>
+          {unified && <LearnPrompt convId={convId} tick={`${messages.length} ${running}`} />}
           {tplMatches.length > 0 && (
             <div className="suggest slash tpl">
               {tplMatches.map((t) => (
@@ -795,14 +777,14 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               ref={area}
               rows={1}
               value={input}
-              placeholder={`Escribe a ${ai}…`}
+              placeholder={unified ? INTENTS.find((i) => i.id === intent)!.placeholder : `Escribe a ${ai}…`}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKey}
               onPaste={onPaste}
             />
               <button
                 className={`btn primary send ${running ? 'stop' : ''}`}
-                disabled={!running && !input.trim() && !files.length}
+                disabled={!running && ((!input.trim() && !files.length) || planBlocked)}
                 title={running ? `${ai} está respondiendo… · Detener` : 'Enviar (Enter)'}
                 onClick={() => (running ? void ui.run('chat:cancel', convId) : void send())}
               >
@@ -817,9 +799,9 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 )}
               </button>
             </div>
-            {v2 ? (
             <div className="cmeta cmeta-v2">
-              {chat?.kind !== 'review' && (
+              {unified && <IntentBar value={intent} onChange={setIntent} disabled={running} text={input} />}
+              {chat?.kind !== 'review' && !unified && (
                 <div className={`cmodes m-${chat?.mode ?? (effAsk ? 'ask' : 'agent')}`} role="radiogroup" aria-label="Modo" title={modeTip}>
                   {(
                     [
@@ -847,7 +829,7 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 </div>
               )}
               {/* mientras responde, el botón rojo ya es «Detener»: no repetimos el estado aquí */}
-              {running ? <span className="cfoot-run" /> : <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
+              {running ? <span className="cfoot-run" /> : !unified && <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
               <span className="cfoot-sp" />
               {provider === 'copilot' && <CopilotQuota />}
               <Select
@@ -866,75 +848,23 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 creatable
               />
             </div>
-            ) : (
-            <div className="cmeta">
-              {chat?.kind !== 'review' && (
-                <label className="cfg-field">
-                  <span>Modo</span>
-                  <Select
-                    className={`mini-sel mode-sel ${effAsk ? 'm-ask' : 'm-agent'}`}
-                    ariaLabel="Modo"
-                    title={modeTip}
-                    disabled={running}
-                    value={chat?.mode ?? 'default'}
-                    onChange={(v) => void ui.run('chat:config', convId, { mode: v as ChatMode })}
-                    options={[
-                      ...(chat?.mode ? [] : [{ value: 'default', label: 'Según Ajustes' }]),
-                      { value: 'agent', label: '⚡ Agent' },
-                      { value: 'ask', label: '🔐 Ask' },
-                      { value: 'plan', label: '🧭 Planificar' }
-                    ]}
-                  />
-                </label>
-              )}
-              {chat?.kind !== 'design' && (
-                <label className="cfg-field">
-                  <span>Proveedor</span>
-                  <Select
-                    className="mini-sel"
-                    ariaLabel="Proveedor"
-                    title={chat?.sessionId ? 'El proveedor no se puede cambiar una vez iniciada la conversación (reiníciala para cambiarlo)' : 'Con qué se ejecuta esta conversación'}
-                    disabled={running || !!chat?.sessionId}
-                    value={provider}
-                    onChange={(v) => void ui.run('chat:config', convId, { provider: v as Provider })}
-                    options={[
-                      { value: 'claude', label: 'Claude' },
-                      { value: 'copilot', label: 'GitHub Copilot' },
-                      { value: 'gemini', label: 'Gemini (clave de API)' }
-                    ]}
-                  />
-                </label>
-              )}
-              <label className="cfg-field">
-                <span>Modelo</span>
-                <Select
-                  className="mini-sel"
-                  ariaLabel="Modelo"
-                  disabled={running}
-                  value={chat?.model ?? ''}
-                  onChange={(v) => {
-                    if (provider === 'copilot') saveCopilotModel(v)
-                    void ui.run('chat:config', convId, { model: v })
-                  }}
-                  options={modelOptions}
-                  menuMinWidth={220}
-                  searchable
-                  creatable
-                />
-              </label>
-              <span className="cfoot-sp" />
-              {provider === 'copilot' && <CopilotQuota />}
-              {running ? <span className="cfoot-run">{ai} está respondiendo…</span> : <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
-            </div>
-            )}
           </div>
-          <AllowChips chat={chat} provider={provider} />
+          {planBlocked && (
+            <p className="asst-plan-why" role="status">
+              <span title={planInfo.reason}>{resolved === 'edit' ? 'Editar' : 'Planificar'} no está disponible aquí. {planInfo.reason}</span>
+              <button className="btn sm" onClick={() => task && ui.editTask(task)}>Editar tarea</button>
+              <button className="btn sm ghost" onClick={() => setProjectsOpen(true)}>Carpetas autorizadas</button>
+              <button className="btn sm ghost" onClick={planInfo.reload}>Comprobar de nuevo</button>
+            </p>
+          )}
+          {projectsOpen && <ProjectsDialog onClose={() => { setProjectsOpen(false); setAvailTick((n) => n + 1) }} onChanged={() => setAvailTick((n) => n + 1)} />}
+          {!unified && <AllowChips chat={chat} provider={provider} />}
         </div>
       </section>
-      {v2 && !embedded ? (
-        lay.sideOpen && <ChatSideV2 convId={convId} onPrompt={(t) => (setInput(t), area.current?.focus())} />
+      {embedded ? (
+        <SidePanel convId={convId} mode="drawer" />
       ) : (
-        <SidePanel convId={convId} mode={embedded ? 'drawer' : 'dock'} />
+        lay.sideOpen && <ChatSideV2 convId={convId} onPrompt={(t) => (setInput(t), area.current?.focus())} />
       )}
     </>
   )

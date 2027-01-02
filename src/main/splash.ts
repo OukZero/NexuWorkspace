@@ -22,13 +22,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#070b18;font-family:
 .card{position:absolute;inset:0;background:radial-gradient(120% 120% at 20% 10%,#16264d 0%,#0a1020 55%,#04060f 100%);box-shadow:inset 0 0 0 1px #1f3a6b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;animation:in .35s ease-out}
 img{width:92px;height:92px;filter:drop-shadow(0 0 18px rgba(34,211,238,.5));animation:pulse 1.8s ease-in-out infinite}
 h1{font-size:22px;font-weight:700;color:#e8edff;letter-spacing:.4px}
-h2{font-size:10px;font-weight:600;color:#22d3ee;letter-spacing:3px;text-transform:uppercase;margin-top:-10px}
+h2{font-size:10px;font-weight:600;color:#22d3ee;letter-spacing:.8px;margin-top:-10px;font-size:12px;text-align:center;padding:0 16px}
 .bar{width:150px;height:3px;border-radius:3px;background:#14224a;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(90deg,#22d3ee,#8b5cf6);animation:slide 1.2s ease-in-out infinite}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @keyframes in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
-</style></head><body><div class="card">${logo ? `<img src="${logo}">` : ''}<h1>Nexu</h1><h2>Workspace</h2><div class="bar"><i></i></div>${status ? `<p>${status.replace(/[<>&]/g, '')}</p>` : ''}</div></body></html>`
+</style></head><body><div class="card">${logo ? `<img src="${logo}">` : ''}<h1>Nexu</h1><h2>Personal Intelligence Workspace</h2><div class="bar"><i></i></div>${status ? `<p>${status.replace(/[<>&]/g, '')}</p>` : ''}</div></body></html>`
 }
 
 /** Deja anotado que la app se cierra para actualizarse; el siguiente arranque lo muestra en su pantalla de inicio. */

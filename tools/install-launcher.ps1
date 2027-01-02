@@ -10,8 +10,11 @@ $root = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $root 'release\win-unpacked\Nexu Workspace.exe'
 $launch = Join-Path $PSScriptRoot 'launch.ps1'
 $icon = Join-Path $root 'resources\nexo.ico'
-$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Nexu Workspace.lnk'
-$startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nexu Workspace.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Nexu.lnk'
+$startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nexu.lnk'
+
+# accesos de nombres anteriores
+foreach ($dir in 'Desktop', 'Startup') { foreach ($old in 'Umbra Workspace.lnk', 'Nexu Workspace.lnk') { Remove-Item (Join-Path ([Environment]::GetFolderPath($dir)) $old) -ErrorAction SilentlyContinue } }
 
 if ($Remove) {
   Remove-Item $desktop, $startupLnk -ErrorAction SilentlyContinue

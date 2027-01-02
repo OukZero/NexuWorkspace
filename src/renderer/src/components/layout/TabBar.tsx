@@ -5,7 +5,7 @@ import { findTask, useDB } from '../../store'
 import { taskColor, useAppearance } from '../../theme'
 import { G } from '../plaza/glyphs'
 
-export const PANEL_LABEL: Record<string, string> = {
+export const PANEL_LABEL: Record<string, string> = { videos: 'Videos', pi: 'Proyectos', brain: 'Memoria viva', plans: 'Planes',
   modules: 'Módulos',
   today: 'Inicio',
   guide: 'Guía',
@@ -28,6 +28,9 @@ export const PANEL_LABEL: Record<string, string> = {
   arch: 'Arquitectura',
   diagrams: 'Diagramas',
   learn: 'Aprender',
+  memory: 'Memoria',
+  assistant: 'Asistente',
+  news: 'Novedades',
   whatsapp: 'WhatsApp',
   settings: 'Ajustes'
 }

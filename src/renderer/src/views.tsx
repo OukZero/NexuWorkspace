@@ -9,6 +9,12 @@ const Hours = lazy(() => import('./components/hours/Hours').then((m) => ({ defau
 const LearnView = lazy(() => import('./components/notes/LearnView').then((m) => ({ default: m.LearnView })))
 const MeetingsView = lazy(() => import('./components/notes/MeetingsView').then((m) => ({ default: m.MeetingsView })))
 import { ModulesView } from './components/layout/ModulesView'
+const ProjectsView = lazy(() => import('./components/assistant/NexuSections').then((m) => ({ default: m.ProjectsView })))
+const BrainView = lazy(() => import('./components/assistant/NexuSections').then((m) => ({ default: m.BrainView })))
+const PlansView = lazy(() => import('./components/assistant/NexuSections').then((m) => ({ default: m.PlansView })))
+const NewsView = lazy(() => import('./components/memory/NewsView').then((m) => ({ default: m.NewsView })))
+const AssistantView = lazy(() => import('./components/assistant/AssistantView').then((m) => ({ default: m.AssistantView })))
+const MemoryView = lazy(() => import('./components/memory/MemoryView').then((m) => ({ default: m.MemoryView })))
 const MusicView = lazy(() => import('./components/media/MusicView').then((m) => ({ default: m.MusicView })))
 const NotesView = lazy(() => import('./components/notes/NotesView').then((m) => ({ default: m.NotesView })))
 const RedmineView = lazy(() => import('./components/hours/RedmineView').then((m) => ({ default: m.RedmineView })))
@@ -48,6 +54,12 @@ export const VIEWS: Partial<Record<View, ComponentType>> = {
   arch: ArchitectureView,
   diagrams: DiagramsView,
   learn: LearnView,
+  memory: MemoryView,
+  assistant: AssistantView,
+  pi: ProjectsView,
+  brain: BrainView,
+  plans: PlansView,
+  news: NewsView,
   web: WebView,
   api: ApiClientView,
   whatsapp: WhatsAppView,

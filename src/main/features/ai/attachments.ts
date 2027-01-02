@@ -11,6 +11,17 @@ const IMAGE_MIME: Record<string, string> = { '.png': 'image/png', '.jpg': 'image
 export const attachRoot = (): string => path.join(app.getPath('userData'), 'adjuntos')
 const dirOf = (convId: string): string => path.join(attachRoot(), convId.replace(/[^\w-]/g, '_'))
 
+const sourcesFile = (): string => path.join(attachRoot(), 'origenes.json')
+const sources = (): Record<string, string> => {
+  try {
+    return JSON.parse(fs.readFileSync(sourcesFile(), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+/** Archivo original del que se copió un adjunto; vacío si llegó sin ruta (pegado o arrastrado como datos). */
+export const sourceOf = (copy: string): string => sources()[path.resolve(copy)] ?? ''
+
 const safeName = (n: string): string => (path.basename(n).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'archivo').slice(0, 120)
 
 function unique(dir: string, name: string): string {
@@ -47,6 +58,7 @@ export async function pick(convId: string): Promise<Attachment[]> {
     if (size > MAX_BYTES) throw new Error(`«${path.basename(src)}» supera ${MAX_BYTES / 1024 / 1024} MB.`)
     const dest = unique(dir, safeName(src))
     fs.copyFileSync(src, dest)
+    fs.writeFileSync(sourcesFile(), JSON.stringify({ ...sources(), [path.resolve(dest)]: src }))
     return describeFile(dest, size)
   })
 }

@@ -23,13 +23,6 @@ html[data-dock="v2"][data-theme="light"] .wb {
   --c2-line: color-mix(in srgb, var(--line) 70%, #fff);
   --c2-shadow: 0 1px 2px rgba(30, 30, 50, .05), 0 18px 40px -30px rgba(30, 30, 60, .28);
 }
-html[data-dock="v2"][data-tile="acento"] .wb { --tile: var(--accent); --tile-ink: #04120f; }
-html[data-dock="v2"][data-tile="violeta"] .wb { --tile: #7c5cff; }
-html[data-dock="v2"][data-tile="azul"] .wb { --tile: #2f7cf6; }
-html[data-dock="v2"][data-tile="coral"] .wb { --tile: #f2684a; }
-html[data-dock="v2"][data-tile="ambar"] .wb { --tile: #e0962a; }
-html[data-dock="v2"][data-tile="rosa"] .wb { --tile: #e64f8f; }
-html[data-dock="v2"][data-tile="grafito"] .wb { --tile: #3a4150; }
 
 /* entrada suave de las tres columnas */
 @keyframes c2-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

@@ -27,8 +27,6 @@ html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-prese
 html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]):not([data-motion="off"]) body .btn.primary:hover::after, html[data-preset]:not([data-preset="rubi"], [data-preset="lavanda"], [data-preset="obsidiana"], [data-preset="dashazul"], [data-preset="aqua"], [data-preset^="navidad"]):not([data-motion="off"]) body .tb-cta:hover::after { animation: vida-sheen .8s ease; }
 
 /* 3 · elementos activos: barra/icono con degradado del tema */
-html .v2rail .v2-i.on { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent2) 14%, transparent)); box-shadow: 0 10px 24px -12px var(--accent), inset 3px 0 0 var(--accent); }
-html .v2-link.on { background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent2) 8%, transparent)); }
 html .seg button.on, html .seg .on, html .tabs .on, html .drawer-tabs .on { background-image: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent2) 12%, transparent)); }
 
 /* 4 · foco y selección con la luz del tema */

@@ -1,7 +1,7 @@
 # Abre Nexu Workspace en MODO EN VIVO: mientras está abierta, cada cambio que se haga al código se ve solo.
 #   - Cambios en la interfaz (src/renderer): se actualizan al instante, sin recargar la ventana y sin perder lo que estás haciendo.
 #   - Cambios en el proceso principal o en el preload (src/main, src/preload): la app se reinicia sola (unos segundos).
-# Usa los mismos datos que la app normal. Para cerrar: «Salir» desde la bandeja o cerrar la ventana de consola.
+# Usa datos de desarrollo aparte (%APPDATA%\mis-tareas-dev): nunca toca los de la app normal. Para cerrar: «Salir» desde la bandeja o cerrar la ventana de consola.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
@@ -17,4 +17,4 @@ if ($running) {
 
 if (-not (Test-Path (Join-Path $root 'node_modules'))) { & npm install }
 # Una consola minimizada mantiene vivo el servidor de desarrollo; al salir de la app, termina sola.
-Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'title Shutoki en vivo && npm run dev:live' -WorkingDirectory $root -WindowStyle Minimized
+Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'title Nexu en vivo && npm run dev:live' -WorkingDirectory $root -WindowStyle Minimized

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { goTo, launchApp, shot } from './app'
 
 // Recorrido básico: arranca aislado y cada sección principal abre sin errores en consola.
-const SECCIONES = ['Inicio', 'Tablero', 'Horas', 'Notas', 'Equipo']
+const SECCIONES = ['Inicio', 'Tablero', 'Imputación de horas', 'Notas', 'Equipo']
 
 test('la app arranca en modo de pruebas y navega por las secciones', async () => {
   const { page, close } = await launchApp()

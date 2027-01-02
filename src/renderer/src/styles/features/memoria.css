@@ -1,0 +1,53 @@
+/* Memoria del proyecto: estado del índice, buscador y recuerdos */
+.mem { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; margin-inline: auto; padding-bottom: 24px; }
+.mem h2, .mem h3 { margin: 0; }
+.mem h3 { font-size: 14px; }
+.mem-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.mem-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mem-sub, .mem-empty { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm, 13px); }
+.mem-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.mem-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .mem-cols { grid-template-columns: minmax(0, 1fr); } }
+
+.mem-stats { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.mem-stats b { font-variant-numeric: tabular-nums; }
+.mem-model { margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.mem-model-listo { color: var(--accent2); border-color: var(--accent2); }
+.mem-model-error { color: #e5484d; border-color: #e5484d; }
+.mem-err { margin: 0; color: #e5484d; font-size: 13px; overflow-wrap: anywhere; }
+
+.mem-progress { position: relative; height: 22px; border-radius: 8px; background: var(--panel2); overflow: hidden; }
+.mem-progress i { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: .35; transition: width .3s; }
+.mem-progress small { position: relative; display: block; line-height: 22px; text-align: center; font-size: 12px; }
+
+.mem-search { display: flex; gap: 8px; }
+.mem-search input { flex: 1; min-width: 0; }
+.mem-card input, .mem-card textarea { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: inherit; font: inherit; }
+.mem-card textarea { resize: vertical; }
+
+.mem-hits, .mem-roots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mem-hit { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.mem-hit header { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mem-hit header code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--muted); font-size: 12px; }
+.mem-hit header small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.mem-hit pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 220px; overflow: auto; }
+.mem-tag { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); flex: none; }
+.mem-tag-code { color: var(--accent); }
+.mem-tag-memory { color: var(--accent2); }
+.mem-tag-chat { color: var(--accent2); }
+.mem-tag-infra { color: var(--accent); }
+
+.mem-roots li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mem-roots code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.mem-route { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; }
+.mem-intent { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--accent); color: var(--accent); }
+.mem-route small { color: var(--muted); }
+.mem-vote { margin-left: auto; display: inline-flex; gap: 2px; }
+.mem-vote button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 0 5px; cursor: pointer; opacity: .45; font-size: 13px; }
+.mem-vote button:hover, .mem-vote button.on { opacity: 1; border-color: var(--line); background: var(--panel2); }
+
+/* Panel de métricas */
+.mem-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.mem-metrics > div { background: var(--panel2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
+.mem-metrics b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.mem-metrics small { color: var(--muted); font-size: 12px; }

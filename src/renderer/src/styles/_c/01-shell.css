@@ -111,11 +111,6 @@ html h3 { text-transform: uppercase; letter-spacing: 1px; font-weight: 600; font
 html .empty { border: 1px dashed var(--ln2); border-radius: 16px; }
 
 /* ---------- dock flotante ---------- */
-html .side.rail-side { position: relative; z-index: 8; flex: none; width: 62px; margin: 14px 0 14px 14px; align-self: stretch; height: auto; padding: 12px 0; border: 1px solid var(--ln); border-radius: 24px; background: var(--gl); backdrop-filter: blur(18px); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.rail-side #nav, .rail-side .nav-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.rail-side .sp { flex: 1; }
-.rail-logo { width: 38px; height: 38px; border-radius: 12px; background: var(--grad); color: #fff; border: 0; padding: 0; display: grid; place-items: center; margin-bottom: 10px; box-shadow: 0 6px 22px var(--glow); position: relative; }
-.rail-sep { width: 22px; height: 1px; background: var(--ln); margin: 6px 0; flex: none; }
 html .rb { position: relative; width: 44px; height: 44px; border-radius: 14px; margin: 0; }
 html .rb:hover { color: var(--text); background: var(--gl2); transform: translateX(2px); }
 html .rb.on { color: #fff; background: var(--grad); box-shadow: 0 8px 24px var(--glow); }
@@ -123,11 +118,6 @@ html .rb.on::before { display: none; }
 .rb-badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--pink); color: #fff; font-size: 9.5px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; line-height: 1; box-shadow: 0 0 0 2px var(--bg); }
 .upd-rb { color: var(--accent) !important; }
 .upd-rb.ready { color: var(--ok) !important; }
-.rail-ring { display: grid; place-items: center; width: 44px; height: 36px; position: relative; }
-.rail-ring svg { transform: rotate(-90deg); }
-.rail-ring circle { fill: none; stroke-width: 2.6; }
-.rail-av { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--ln2); padding: 0; margin-top: 6px; background: linear-gradient(135deg, #6ec6ff, #a78bfa); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; position: relative; flex: none; }
-.rail-side [data-tip]:hover::after, .rail-side [data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%); background: var(--text); color: var(--bg); padding: 3px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; z-index: 60; pointer-events: none; }
 
 /* ---------- zona principal ---------- */
 html main { position: relative; z-index: 2; background: none; min-width: 0; }

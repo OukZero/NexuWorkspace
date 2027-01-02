@@ -1,4 +1,4 @@
-# Abre Nexo Workspace SIEMPRE con lo último de la rama main del remoto.
+# Abre Nexu Workspace SIEMPRE con lo último de la rama main del remoto.
 # Cada vez: git fetch -> se actualiza una copia aparte (..\Shutoki-main, no toca tu trabajo ni tu rama actual)
 # -> npm install solo si cambiaron las dependencias -> compila solo si hay commits nuevos -> abre la app.
 # Uso:  launch-main.ps1            -> abre la ventana
@@ -12,7 +12,7 @@ $log = Join-Path $env:TEMP 'nexo-main-launcher.log'
 
 function Fail([string]$msg) {
   Add-Type -AssemblyName PresentationFramework
-  [System.Windows.MessageBox]::Show($msg, 'Nexo Workspace', 'OK', 'Error') | Out-Null
+  [System.Windows.MessageBox]::Show($msg, 'Nexu Workspace', 'OK', 'Error') | Out-Null
   exit 1
 }
 
@@ -59,6 +59,7 @@ if (-not $running) {
   }
 }
 
-$argList = @('.')
+# --datos-reales: sin él, una app sin empaquetar usa una carpeta de datos de desarrollo aparte.
+$argList = @('.', '--datos-reales')
 if ($Hidden) { $argList += '--hidden' }
 Start-Process -FilePath $electron -ArgumentList $argList -WorkingDirectory $root

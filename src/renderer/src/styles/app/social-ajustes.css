@@ -87,7 +87,6 @@
 .tm-grp-act { display: flex; align-items: center; gap: 8px; }
 
 /* Menú «Más» de la barra lateral: con muchos módulos se desplaza en vez de cortarse */
-html .pmenu.tn-more { max-height: calc(var(--radix-popover-content-available-height, 80vh) - 8px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 
 /* Revisión de cambios: los archivos del diff no deben encogerse (overflow:hidden les daba min-height 0 y se recortaban en vez de desplazarse) */
 .dv > * { flex: none; }
@@ -177,30 +176,6 @@ html .dialog.assistant .as-head { padding-right: 44px; }
 .mp-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; color: var(--muted); font-size: 13px; }
 
 .mods { max-width: 1100px; margin: 0 auto; padding: 8px 4px 40px; }
-.mods-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
-.mods-top h2 { margin: 0 0 4px; font-size: 22px; }
-.mods-top p { margin: 0; color: var(--muted); max-width: 640px; }
-.mods-switch { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.mod-fixed { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 8px; }
-.mod-quick { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--ln); border-radius: 14px; background: rgba(var(--w), .03); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
-.mod-quick:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.mod-quick b { display: block; }
-.mod-quick span { font-size: 12px; color: var(--muted); }
-.mod-sec h3 { margin: 22px 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.mod-sec h3 small { text-transform: none; letter-spacing: 0; }
-.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.mod-card { display: flex; flex-direction: column; border: 1px solid var(--ln); border-radius: 16px; background: rgba(var(--w), .03); transition: border-color .15s ease, transform .15s ease; }
-.mod-card:hover { border-color: var(--accent); transform: translateY(-1px); }
-.mod-card.off { opacity: .6; }
-.mod-main { flex: 1; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 16px 16px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.mod-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 16px; }
-.mod-ic { font-size: 24px; line-height: 1; }
-.mod-name { font-weight: 600; font-size: 15px; }
-.mod-name em { margin-left: 8px; font-style: normal; font-size: 11px; font-weight: 400; color: var(--accent); }
-.mod-what { font-size: 13px; }
-.mod-why { font-size: 12px; color: var(--muted); }
-.mod-act { display: flex; gap: 8px; padding: 8px 16px 14px; }
-.mods-note { margin-top: 28px; font-size: 12px; color: var(--muted); }
 
 /* ---------- Imputación de horas: el panel de imputar es el eje; lo demás, apoyo ---------- */
 .hr-imp { padding: 22px 24px; margin-bottom: 18px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--ln)); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 12%, transparent), var(--gl, transparent) 55%); box-shadow: 0 10px 34px -16px color-mix(in srgb, var(--accent) 60%, transparent); }

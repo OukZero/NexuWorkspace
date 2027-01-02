@@ -11,7 +11,7 @@ export function api<K extends keyof IpcChannels>(name: K, fn: Handler<K>): void 
   ipcMain.handle(name, async (_e, ...args: unknown[]) => {
     try {
       // sin sesión válida solo responde la autenticación
-      if (!name.startsWith('auth:') && !isSignedIn()) throw new Error('Inicia sesión para usar la aplicación.')
+      if (!name.startsWith('auth:') && name !== 'win:controls' && name !== 'window:fullscreen' && !isSignedIn()) throw new Error('Inicia sesión para usar la aplicación.')
       return { ok: true, data: await fn(...(args as IpcChannels[K]['args'])) }
     } catch (err) {
       return { ok: false, error: (err as Error).message }

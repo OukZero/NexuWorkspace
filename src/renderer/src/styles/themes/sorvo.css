@@ -24,8 +24,6 @@ html[data-preset] {
 }
 
 /* el botón de plegar solo existe en Sorvo */
-.navrail .tn-fold { display: none; }
-.navrail .rail-clock { display: none; }
 
 /* fondo: brillo naranja arriba a la derecha, como el mockup */
 html[data-preset][data-bg-kind="plano"] body::before {
@@ -36,89 +34,6 @@ html[data-preset][data-bg-kind="plano"] body::before {
 }
 
 /* ---------- barra lateral: ancha con etiquetas (solo en pantallas anchas) ---------- */
-@media (min-width: 1101px) {
-  html[data-preset] .navrail {
-    width: 232px; align-items: stretch; padding: 16px 12px; gap: 4px;
-    background: linear-gradient(180deg, var(--panel) 0%, var(--bg) 100%);
-    border-right: 1px solid var(--line); box-shadow: none;
-  }
-  /* plegado: el panel se recorta por el borde derecho (clip-path con esquinas redondas) mientras el ancho se anima */
-  html[data-preset] .navrail {
-    clip-path: inset(0 round 0 0 0 0);
-    transition: width .62s var(--sv-ease), clip-path .62s var(--sv-ease);
-  }
-  html[data-preset] .navrail[data-folded="true"] { width: 76px; clip-path: inset(0 round 0 28px 28px 0); }
-  html[data-preset] .navrail .tn-head { display: flex; align-items: center; margin: 4px 6px 18px; }
-  html[data-preset] .navrail .tn-logo { margin: 0; }
-  /* botón de plegar: fila al pie de la barra (icono + texto al desplegar, solo icono al plegar); también Ctrl+B */
-  html[data-preset] .navrail .tn-fold {
-    display: flex; align-items: center; width: 100%; height: 40px; padding: 0 18px; gap: 12px; overflow: hidden;
-    font-size: 13.5px; font-weight: 500; color: var(--muted); background: transparent; border: 0; border-radius: var(--sv-r);
-    transition: background-color .25s var(--sv-ease), color .25s var(--sv-ease);
-  }
-  html[data-preset] .navrail .tn-fold:hover { background: var(--panel2); color: var(--text); }
-  html[data-preset] .navrail .tn-fold svg { flex: none; transform: rotate(180deg); transition: transform .62s var(--sv-ease); }
-  html[data-preset] .navrail[data-folded="true"] .tn-fold svg { transform: none; }
-  html[data-preset] .navrail[data-folded="true"] .tn-fold .tn-t { max-width: 0; opacity: 0; }
-  html[data-preset] .navrail .tn-items { align-items: stretch; gap: 3px; }
-  html[data-preset] .navrail .tn-i {
-    width: 100%; height: 40px; padding: 0 12px; gap: 12px; justify-content: flex-start; overflow: hidden;
-    font-size: 13.5px; font-weight: 500; color: var(--muted); border-radius: var(--sv-r);
-  }
-  /* la posición del icono no depende del ancho (así el FLIP mide bien con la barra aún en transición) */
-  html[data-preset] .navrail[data-folded="true"] .tn-i { padding: 0 18px; }
-  html[data-preset] .navrail .tn-t {
-    display: inline !important; max-width: 160px; white-space: nowrap; overflow: hidden;
-    transition: opacity .3s var(--sv-ease) calc(.24s + var(--i, 0) * 18ms), max-width .62s var(--sv-ease);
-  }
-  html[data-preset] .navrail[data-folded="true"] .tn-t {
-    max-width: 0; opacity: 0; transition: opacity .2s var(--sv-ease) calc(var(--i, 0) * 18ms), max-width .62s var(--sv-ease);
-  }
-  html[data-preset] .navrail[data-folded="true"] .tn-n { position: absolute; top: 4px; right: 8px; margin: 0; min-width: 16px; height: 16px; font-size: 9px; }
-  html[data-preset] .navrail[data-folded="true"] .tn-dot { position: absolute; top: 8px; right: 12px; margin: 0; }
-  html[data-preset] .navrail[data-folded="true"] .rail-av { margin-left: 8px; }
-  html[data-preset] .navrail .tn-i:hover { background: var(--panel2); color: var(--text); }
-  html[data-preset] .navrail .tn-i.on {
-    background: var(--grad); color: var(--on-accent); font-weight: 600;
-    box-shadow: 0 10px 24px -14px var(--accent);
-  }
-  html[data-preset] .navrail .tn-i.on::before { display: none; }
-  html[data-preset] .navrail .tn-n {
-    position: static; margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px;
-    font-size: 11px; background: var(--accent); color: var(--on-accent); border-radius: 999px;
-  }
-  html[data-preset] .navrail .tn-dot { position: static; margin-left: auto; }
-  html[data-preset] .navrail .rail-av { width: 36px; height: 36px; margin: 6px 6px 0; }
-  /* reloj y botón de configuración al pie: fila con texto al desplegar, solo icono al plegar */
-  html[data-preset] .navrail .rail-set {
-    display: flex; align-items: center; justify-content: flex-start; gap: 10px;
-    width: 100%; height: auto; min-height: 52px; margin: 4px 0 0; padding: 8px 10px; box-sizing: border-box; flex: none; overflow: hidden;
-    border-radius: var(--sv-r); border: 1px solid var(--line); background: var(--panel2); color: var(--text);
-    font-family: inherit; text-align: left;
-    transition: background-color .25s var(--sv-ease), border-color .25s var(--sv-ease);
-  }
-  html[data-preset] .navrail .rail-set:hover { border-color: var(--accent); }
-  html[data-preset] .navrail .rail-set .rs-av {
-    flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-    background: linear-gradient(135deg, #6ec6ff, #a78bfa); color: #fff; font: 700 13px Sora, sans-serif;
-  }
-  html[data-preset] .navrail .rail-set .rs-txt { display: flex !important; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; text-align: left; }
-  html[data-preset] .navrail .rail-set .rs-txt b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
-  html[data-preset] .navrail .rail-set .rs-txt small { font-size: 11.5px; color: var(--muted); }
-  html[data-preset] .navrail .rail-set .rs-gear { flex: none; color: var(--muted); display: grid !important; place-items: center; max-width: 24px; }
-  html[data-preset] .navrail .rail-set:hover .rs-gear { color: var(--accent); }
-  html[data-preset] .navrail[data-folded="true"] .rail-set { margin-left: 0; margin-right: 0; padding: 8px 0; justify-content: center; background: transparent; border-color: transparent; gap: 0; }
-  html[data-preset] .navrail[data-folded="true"] .rail-set .rs-txt, html[data-preset] .navrail[data-folded="true"] .rail-set .rs-gear { display: none !important; }
-  html[data-preset] .navrail .rail-clock {
-    display: flex; flex-direction: column; gap: 2px; margin: 8px 6px 4px; padding: 10px 12px;
-    border: 1px solid var(--line); border-radius: var(--sv-r); background: var(--panel2); overflow: hidden; white-space: nowrap;
-    transition: opacity .3s var(--sv-ease), max-height .62s var(--sv-ease), padding .62s var(--sv-ease), margin .62s var(--sv-ease); max-height: 80px;
-  }
-  html[data-preset] .navrail .rail-clock b { font: 650 22px Sora, sans-serif; letter-spacing: -.01em; color: var(--text); font-variant-numeric: tabular-nums; }
-  html[data-preset] .navrail .rail-clock span { font-size: 11.5px; color: var(--muted); }
-  html[data-preset] .navrail .rail-clock span::first-letter { text-transform: uppercase; }
-  html[data-preset] .navrail[data-folded="true"] .rail-clock { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; border-width: 0; }
-}
 
 /* ---------- barra superior: título grande, buscador tipo campo, iconos en botones ---------- */
 html[data-preset] .topbar {
@@ -237,8 +152,7 @@ html[data-preset] .now.run { border-color: color-mix(in srgb, var(--accent) 40%,
 
 /* ---------- movimiento: transiciones suaves, sin decorativos infinitos ---------- */
 html[data-preset] .ib,
-html[data-preset] .btn,
-html[data-preset] .tn-i { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: .25s; transition-timing-function: var(--sv-ease); }
+html[data-preset] .btn { transition-property: background-color, color, border-color, transform, box-shadow; transition-duration: .25s; transition-timing-function: var(--sv-ease); }
 
 @media (prefers-reduced-motion: reduce) {
   html[data-preset] * { transition-duration: 0s !important; animation-duration: 0s !important; }
@@ -377,13 +291,6 @@ html[data-preset="aqua"] :is(.bc, .card, .group-card, .limit, .period, .bars, .w
   box-shadow: 0 18px 40px -22px rgba(7, 60, 90, .55), inset 0 1px 0 rgba(255, 255, 255, .8);
   backdrop-filter: blur(16px) saturate(1.3);
 }
-html[data-preset="aqua"] .navrail {
-  background: linear-gradient(180deg, rgba(8, 72, 102, .78), rgba(10, 92, 122, .62));
-  border-right: 1px solid rgba(var(--w), .25);
-  backdrop-filter: blur(18px);
-  --text: #eaf9fd; --muted: #a9d9e8; --panel2: rgba(255, 255, 255, .14);
-}
-html[data-preset="aqua"] .navrail .tn-i.on { background: rgba(var(--w), .22); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
 html[data-preset="aqua"] .topbar { border-bottom-color: rgba(255, 255, 255, .45); }
 html[data-preset="aqua"] .tb-search,
 html[data-preset="aqua"] :is(.tb-tools .ib, .topbar > .ib) { background: rgba(var(--w), .55); border-color: rgba(var(--w), .7); }
@@ -436,9 +343,6 @@ html[data-preset="aqua"][data-bg-kind="plano"] body::before {
 html[data-preset="aqua"] :is(.tab, .chat-tab, .tabs > button, .seg button, .set-nav button, .set-nav a, .sn-i) { color: #082030; }
 html[data-preset="aqua"] :is(.tab, .chat-tab):not(.on):not(.active) { background: rgba(var(--w), .5); border-color: rgba(var(--w), .7); }
 /* la barra lateral conserva su texto claro */
-html[data-preset="aqua"] .navrail { --text: #eaf9fd; --muted: #bfe6f1; }
-html[data-preset="aqua"] .navrail .tn-i { color: #d3f0f8; }
-html[data-preset="aqua"] .navrail .tn-i:hover { color: #fff; }
 
 /* =====================================================================
    Inicio editable: rejilla de 12 columnas con widgets (componentes HomeGrid / HomeWidgets).

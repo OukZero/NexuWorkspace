@@ -9,7 +9,8 @@ const root = path.resolve(__dirname, '../..')
 export async function launchApp(reuseDir?: string): Promise<{ app: ElectronApplication; page: Page; dataDir: string; close: (keepData?: boolean) => Promise<void> }> {
   const dataDir = reuseDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'shutoki-e2e-'))
   const app = await electron.launch({
-    args: [root],
+    // SHUTOKI_E2E_EXE: las mismas pruebas contra un ejecutable ya empaquetado
+    ...(process.env.SHUTOKI_E2E_EXE ? { executablePath: process.env.SHUTOKI_E2E_EXE, args: [] } : { args: [root] }),
     cwd: root,
     env: { ...process.env, SHUTOKI_TEST: '1', SHUTOKI_DATA_DIR: dataDir, ELECTRON_ENABLE_LOGGING: '' } as Record<string, string>
   })
@@ -24,6 +25,12 @@ export async function launchApp(reuseDir?: string): Promise<{ app: ElectronAppli
   }
   if (!page) throw new Error('No se abrió la ventana principal.')
   await page.waitForSelector('#nav', { timeout: 30000 })
+  // primer arranque (datos temporales): sale el selector de perfil a pantalla completa y bloquea los clics hasta elegir uno
+  const full = page.locator('.mode-pick').getByRole('button', { name: /Completo/ })
+  if (await full.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) {
+    await full.click()
+    await page.locator('.mode-pick').waitFor({ state: 'detached', timeout: 5000 })
+  }
   const close = async (keepData = false): Promise<void> => {
     await app.close().catch(() => undefined)
     if (!keepData) fs.rmSync(dataDir, { recursive: true, force: true })
@@ -33,11 +40,7 @@ export async function launchApp(reuseDir?: string): Promise<{ app: ElectronAppli
 
 /** Abre una sección del menú lateral por su nombre visible (p. ej. «Equipo»). */
 export async function goTo(page: Page, name: string): Promise<void> {
-  // las secciones fijadas están en el riel; el resto, dentro del menú «+»
-  const pinned = page.locator('#nav .tn-i', { hasText: name }).first()
-  if (await pinned.count()) return pinned.click()
-  await page.locator('#nav .tn-plus').click()
-  await page.locator('.tn-more').getByText(name, { exact: true }).first().click()
+  await page.locator('#nav').getByRole('button', { name, exact: true }).click()
 }
 
 export const shotsDir = path.join(root, 'test-results', 'screens')

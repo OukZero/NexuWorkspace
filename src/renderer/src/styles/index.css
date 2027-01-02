@@ -36,6 +36,9 @@
 @import './features/diagramas.css';
 @import './features/aprender.css';
 @import './features/apiclient.css';
+@import './features/memoria.css';
+@import './features/asistente.css';
+@import './features/novedades.css';
 @import './overrides/composer.css';
 @import './overrides/barra-superior.css';
 @import './base/buttons.css';
@@ -46,3 +49,11 @@
 @import './overrides/git-v2.css';
 @import './overrides/modulos-v2.css';
 @import './themes/vida.css';
+@import './themes/aurora.css';
+@import './features/inicio-nexu.css';
+@import './features/nexu-ui.css';
+@import './features/chat-nexu.css';
+@import './features/home-widgets.css';
+@import './features/nav-art.css';
+@import './features/asistente-fx.css';
+@import './features/nexu.css';

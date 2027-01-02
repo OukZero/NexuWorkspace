@@ -2,7 +2,6 @@
 // Todo vive en un solo objeto `Appearance`: tema (día/noche/estilos/colores propios), acento, tipografía, forma,
 // movimiento, burbujas del chat, resaltado de código, tema por horario, menú lateral y color por proyecto.
 import { useSyncExternalStore } from 'react'
-import { moduleOn } from './modes'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type Density = 'comfortable' | 'compact'
@@ -26,6 +25,13 @@ export const ACCENTS: Record<string, [string, string]> = {
   naranja: ['#ff9a5a', '#d4560a']
 }
 
+/** Fondos decorativos del menú lateral (se pintan en nav-art.css). */
+export const NAV_ARTS = [
+  ['tema', 'Del tema'], ['luces', 'Luces'], ['ondas', 'Ondas'], ['montanas', 'Montañas'], ['red', 'Red de nodos'],
+  ['prisma', 'Prisma'], ['cuadricula', 'Cuadrícula'], ['burbujas', 'Burbujas'], ['ninguno', 'Sin fondo']
+] as const
+export type NavArt = (typeof NAV_ARTS)[number][0]
+
 /** Estilos completos (paleta + fondo decorativo). 'clasico' usa solo el tema día/noche. */
 export interface Preset {
   label: string
@@ -37,6 +43,10 @@ export interface Preset {
   deco: string
   /** Acento propio del estilo (se usa cuando el acento está en «Del tema»). */
   accent?: [string, string]
+  /** Dibujo de fondo del menú lateral cuando está en «Del tema». */
+  art?: Exclude<NavArt, 'tema'>
+  /** Tonos hermanos propios [--accent2, --accent3] (por defecto se derivan del acento girando el tono). */
+  sibs?: [string, string]
 }
 
 // ---------- utilidades de color ----------
@@ -105,8 +115,29 @@ function mk(label: string, base: 'light' | 'dark', c: Palette, accent: string | 
   }
 }
 
+/** Aurora: tema por defecto de la V2 (índigo → menta → rosa). Sus efectos viven en styles/themes/aurora.css. */
+const aurora = (label: string, base: 'light' | 'dark', c: Palette, accent: [string, string], sibs: [string, string]): Preset => ({
+  ...mk(label, base, c, accent),
+  sibs,
+  deco: 'none' // las luces las pinta aurora.css (body::before) con --accent, --accent2 y --accent3
+})
+
 export const PRESETS: Record<string, Preset> = {
-  // predeterminado: paleta del rediseño (fondo oscuro, acento violeta, tarjetas sólidas)
+  aurora: aurora(
+    'Aurora',
+    'dark',
+    { bg: '#080a12', panel: '#0f1220', panel2: '#171b2c', line: '#1d2236', text: '#eef0fa', muted: '#8a90a8', user: '#232c63', code: '#05060d', over: '#131729' },
+    ['#8f9cff', '#4658e6'],
+    ['#4fe0b5', '#ff8ad8']
+  ),
+  auroraclaro: aurora(
+    'Aurora claro',
+    'light',
+    { bg: '#f5f4ef', panel: '#ffffff', panel2: '#eeede7', line: '#e4e2da', text: '#15161c', muted: '#686b78', user: '#dfe3ff', code: '#eceae3', over: '#f1f0ea' },
+    ['#8f9cff', '#4658e6'],
+    ['#0d8a62', '#d6409f']
+  ),
+  // paleta del rediseño anterior (fondo oscuro, acento cian, tarjetas sólidas)
   shutoki: mk(
     'Nexu',
     'dark',
@@ -120,160 +151,166 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#e8edfa', panel: '#f5f7ff', panel2: '#dbe4f8', line: '#c6d2ee', text: '#131a35', muted: '#55608a', user: '#d3e2ff', code: '#dfe7f8', over: '#edf1ff' },
     ['#22d3ee', '#0b7fa6']
   ),
-  // paleta del mockup «nuevo diseño»: casi negro azulado, acento índigo claro, vivo menta y cálido ámbar
-  obsidiana: mk(
-    'Nexu Obsidiana',
+  // Neón: el más vistoso; las luces, barras animadas y bordes que brillan están en aurora.css
+  auroraneon: aurora(
+    'Aurora Neón',
     'dark',
-    { bg: '#0a0b10', panel: '#11131b', panel2: '#181b26', line: '#262b3a', text: '#e8ebf4', muted: '#9aa1b4', user: '#1d2440', code: '#07080c', over: '#141722' },
-    ['#8fa4ff', '#4a63d6']
+    { bg: '#05030d', panel: '#0c0818', panel2: '#150e28', line: '#2a1b4a', text: '#f3eeff', muted: '#9a8bc4', user: '#2f1a63', code: '#030108', over: '#110a20' },
+    ['#00f0ff', '#0a8cff'],
+    ['#ff2bd6', '#b6ff3c']
   ),
-  // paleta del dashboard «Sorvo»: negro carbón, tarjetas grafito y acento naranja cálido (ver styles/sorvo.css)
-  sorvo: mk(
-    'Sorvo',
+  auroraneonclaro: aurora(
+    'Aurora Neón claro',
+    'light',
+    { bg: '#f6f3ff', panel: '#ffffff', panel2: '#ece6fb', line: '#d9cff3', text: '#150f2b', muted: '#6a5f8f', user: '#e0d6ff', code: '#ece6fb', over: '#f1ecfd' },
+    ['#0aa5d6', '#0a6cff'],
+    ['#e0189f', '#6fb300']
+  ),
+  // Pulso: el efecto (haz de luz que recorre el borde) está en la propia barra lateral
+  aurorapulso: aurora(
+    'Aurora Pulso',
     'dark',
-    { bg: '#0d0e12', panel: '#16171d', panel2: '#1c1e26', line: '#2a2d38', text: '#f3f3f6', muted: '#8d919e', user: '#3a2418', code: '#08090c', over: '#14161d' },
-    ['#ff8a3d', '#e8642a']
+    { bg: '#07080d', panel: '#100e0b', panel2: '#1b1710', line: '#33281a', text: '#fff5e6', muted: '#b39d80', user: '#4a3210', code: '#050507', over: '#14110c' },
+    ['#ffb347', '#ff7a18'],
+    ['#ff4d6d', '#ffe29a']
   ),
-  // paleta «Dashboard azul»: negro azulado, tarjetas grafito y azul eléctrico (botones y barras) de un mockup de dashboard
-  dashazul: mk(
-    'Dashboard azul',
+  // ---- Variantes Aurora (misma estructura y efectos; cambian tono, barra lateral y botones en aurora.css) ----
+  // los colores del icono: azul eléctrico a violeta sobre azul noche
+  auroranexu: aurora(
+    'Nexu Azul',
     'dark',
-    { bg: '#090a0e', panel: '#12141a', panel2: '#191c24', line: '#262a34', text: '#eceef4', muted: '#8a909f', user: '#15264a', code: '#06070a', over: '#10131b' },
-    ['#3b82f6', '#2563eb']
+    { bg: '#040a22', panel: '#0b1438', panel2: '#132052', line: '#213577', text: '#eef4ff', muted: '#8ea0c9', user: '#173a8f', code: '#030718', over: '#0e1943' },
+    ['#3d8dff', '#1b5df0'],
+    ['#4cc9ff', '#8b5cf6']
   ),
-  // paleta «Aqua»: degradado turquesa, cristal blanco y azul marino (ver el final de styles/sorvo.css)
-  aqua: mk(
-    'Aqua',
-    'light',
-    { bg: '#bfe8f2', panel: '#eefaff', panel2: '#d6eff6', line: '#9fcddb', text: '#082030', muted: '#2f5266', user: '#cdeaf3', code: '#d9eef5', over: '#e3f4f9' },
-    ['#14425e', '#14425e']
-  ),
-  // paleta «Rubí»: degradado carmesí con cristal rosado y acento rojo coral (ver styles/glass.css)
-  rubi: mk(
-    'Rubí',
-    'light',
-    { bg: '#c8323a', panel: '#fbeceb', panel2: '#f3d6d6', line: '#e7b9b9', text: '#2a0d10', muted: '#7a4045', user: '#f6d3d1', code: '#f4dfdf', over: '#f7e3e2' },
-    ['#ff6a55', '#d9302a']
-  ),
-  // paleta «Lavanda»: fondo lavanda claro, barra marino y acento lima (ver styles/glass.css)
-  lavanda: mk(
-    'Lavanda',
-    'light',
-    { bg: '#e8e7f6', panel: '#ffffff', panel2: '#efeefa', line: '#d6d4ec', text: '#17143f', muted: '#5d5a8a', user: '#e0defa', code: '#ecebf8', over: '#f5f4fd' },
-    ['#c8e63a', '#2a2680']
-  ),
-  // paleta «Navidad»: verde pino muy oscuro, rojo acebo y dorado; guirnalda, nieve y degradados en styles/navidad.css
-  navidad: mk(
-    '🎄 Navidad',
+  auroraoceano: aurora(
+    'Aurora Océano',
     'dark',
-    { bg: '#0a1a14', panel: '#102a20', panel2: '#17382b', line: '#2b5a45', text: '#fbf3e6', muted: '#a9c9b6', user: '#6a1e28', code: '#071410', over: '#133024' },
-    ['#ff5a64', '#c4222d']
+    { bg: '#050f1a', panel: '#0a1826', panel2: '#10233a', line: '#17304a', text: '#e6f4ff', muted: '#80a0bd', user: '#12395e', code: '#030a12', over: '#0d1d30' },
+    ['#5fd4ff', '#1e8fd6'],
+    ['#3ef0c8', '#7c8bff']
   ),
-  // variante clara de Navidad: nieve y hielo con rojo acebo y verde pino (reglas en styles/navidad.css)
-  navidadclaro: mk(
-    '❄️ Navidad claro',
-    'light',
-    { bg: '#e9f2f8', panel: '#ffffff', panel2: '#dde9f2', line: '#c3d5e3', text: '#17322b', muted: '#52726a', user: '#fde1e3', code: '#e2edf4', over: '#f1f7fb' },
-    ['#ff5a64', '#c4222d']
-  ),
-  // temas navideños extra (reglas en styles/navidad-temas.css): dos oscuros y dos claros, cada uno con su barra lateral
-  navidadtrineo: mk(
-    '🌌 Trineo nocturno',
+  auroraesmeralda: aurora(
+    'Aurora Esmeralda',
     'dark',
-    { bg: '#07101f', panel: '#0d1a2d', panel2: '#13243c', line: '#23395b', text: '#eef4ff', muted: '#9db3d6', user: '#1c3260', code: '#050a14', over: '#101f36' },
-    ['#f5c860', '#b8862a']
+    { bg: '#050f0b', panel: '#0a1a14', panel2: '#102a20', line: '#173a2c', text: '#e8fbf1', muted: '#7fa893', user: '#14452f', code: '#030a07', over: '#0d2018' },
+    ['#4be39a', '#12a566'],
+    ['#d4f26a', '#3dd6d0']
   ),
-  navidadregalo: mk(
-    '🎁 Papel de regalo',
-    'light',
-    { bg: '#fbf1ec', panel: '#ffffff', panel2: '#f6e4dc', line: '#e6c9bd', text: '#3b1a1d', muted: '#8c5a55', user: '#fbdcd6', code: '#f5e7df', over: '#fdf3ee' },
-    ['#e5484d', '#c4222d']
-  ),
-  navidadcabana: mk(
-    '🦌 Cabaña nevada',
-    'light',
-    { bg: '#f2efe6', panel: '#fffdf7', panel2: '#ebe5d6', line: '#d6ccb4', text: '#263a2d', muted: '#5f7262', user: '#dcebdb', code: '#e9e5d8', over: '#f7f3e9' },
-    ['#2f7d4f', '#1f6b4a']
-  ),
-  // decorado con los sprites de assets/xmas (reglas en styles/navidad-sprites.css)
-  navidadjuguete: mk(
-    '🎅 Navidad de juguete',
+  auroraatardecer: aurora(
+    'Aurora Atardecer',
     'dark',
-    { bg: '#0d2a1e', panel: '#14382a', panel2: '#1b4636', line: '#35684f', text: '#fff6e8', muted: '#b4d4c0', user: '#7a2230', code: '#09190f', over: '#17402f' },
-    ['#ff5a64', '#f5c860']
+    { bg: '#130a0b', panel: '#1e1114', panel2: '#2b191c', line: '#43262a', text: '#fff0ea', muted: '#b58d86', user: '#5a2a24', code: '#0b0506', over: '#25151a' },
+    ['#ff9a62', '#e5592b'],
+    ['#ff5f8f', '#ffd25e']
   ),
-  navidadjuguetec: mk(
-    '🎄 Navidad de juguete claro',
+  auroraorquidea: aurora(
+    'Aurora Orquídea',
+    'dark',
+    { bg: '#0f0817', panel: '#180f24', panel2: '#241636', line: '#36224e', text: '#f6eeff', muted: '#a58bc2', user: '#40226a', code: '#09040f', over: '#1e1230' },
+    ['#d58bff', '#9b3fe0'],
+    ['#ff6ec7', '#6fa8ff']
+  ),
+  aurorabrisa: aurora(
+    'Aurora Brisa',
     'light',
-    { bg: '#fbf4e6', panel: '#fffdf8', panel2: '#f3e6cf', line: '#e2cfae', text: '#2a3b2f', muted: '#6b7a66', user: '#fbd9dc', code: '#f1e7d3', over: '#fff8ec' },
-    ['#d7323d', '#2f8f5b']
+    { bg: '#eaf5f2', panel: '#ffffff', panel2: '#dcece8', line: '#c9dfd9', text: '#10231f', muted: '#56726b', user: '#cdeee4', code: '#dcece8', over: '#e5f2ee' },
+    ['#1fb58a', '#0e7f67'],
+    ['#2a8fd6', '#e0478e']
   ),
-  medianoche: {
-    label: 'Medianoche',
-    base: 'dark',
-    swatch: ['#0a0f1f', '#18234a', '#5a8cff'],
-    vars: {
-      '--bg': '#0a0f1f', '--panel': '#111a33', '--panel2': '#18234a', '--line': '#26335f',
-      '--text': '#e4e9ff', '--muted': '#8a96c4', '--user-bg': '#26357a', '--code-bg': '#070b17', '--over-bg': '#131c3a',
-      '--timer-grad': 'linear-gradient(90deg, #1b2a66, #143a5c)'
-    },
-    deco: 'radial-gradient(900px 500px at 90% -10%, rgba(90,140,255,.22), transparent 70%), radial-gradient(700px 500px at -10% 110%, rgba(120,90,255,.16), transparent 70%)'
+  // ---- multicolor y paletas nuevas: cada una trae su fondo de menú ----
+  auroraprisma: {
+    ...aurora(
+      'Prisma multicolor',
+      'dark',
+      { bg: '#0c0718', panel: '#160e28', panel2: '#21163a', line: '#34235a', text: '#f7f2ff', muted: '#a596c4', user: '#43246e', code: '#080412', over: '#1b1131' },
+      ['#ff5fa2', '#d92f7c'],
+      ['#ffb020', '#28d7ff']
+    ),
+    art: 'prisma'
   },
-  bosque: {
-    label: 'Bosque',
-    base: 'dark',
-    swatch: ['#0c1410', '#1a2b22', '#5ee0b0'],
-    vars: {
-      '--bg': '#0c1410', '--panel': '#131f19', '--panel2': '#1a2b22', '--line': '#243a2f',
-      '--text': '#e4f0ea', '--muted': '#84a394', '--user-bg': '#1f4a38', '--code-bg': '#09100d', '--over-bg': '#14221b',
-      '--timer-grad': 'linear-gradient(90deg, #1d4a3a, #2a4a2a)'
-    },
-    deco: 'radial-gradient(900px 500px at 90% -10%, rgba(94,224,176,.16), transparent 70%), radial-gradient(700px 500px at -10% 110%, rgba(150,220,90,.10), transparent 70%)'
+  aurorasynth: {
+    ...aurora(
+      'Synthwave',
+      'dark',
+      { bg: '#12041f', panel: '#1d0a31', panel2: '#2a1045', line: '#451a6a', text: '#fbeaff', muted: '#b48ccb', user: '#55157a', code: '#0b0214', over: '#240d3b' },
+      ['#ff3df2', '#b815ad'],
+      ['#00e5ff', '#ffd166']
+    ),
+    art: 'cuadricula'
   },
-  atardecer: {
-    label: 'Atardecer',
-    base: 'dark',
-    swatch: ['#160f1c', '#2a1f38', '#ff7ab6'],
-    vars: {
-      '--bg': '#160f1c', '--panel': '#20172a', '--panel2': '#2a1f38', '--line': '#3a2c4d',
-      '--text': '#f1e8f7', '--muted': '#a591b8', '--user-bg': '#4a2a6e', '--code-bg': '#100a15', '--over-bg': '#261b32',
-      '--timer-grad': 'linear-gradient(90deg, #4a2a6e, #6e3a4a)'
-    },
-    deco: 'radial-gradient(900px 500px at 90% -10%, rgba(255,122,182,.20), transparent 70%), radial-gradient(700px 500px at -10% 110%, rgba(255,180,84,.12), transparent 70%)'
+  auroratropical: {
+    ...aurora(
+      'Tropical',
+      'dark',
+      { bg: '#04151a', panel: '#0a2229', panel2: '#0f3038', line: '#18464f', text: '#e9fffb', muted: '#86b5b4', user: '#0f4b52', code: '#020c10', over: '#0c2931' },
+      ['#00d1b2', '#00867a'],
+      ['#ff8a3d', '#ff4f9a']
+    ),
+    art: 'ondas'
   },
-  papel: {
-    label: 'Papel',
-    base: 'light',
-    swatch: ['#f6f0e4', '#efe6d3', '#b86e00'],
-    vars: {
-      '--bg': '#f6f0e4', '--panel': '#fffaf0', '--panel2': '#efe6d3', '--line': '#e0d4bb',
-      '--text': '#2b2417', '--muted': '#74664b', '--user-bg': '#f0e0b8', '--code-bg': '#f1e8d5', '--over-bg': '#f6ecd2',
-      '--timer-grad': 'linear-gradient(90deg, #f0e0b8, #d9ecd0)'
-    },
-    deco: 'radial-gradient(900px 500px at 90% -10%, rgba(255,190,90,.22), transparent 70%)'
+  aurorarubi: {
+    ...aurora(
+      'Rubí',
+      'dark',
+      { bg: '#16060a', panel: '#220b11', panel2: '#301119', line: '#4c1b27', text: '#fff0f1', muted: '#c2929a', user: '#5c1724', code: '#0e0306', over: '#290e15' },
+      ['#ff4d5e', '#d01f33'],
+      ['#ff9e57', '#c86bff']
+    ),
+    art: 'montanas'
   },
-  // ----- oscuros populares -----
-  dracula: mk('Dracula', 'dark', { bg: '#282a36', panel: '#2f3142', panel2: '#383a4e', line: '#44475a', text: '#f8f8f2', muted: '#9ba3c9', user: '#3d3f63', code: '#1e1f29', over: '#2c2e3e' }, '#bd93f9'),
-  nord: mk('Nord', 'dark', { bg: '#2e3440', panel: '#3b4252', panel2: '#434c5e', line: '#4c566a', text: '#eceff4', muted: '#9aa5b8', user: '#40586f', code: '#272c36', over: '#353c4a' }, '#88c0d0'),
-  tokyo: mk('Tokyo Night', 'dark', { bg: '#1a1b26', panel: '#1f2335', panel2: '#292e42', line: '#3b4261', text: '#c0caf5', muted: '#8089b3', user: '#2f3b6b', code: '#16161e', over: '#202336' }, '#7aa2f7'),
-  gruvbox: mk('Gruvbox', 'dark', { bg: '#282828', panel: '#32302f', panel2: '#3c3836', line: '#504945', text: '#ebdbb2', muted: '#a89984', user: '#504a2a', code: '#1d2021', over: '#302d2b' }, '#fabd2f'),
-  mocha: mk('Catppuccin Mocha', 'dark', { bg: '#1e1e2e', panel: '#262637', panel2: '#313244', line: '#45475a', text: '#cdd6f4', muted: '#a6adc8', user: '#3b3556', code: '#181825', over: '#292a3c' }, '#cba6f7'),
-  monokai: mk('Monokai', 'dark', { bg: '#272822', panel: '#2f302a', panel2: '#3a3b33', line: '#49483e', text: '#f8f8f2', muted: '#9d9a85', user: '#3d4a24', code: '#1e1f1c', over: '#2d2e27' }, '#a6e22e'),
-  githubdark: mk('GitHub Dark', 'dark', { bg: '#0d1117', panel: '#161b22', panel2: '#21262d', line: '#30363d', text: '#e6edf3', muted: '#8b949e', user: '#17304f', code: '#010409', over: '#12171e' }, '#58a6ff'),
-  solardark: mk('Solarized Dark', 'dark', { bg: '#002b36', panel: '#073642', panel2: '#0d4452', line: '#1d5563', text: '#a3b1b1', muted: '#7d98a0', user: '#0f4f5c', code: '#00212b', over: '#04323d' }, '#2aa198'),
-  rosepine: mk('Rosé Pine', 'dark', { bg: '#191724', panel: '#1f1d2e', panel2: '#26233a', line: '#403d52', text: '#e0def4', muted: '#908caa', user: '#3a2e4f', code: '#14121f', over: '#1d1b2b' }, '#ebbcba'),
-  onedark: mk('One Dark', 'dark', { bg: '#282c34', panel: '#2c313a', panel2: '#353b45', line: '#3e4451', text: '#c3cad6', muted: '#7f8798', user: '#2d4466', code: '#21252b', over: '#2a2f38' }, '#61afef'),
-  contrastedark: mk('Alto contraste (oscuro)', 'dark', { bg: '#000000', panel: '#0a0a0a', panel2: '#1a1a1a', line: '#6b6b6b', text: '#ffffff', muted: '#c8c8c8', user: '#0b3a66', code: '#000000', over: '#111111' }, '#4dd0ff'),
-  // ----- claros populares -----
-  githublight: mk('GitHub Light', 'light', { bg: '#f6f8fa', panel: '#ffffff', panel2: '#eaeef2', line: '#d0d7de', text: '#1f2328', muted: '#656d76', user: '#ddf4ff', code: '#f0f3f6', over: '#eef6ff' }, '#0969da'),
-  solarlight: mk('Solarized Light', 'light', { bg: '#fdf6e3', panel: '#fefaf0', panel2: '#eee8d5', line: '#ddd6c1', text: '#50666d', muted: '#677a7b', user: '#dbe9f0', code: '#eee8d5', over: '#f5eed9' }, '#268bd2'),
-  latte: mk('Catppuccin Latte', 'light', { bg: '#eff1f5', panel: '#f7f8fb', panel2: '#e6e9ef', line: '#ccd0da', text: '#4c4f69', muted: '#6c6f85', user: '#e4d8fb', code: '#e6e9ef', over: '#e9ecf4' }, '#8839ef'),
-  gruvlight: mk('Gruvbox Claro', 'light', { bg: '#fbf1c7', panel: '#f9f5d7', panel2: '#ebdbb2', line: '#d5c4a1', text: '#3c3836', muted: '#7c6f64', user: '#f2e5b5', code: '#f2e5bc', over: '#f5ebbf' }, '#b57614'),
-  dawn: mk('Rosé Pine Dawn', 'light', { bg: '#faf4ed', panel: '#fffaf3', panel2: '#f2e9e1', line: '#dfdad9', text: '#575279', muted: '#797593', user: '#f0dfe3', code: '#f2e9e1', over: '#f6eee6' }, '#b4637a'),
-  nieve: mk('Nord Claro', 'light', { bg: '#eceff4', panel: '#f5f7fa', panel2: '#e5e9f0', line: '#d8dee9', text: '#2e3440', muted: '#5e6a7e', user: '#d9e3ef', code: '#e5e9f0', over: '#e8ecf3' }, '#5e81ac'),
-  contrastelight: mk('Alto contraste (claro)', 'light', { bg: '#ffffff', panel: '#ffffff', panel2: '#f0f0f0', line: '#1a1a1a', text: '#000000', muted: '#333333', user: '#cfe0ff', code: '#f0f0f0', over: '#f5f5f5' }, '#0040d0')
+  auroraoro: {
+    ...aurora(
+      'Oro negro',
+      'dark',
+      { bg: '#0d0b07', panel: '#17130c', panel2: '#221c11', line: '#3a2f1b', text: '#fbf5e7', muted: '#ad9f7f', user: '#4a3a14', code: '#080603', over: '#1c170e' },
+      ['#f2bc3d', '#8f6400'],
+      ['#ff7a45', '#ffe08a']
+    ),
+    art: 'red'
+  },
+  auroralima: {
+    ...aurora(
+      'Carbón lima',
+      'dark',
+      { bg: '#0b0e0c', panel: '#131815', panel2: '#1b221e', line: '#2c3831', text: '#f0f7ee', muted: '#93a396', user: '#2c4418', code: '#070908', over: '#171d19' },
+      ['#a6e22e', '#527a00'],
+      ['#2ee6c5', '#f5e663']
+    ),
+    art: 'burbujas'
+  },
+  auroracafe: {
+    ...aurora(
+      'Café',
+      'dark',
+      { bg: '#140f0c', panel: '#1f1814', panel2: '#2a211b', line: '#43352b', text: '#f8efe7', muted: '#b09c8c', user: '#4d3426', code: '#0d0908', over: '#251c17' },
+      ['#d99a6c', '#995a2e'],
+      ['#e8c39e', '#c4664e']
+    ),
+    art: 'ondas'
+  },
+  auroraconfeti: {
+    ...aurora(
+      'Confeti',
+      'light',
+      { bg: '#f7f4ff', panel: '#ffffff', panel2: '#eee8fd', line: '#ddd3f5', text: '#1b1330', muted: '#6a5f86', user: '#e6dcff', code: '#eee8fd', over: '#f2edfd' },
+      ['#9d7bff', '#6a35e8'],
+      ['#e8457a', '#00967f']
+    ),
+    art: 'burbujas'
+  },
+  auroradurazno: {
+    ...aurora(
+      'Durazno',
+      'light',
+      { bg: '#fff4ee', panel: '#ffffff', panel2: '#ffe9de', line: '#f5d5c5', text: '#2c1710', muted: '#83635a', user: '#ffddcd', code: '#ffe9de', over: '#ffefe7' },
+      ['#ff8a5c', '#c2471c'],
+      ['#d6336c', '#a86b00']
+    ),
+    art: 'montanas'
+  }
 }
-const PRESET_VARS = Object.keys(PRESETS.medianoche.vars)
+const PRESET_VARS = Object.keys(PRESETS.shutoki.vars)
 
 // ---------- colores propios ----------
 export interface CustomColors {
@@ -378,8 +415,7 @@ export interface SavedTheme {
   look: Look
 }
 
-export const TILE_COLORS = ['auto', 'acento', 'violeta', 'azul', 'coral', 'ambar', 'rosa', 'grafito'] as const
-export type TileColor = (typeof TILE_COLORS)[number]
+
 
 export interface Appearance extends Look {
   density: Density
@@ -390,7 +426,6 @@ export interface Appearance extends Look {
   /** Estilos que usa el botón día / noche ('' = clásico del modo). */
   dayPreset: string
   nightPreset: string
-  nav: { order: string[]; hidden: string[]; pinned: string[] }
   /** Color por proyecto ('p:Nombre') o cliente ('c:Nombre'). */
   colors: Record<string, string>
   bgDim: number
@@ -427,39 +462,27 @@ export interface Appearance extends Look {
   companionCorner: 'br' | 'bl'
   /** Estilo de dibujo de personajes y robots. */
   charStyle: CharStyle
-  /** Menú: lateral a la izquierda (normal), barra derecha que se esconde o barra superior. */
-  dock: 'left' | 'right' | 'top' | 'v2'
-  /** Vista del inicio V2: foco protagonista, mosaico (bento) o agenda del día. */
-  homeLayout: 'foco' | 'bento' | 'agenda'
-  /** Color del recuadro grande del mosaico: «auto» = complementario del acento para que no se pierda en el tema. */
-  tileColor: TileColor
-  /** Barra superior: con el nombre de cada módulo o solo iconos (con tooltip). */
-  topLabels: boolean
-  /** Barra superior: oscura fija (como la maqueta), del color del tema o con el degradado de acento. */
-  topStyle: 'oscura' | 'tema' | 'acento'
-  /** Chat compacto dentro de la barra escondida (alternativa a la ventana flotante). */
-  dockChat: boolean
+  /** Fondo decorativo del menú lateral. */
+  navArt: NavArt
   /** Última posición del acompañante si se arrastró (px desde arriba-izquierda). */
   companionPos: { x: number; y: number } | null
   saved: SavedTheme[]
 }
 
 const DEFAULT_LOOK: Look = {
-  mode: 'system', preset: 'shutoki', custom: DEFAULT_CUSTOM, accent: 'auto', uiFont: '', codeFont: '', lineHeight: 145,
+  mode: 'system', preset: 'auroranexu', custom: DEFAULT_CUSTOM, accent: 'auto', uiFont: '', codeFont: '', lineHeight: 145,
   radius: 'soft', shadow: 1, bubbles: 'solid', syntax: 'auto'
 }
-/** Secciones fijas en la barra superior por defecto; el resto va en el botón «+». */
-export const DEFAULT_PINNED = ['modules', 'today', 'guide', 'board', 'chat', 'hours', 'notes', 'meetings', 'groups', 'social']
 
 export const DEFAULT_APPEARANCE: Appearance = {
   ...DEFAULT_LOOK,
   density: 'comfortable', fontScale: 100, motion: true, confetti: true,
-  auto: { on: false, lightFrom: '07:00', darkFrom: '19:00', light: 'papel', dark: 'medianoche' },
-  dayPreset: 'nexoclaro', nightPreset: 'shutoki',
-  nav: { order: [], hidden: [], pinned: DEFAULT_PINNED }, colors: {}, bgDim: 80, bgGlass: 78,
+  auto: { on: false, lightFrom: '07:00', darkFrom: '19:00', light: 'auroraclaro', dark: 'aurora' },
+  dayPreset: 'auroraclaro', nightPreset: 'aurora',
+  colors: {}, bgDim: 80, bgGlass: 78,
   bgX: 50, bgY: 50, bgZoom: 100, bgFit: 'cover', bgBlur: 0, bgSat: 100, bgBright: 100, glassBlur: 12,
   chatBg: 100, chatMsgs: 100, chatUser: 100, chatComp: 100, chatBlur: 0, saved: [],
-  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', dock: 'left', homeLayout: 'foco', tileColor: 'auto', topLabels: true, topStyle: 'oscura', dockChat: true, companionPos: null
+  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', navArt: 'tema', companionPos: null
 }
 
 const KEY = 'shutoki.appearance'
@@ -508,7 +531,6 @@ export function sanitize(raw: unknown): Appearance {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const d = DEFAULT_APPEARANCE
   const a = (r.auto ?? {}) as Record<string, unknown>
-  const nav = (r.nav ?? {}) as Record<string, unknown>
   const colors: Record<string, string> = {}
   for (const [k, v] of Object.entries((r.colors ?? {}) as Record<string, unknown>)) if (/^[pc]:/.test(k) && typeof v === 'string' && isHex(v)) colors[k.slice(0, 80)] = v
   const presetOrEmpty = (v: unknown, def: string): string => (typeof v === 'string' && (v === '' || v in PRESETS) ? v : def)
@@ -521,7 +543,6 @@ export function sanitize(raw: unknown): Appearance {
     auto: { on: a.on === true, lightFrom: time(a.lightFrom, d.auto.lightFrom), darkFrom: time(a.darkFrom, d.auto.darkFrom), light: presetOrEmpty(a.light, d.auto.light), dark: presetOrEmpty(a.dark, d.auto.dark) },
     dayPreset: presetOrEmpty(r.dayPreset, d.dayPreset),
     nightPreset: presetOrEmpty(r.nightPreset, d.nightPreset),
-    nav: { order: strs(nav.order), hidden: strs(nav.hidden), pinned: Array.isArray(nav.pinned) ? strs(nav.pinned) : DEFAULT_PINNED },
     colors,
     bgDim: num(r.bgDim, 0, 95, d.bgDim),
     bgGlass: num(r.bgGlass, 20, 100, d.bgGlass),
@@ -548,12 +569,7 @@ export function sanitize(raw: unknown): Appearance {
     companionAgent: str(r.companionAgent, '', 60),
     companionCorner: r.companionCorner === 'bl' ? 'bl' : 'br',
     charStyle: CHAR_STYLES.includes(r.charStyle as CharStyle) ? (r.charStyle as CharStyle) : 'clasico',
-    dock: r.dock === 'right' || r.dock === 'top' || r.dock === 'v2' ? r.dock : 'left',
-    homeLayout: r.homeLayout === 'bento' || r.homeLayout === 'agenda' ? r.homeLayout : 'foco',
-    tileColor: TILE_COLORS.find((c) => c === r.tileColor) ?? 'auto',
-    topLabels: r.topLabels !== false,
-    topStyle: r.topStyle === 'tema' || r.topStyle === 'acento' ? r.topStyle : 'oscura',
-    dockChat: r.dockChat !== false,
+    navArt: oneOf(r.navArt, NAV_ARTS.map(([id]) => id), 'tema'),
     companionPos: ((p) => (p && typeof p.x === 'number' && typeof p.y === 'number' ? { x: Math.round(p.x), y: Math.round(p.y) } : null))(r.companionPos as { x?: unknown; y?: unknown } | null),
     saved: Array.isArray(r.saved)
       ? r.saved
@@ -695,17 +711,14 @@ function apply(): void {
   const theme = p ? p.base : mode === 'system' ? (mq.matches ? 'light' : 'dark') : mode
   root.dataset.theme = theme
   root.dataset.preset = key // permite estilos propios del tema Nexu (degradado de marca, nodos)
+  root.dataset.navArt = A.navArt === 'tema' ? (p?.art ?? 'luces') : A.navArt
   root.dataset.density = A.density
   root.dataset.bubbles = A.bubbles
   if (!A.motion) root.dataset.motion = 'off'
   else delete root.dataset.motion
-  if (A.dock === 'right' || A.dock === 'top' || A.dock === 'v2') root.dataset.dock = A.dock
-  else delete root.dataset.dock
-  // color del recuadro sólido (inicio Mosaico y agente del chat V2)
-  root.dataset.tile = A.tileColor
-  root.dataset.topStyle = A.topStyle
-  if (A.topLabels) delete root.dataset.topLabels
-  else root.dataset.topLabels = 'off'
+  // la hoja de estilos sigue distinguiendo estas dos marcas
+  root.dataset.dock = 'v2'
+  root.dataset.ui = 'nexu'
   const allVars = new Set([...PRESET_VARS, ...Object.keys(customPreset(A.custom).vars)])
   for (const k of allVars) {
     if (p && k in p.vars) root.style.setProperty(k, p.vars[k])
@@ -762,7 +775,8 @@ function apply(): void {
   root.style.setProperty('--accent', accent)
   root.style.setProperty('--on-accent', luminance(accent) > 0.4 ? '#0b0d14' : '#ffffff')
   // tonos hermanos del acento (análogo cálido y análogo frío): dan degradados y brillos coherentes con cada tema
-  const acc2 = shiftHue(accent, 30), acc3 = shiftHue(accent, -30)
+  const acc2 = p?.sibs && A.accent === 'auto' ? p.sibs[0] : shiftHue(accent, 30)
+  const acc3 = p?.sibs && A.accent === 'auto' ? p.sibs[1] : shiftHue(accent, -30)
   root.style.setProperty('--accent2', acc2)
   root.style.setProperty('--accent3', acc3)
   if (builtin.id === 'tema' && !img) {
@@ -935,15 +949,6 @@ export function taskColor(t: { project?: string; client?: string }): string | un
 }
 export const confettiEnabled = (): boolean => A.confetti && A.motion
 
-/** Ordena y filtra los elementos de un grupo del menú según la configuración. */
-export function navOrder<T extends { id: string }>(items: T[], includeHidden = false): T[] {
-  const order = A.nav.order
-  const rank = (id: string): number => {
-    const i = order.indexOf(id)
-    return i < 0 ? 1000 + items.findIndex((x) => x.id === id) : i
-  }
-  return [...items].filter((x) => includeHidden || (!A.nav.hidden.includes(x.id) && moduleOn(x.id))).sort((a, b) => rank(a.id) - rank(b.id))
-}
 
 /** Aplica la apariencia antes del primer pintado y la mantiene sincronizada entre ventanas. */
 export function initTheme(): void {
@@ -965,3 +970,20 @@ export function initTheme(): void {
 
 /** Interpreta un tema exportado/importado: solo toma los campos del aspecto, ignorando todo lo demás. */
 export const parseLook = (raw: unknown): Look => sanitizeLook((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, DEFAULT_LOOK)
+
+// Aurora: foco de luz que sigue al cursor dentro de cada tarjeta (--mx/--my), limitado a un frame.
+if (typeof window !== 'undefined') {
+  let raf = 0
+  window.addEventListener('pointermove', (e) => {
+    if (raf || !document.documentElement.dataset.preset?.startsWith('aurora')) return
+    const t = e.target as Element | null
+    raf = requestAnimationFrame(() => {
+      raf = 0
+      const c = t?.closest?.('.hv2-card,.kb-card,.gcard,.set-card,.card') as HTMLElement | null
+      if (!c) return
+      const r = c.getBoundingClientRect()
+      c.style.setProperty('--mx', `${e.clientX - r.left}px`)
+      c.style.setProperty('--my', `${e.clientY - r.top}px`)
+    })
+  }, { passive: true })
+}

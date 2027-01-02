@@ -43,13 +43,6 @@ html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) #root::
 }
 
 /* copos de los sprites en la barra lateral */
-html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) .navrail {
-  background:
-    url('../../assets/xmas/flake.png') 8px 14px / 18px auto no-repeat,
-    url('../../assets/xmas/candle.png') center bottom 10px / 26px auto no-repeat,
-    linear-gradient(180deg, #14382a 0%, #0c2219 100%);
-  border-right: 1px solid rgba(255, 90, 100, .35);
-}
 
 html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) ::selection { background: rgba(255, 90, 100, .4); }
 html:is([data-preset="navidadjuguete"], [data-preset="navidadjuguetec"]) .btn.primary,
@@ -72,17 +65,4 @@ html[data-preset="navidadjuguetec"] body {
 }
 html[data-preset="navidadjuguetec"] #root::before { filter: drop-shadow(0 2px 3px rgba(80, 40, 20, .25)); }
 html[data-preset="navidadjuguetec"] #root::after { opacity: 1; }
-html[data-preset="navidadjuguetec"] .navrail {
-  background:
-    url('../../assets/xmas/flake.png') 8px 14px / 18px auto no-repeat,
-    url('../../assets/xmas/candle.png') center bottom 10px / 26px auto no-repeat,
-    linear-gradient(180deg, #2f8f5b 0%, #1f6b46 100%);
-  border-right: 1px solid rgba(215, 50, 61, .4);
-  /* la barra es verde oscuro aunque el tema sea claro: sus textos e iconos deben ser claros */
-  --text: #fff8ea; --muted: #d6ecd9; --line: rgba(255, 248, 234, .3); --ln2: rgba(255, 248, 234, .3); --gl2: rgba(255, 255, 255, .16);
-  color: var(--text);
-}
-html[data-preset="navidadjuguetec"] .navrail .tn-i:hover { color: #fff; background: rgba(255, 255, 255, .16); }
-html[data-preset="navidadjuguetec"] .navrail .tn-i.on { color: #fff; background: linear-gradient(135deg, #e0404b, #b3202b); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .5); }
-html[data-preset="navidadjuguetec"] .navrail .tn-glabel { color: #f5dc9a; }
 html[data-preset="navidadjuguetec"] ::selection { background: rgba(215, 50, 61, .3); }

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inicio Nexu — mockup</title>
+<style>
+  :root { --ink:#eef4ff; --mut:#8ea0c9; --ln:rgba(96,140,255,.22); --blue:#2f86ff; --cyan:#4cc9ff; --violet:#8b5cf6; --green:#2ee59d; --amber:#ffbe3d }
+  * { box-sizing:border-box; margin:0; padding:0 }
+  body { font:13px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; color:var(--ink); min-width:1100px; min-height:100vh; display:grid; grid-template-columns:218px 1fr; gap:18px; padding:14px;
+    background:radial-gradient(900px 520px at 78% -8%,rgba(47,110,255,.28),transparent 70%),radial-gradient(700px 500px at 10% 110%,rgba(120,70,255,.22),transparent 70%),#040a22 }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer }
+  button:focus-visible { outline:2px solid var(--cyan); outline-offset:2px }
+  svg.i { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none }
+  .card { position:relative; overflow:hidden; border:1px solid var(--ln); border-radius:24px; padding:20px; background:linear-gradient(155deg,rgba(22,40,100,.62),rgba(9,17,52,.72)); box-shadow:inset 0 1px 0 rgba(160,200,255,.08),0 18px 40px -24px rgba(20,70,220,.55) }
+  .logo { width:var(--s,30px); height:var(--s,30px); flex:none }
+
+  nav { display:flex; flex-direction:column; gap:4px; padding:18px 12px; position:sticky; top:14px; height:calc(100vh - 28px) }
+  .brand { display:flex; align-items:center; gap:10px; font-size:15px; margin:0 8px 18px } .brand b { font-weight:700 }
+  nav button.n { display:flex; align-items:center; gap:13px; padding:10px 13px; border-radius:14px; color:#b9c8ee; text-align:left }
+  nav button.n:hover { background:rgba(80,130,255,.12) }
+  nav button[aria-current] { color:#fff; background:linear-gradient(90deg,#1b5df0,rgba(40,80,220,.35)); box-shadow:0 8px 22px -10px #2f86ff }
+  .ai { margin-top:auto; padding:14px 8px 0; border-top:1px solid var(--ln); color:var(--mut); display:grid; gap:8px }
+  .ai b { color:var(--ink) }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:999px; font-size:11px; color:var(--green); background:rgba(46,229,157,.12); border:1px solid rgba(46,229,157,.3) }
+  .pill::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--green) }
+
+  main { display:flex; flex-direction:column; gap:16px; min-width:0; max-width:1480px; width:100%; margin:0 auto }
+  header { display:flex; align-items:center; gap:12px; padding:6px 2px }
+  h1 { font-size:25px; font-weight:650; letter-spacing:-.01em } header p { color:var(--mut) }
+  .search { margin-left:auto; display:flex; align-items:center; gap:10px; width:290px; padding:9px 16px; border-radius:999px; border:1px solid var(--ln); background:rgba(10,20,60,.6); color:var(--mut) }
+  .cta { padding:10px 20px; border-radius:999px; font-weight:600; background:linear-gradient(90deg,#1768f5,#3d8dff); box-shadow:0 8px 22px -8px #2f86ff }
+  .ghost { padding:8px 16px; border-radius:999px; border:1px solid var(--ln); background:rgba(40,70,160,.25) }
+  .row { display:grid; gap:16px }
+  h2 { font-size:15px; font-weight:600 }
+  .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px }
+  .mut { color:var(--mut) }
+
+  .hero { min-height:232px; padding:28px 30px }
+  .hero canvas { position:absolute; left:0; top:0; width:44%; height:100% }
+  .hero > div { margin-left:45%; position:relative; display:grid; gap:12px; justify-items:start }
+  .hero h2 { font-size:22px; display:flex; align-items:center; gap:12px } .hero p { color:#c3d2f5; max-width:36ch; font-size:14px }
+  .focus { display:grid; grid-template-columns:auto 1fr; gap:20px; align-items:center }
+  .ring { width:128px; height:128px; border-radius:50%; display:grid; place-content:center; text-align:center; background:radial-gradient(closest-side,#0b1540 84%,transparent 86%),conic-gradient(var(--cyan),var(--violet) 26%,rgba(96,140,255,.18) 0); filter:drop-shadow(0 0 14px rgba(76,201,255,.3)) }
+  .ring b { font-size:21px; font-variant-numeric:tabular-nums } .ring span { font-size:11px; color:var(--mut) }
+  .focus h3 { font-size:20px; margin:4px 0 10px }
+  .acts { display:flex; gap:8px; flex-wrap:wrap }
+  .bar { height:7px; border-radius:9px; background:rgba(96,140,255,.18); overflow:hidden } .bar i { display:block; height:100%; width:var(--w); border-radius:9px; background:linear-gradient(90deg,var(--blue),var(--c,var(--violet))) }
+  .meters { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,1fr); gap:14px; font-size:11.5px; color:var(--mut) } .meters b { color:var(--ink); float:right }
+  .meters .bar { margin-top:5px }
+
+  .mods { grid-template-columns:repeat(4,1fr) }
+  .mod { padding:16px 18px; display:grid; gap:6px; align-content:start; background:linear-gradient(160deg,color-mix(in srgb,var(--c) 17%,transparent),rgba(9,17,52,.75) 65%); border-color:color-mix(in srgb,var(--c) 34%,transparent); transition:transform .18s ease-out }
+  .mod:hover { transform:translateY(-3px) }
+  .mod svg.i { width:34px; height:34px; padding:7px; border-radius:12px; color:var(--c); background:color-mix(in srgb,var(--c) 18%,transparent) }
+  .mod p { color:#b6c5ea; font-size:12px } .mod button { color:var(--c); justify-self:start; font-weight:600; margin-top:4px }
+
+  ul { list-style:none } li { display:flex; align-items:center; gap:12px; padding:9px 4px; border-bottom:1px solid rgba(96,140,255,.1) } li:last-child { border:0 }
+  li label { display:flex; align-items:center; gap:12px; flex:1; cursor:pointer } input[type=checkbox] { appearance:none; width:17px; height:17px; border-radius:6px; border:1.5px solid #4c66ad; cursor:pointer } input:checked { background:var(--blue); border-color:var(--blue) }
+  li small { padding:1px 10px; border-radius:999px; background:color-mix(in srgb,var(--c) 14%,transparent); color:var(--c); font-size:11px }
+  .week { display:flex; align-items:flex-end; gap:12px; height:112px } .week div { flex:1; display:grid; gap:6px; justify-items:center; align-content:end; height:100%; color:var(--mut); font-size:11px }
+  .week i { width:100%; max-width:24px; height:var(--h); border-radius:8px 8px 4px 4px; background:linear-gradient(180deg,var(--cyan),#1b4fd8) }
+  .day { position:relative; height:30px; border-radius:12px; background:rgba(96,140,255,.1); margin-top:14px } .day i { position:absolute; top:5px; bottom:5px; left:var(--x); width:var(--w); border-radius:7px; background:linear-gradient(90deg,var(--blue),var(--violet)) }
+  .hours { display:flex; justify-content:space-between; color:var(--mut); font-size:10.5px; margin-top:5px }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 14px }
+  .ask { display:flex; gap:8px; border:1px solid var(--ln); border-radius:999px; padding:5px 5px 5px 18px; background:rgba(4,10,34,.55) } .ask input { flex:1; background:none; border:0; outline:0; color:var(--ink); font:inherit }
+  .ask button { width:34px; height:34px; border-radius:50%; background:var(--blue) }
+  .port { display:flex; align-items:center; gap:18px; padding:18px 24px; background:linear-gradient(90deg,rgba(24,60,170,.55),rgba(9,17,52,.7) 55%,rgba(70,40,160,.45)) } .port svg.i { width:40px; height:40px; color:var(--cyan) } .port button { margin-left:auto }
+  .wave { position:absolute; inset:auto 0 0 0; width:100%; height:56px; opacity:.45; pointer-events:none }
+  @media (prefers-reduced-motion:reduce) { .mod { transition:none } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c56d9"/><stop offset=".45" stop-color="#0a2470"/><stop offset="1" stop-color="#0b0c38"/></linearGradient>
+    <linearGradient id="nl" gradientUnits="userSpaceOnUse" x1="0" y1="62" x2="0" y2="194"><stop offset="0" stop-color="#6fd6ff"/><stop offset="1" stop-color="#1266f1"/></linearGradient>
+    <linearGradient id="nr" gradientUnits="userSpaceOnUse" x1="0" y1="62" x2="0" y2="194"><stop offset="0" stop-color="#55b8ff"/><stop offset="1" stop-color="#8f63ff"/></linearGradient>
+    <linearGradient id="nd" gradientUnits="userSpaceOnUse" x1="78" y1="70" x2="178" y2="188"><stop offset="0" stop-color="#d4f1ff"/><stop offset=".4" stop-color="#4aa8ff"/><stop offset="1" stop-color="#8457f5"/></linearGradient>
+  </defs>
+  <symbol id="logo" viewBox="0 0 256 256">
+    <rect x="6" y="6" width="244" height="244" rx="62" fill="url(#bg)"/>
+    <g fill="none" stroke-linecap="round" stroke-width="40"><path d="M178 84V172" stroke="url(#nr)"/><path d="M78 84V172" stroke="url(#nl)"/><path d="M78 84L178 172" stroke="url(#nd)"/></g>
+  </symbol>
+</svg>
+
+<nav class="card" aria-label="Principal">
+  <div class="brand"><svg class="logo"><use href="#logo"/></svg><span><b>Nexu</b>Workspace</span></div>
+  <button class="n" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Inicio</button>
+  <button class="n"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Proyectos</button>
+  <button class="n"><svg class="i" viewBox="0 0 24 24"><path d="M12 5c-2-2-6-1-6 2-3 1-3 6 0 7 0 4 4 5 6 3 2 2 6 1 6-3 3-1 3-6 0-7 0-3-4-4-6-2zm0 0v12"/></svg>Memoria</button>
+  <button class="n"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V9M19 20V4"/></svg>Horas</button>
+  <button class="n"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg>Tablero</button>
+  <button class="n"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</button>
+  <button class="n"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg>Ajustes</button>
+  <div class="ai"><div style="display:flex;justify-content:space-between;align-items:center"><b>Nexu AI</b><span class="pill">Disponible</span></div>Tu asistente con memoria y contexto.</div>
+</nav>
+
+<main>
+  <header>
+    <div><h1>Buenas tardes, Martin</h1><p>Jueves 31 de diciembre · te quedan 6 tareas hoy</p></div>
+    <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>Buscar o ejecutar… (Ctrl K)</div>
+    <button class="cta">+ Nueva tarea</button>
+  </header>
+
+  <section class="row" style="grid-template-columns:1.25fr 1fr">
+    <div class="card hero">
+      <canvas id="brain" aria-hidden="true"></canvas>
+      <div>
+        <h2>Nexu AI <span class="pill">Disponible</span></h2>
+        <p>Entiendo tus proyectos, recuerdo tus decisiones y te ayudo a trabajar con contexto.</p>
+        <button class="cta">Comenzar chat →</button>
+        <span class="mut">NexuWorkspace · 214 de 572 archivos explicados · 3 cosas por confirmar</span>
+      </div>
+    </div>
+    <div class="card focus">
+      <div class="ring"><b>00:06:45</b><span>esta sesión</span></div>
+      <div>
+        <span class="pill">En foco</span>
+        <h3>mejora diseño</h3>
+        <div class="acts"><button class="cta">Pausar</button><button class="ghost">Abrir chat</button><button class="ghost">Código</button><button class="ghost">Hecha</button></div>
+      </div>
+      <div class="meters">
+        <div>Jornada <b>2,1 / 8 h</b><div class="bar"><i style="--w:26%"></i></div></div>
+        <div>Esta tarea <b>2,1 h</b><div class="bar"><i style="--w:100%"></i></div></div>
+        <div>IA 5 h <b>9 %</b><div class="bar"><i style="--w:9%"></i></div></div>
+        <div>IA semana <b>43 %</b><div class="bar"><i style="--w:43%;--c:var(--amber)"></i></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row mods">
+    <div class="card mod" style="--c:#4cc9ff"><svg class="i" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg><h2>Project Intelligence</h2><p>Estructura y dependencias de tus proyectos.</p><button>Explorar →</button></div>
+    <div class="card mod" style="--c:#a879ff"><svg class="i" viewBox="0 0 24 24"><path d="M12 5c-2-2-6-1-6 2-3 1-3 6 0 7 0 4 4 5 6 3 2 2 6 1 6-3 3-1 3-6 0-7 0-3-4-4-6-2z"/></svg><h2>Memoria personal</h2><p>Decisiones y aprendizajes que confirmaste.</p><button>Ver memoria →</button></div>
+    <div class="card mod" style="--c:#2ee59d"><svg class="i" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><h2>Autonomía supervisada</h2><p>Planes que se aplican solo con tu aprobación.</p><button>Gestionar →</button></div>
+    <div class="card mod" style="--c:#ffbe3d"><svg class="i" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V9M19 20V4"/></svg><h2>Imputación de horas</h2><p>Lo registrado esta semana, listo para Redmine.</p><button>Imputar →</button></div>
+  </section>
+
+  <section class="row" style="grid-template-columns:1.5fr 1fr">
+    <div class="card">
+      <div class="head"><h2>Tareas de hoy</h2><span class="mut" id="count">0 de 5</span></div>
+      <ul>
+        <li><label><input type="checkbox">tarea 1</label><small style="--c:#4cc9ff">Shutoki-main</small></li>
+        <li><label><input type="checkbox">Aplicación para gestionar gastos con billetera</label><small style="--c:#2ee59d">Financiero App</small></li>
+        <li><label><input type="checkbox">nuevo proyecto</label><small style="--c:#a879ff">automatización</small></li>
+        <li><label><input type="checkbox">Integración con Unreal Engine</label><small style="--c:#ffbe3d">Game2d</small></li>
+        <li><label><input type="checkbox">aplicación apk</label><small style="--c:#4cc9ff">NexuAPK</small></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="head"><h2>Semana</h2><span class="mut">7,3 / 40 h</span></div>
+      <div class="week">
+        <div><i style="--h:70px"></i>L</div><div><i style="--h:4px"></i>M</div><div><i style="--h:66px"></i>X</div><div style="color:#fff"><i style="--h:62px"></i>J</div><div><i style="--h:3px"></i>V</div><div><i style="--h:3px"></i>S</div><div><i style="--h:3px"></i>D</div>
+      </div>
+      <div class="day" role="img" aria-label="Sesiones de hoy"><i style="--x:1%;--w:19%"></i><i style="--x:35%;--w:1.4%"></i><i style="--x:41%;--w:1.4%"></i><i style="--x:96%;--w:2%"></i></div>
+      <div class="hours"><span>00</span><span>04</span><span>08</span><span>12</span><span>16</span><span>18</span></div>
+    </div>
+  </section>
+
+  <section class="row" style="grid-template-columns:1.5fr 1fr">
+    <div class="card">
+      <h2>¿En qué trabajamos hoy?</h2>
+      <div class="chips"><button class="ghost">Resume mi día</button><button class="ghost">¿Qué tareas priorizo?</button><button class="ghost">Novedades que me afectan</button></div>
+      <form class="ask" onsubmit="return false"><input placeholder="Pregunta, pide un resumen o una tarea…" aria-label="Pregunta a Nexu"><button aria-label="Enviar">➤</button></form>
+    </div>
+    <div class="card">
+      <div class="head"><h2>Novedades importantes</h2><button class="ghost">Ver todas</button></div>
+      <ul><li>v16.6.0-canary.40 <span class="mut">vercel/next.js · 2 d</span></li><li>Node.js 27.0.0-alpha <span class="mut">Node.js · 1 d</span></li><li>llm-anthropic 0.32 <span class="mut">9 d</span></li></ul>
+    </div>
+  </section>
+
+  <section class="card port">
+    <svg class="i" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+    <div><h2>Portabilidad del conocimiento</h2><p class="mut">Exporta e importa lo que Nexu sabe para continuar en cualquier equipo.</p></div>
+    <button class="ghost">Gestionar →</button>
+    <svg class="wave" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50C180 10 320 60 520 34S840 6 1000 30" fill="none" stroke="#2f86ff" stroke-width="1.5"/><path d="M0 40C200 60 360 16 560 42S860 50 1000 14" fill="none" stroke="#8b5cf6" stroke-width="1.5"/></svg>
+  </section>
+</main>
+<script>
+document.addEventListener('change', () => { const b = [...document.querySelectorAll('input[type=checkbox]')]; count.textContent = `${b.filter(x => x.checked).length} de ${b.length}` })
+// cerebro de red: nodos sobre dos lóbulos unidos a sus vecinos, con un anillo orbital
+const cv = document.getElementById('brain'), g = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
+// perfil lateral de un cerebro (frente a la izquierda), con volumen: se rellena por dentro del contorno
+const PROFILE = [[-1.45,.05],[-1.38,-.4],[-1.05,-.72],[-.55,-.93],[.05,-.98],[.65,-.88],[1.15,-.6],[1.45,-.15],[1.4,.25],[1.05,.45],[.75,.42],[.95,.62],[.7,.82],[.35,.7],[.22,.55],[.3,1.12],[.05,1.15],[-.08,.55],[-.45,.62],[-.95,.52],[-1.3,.34]]
+const inside = (x, y) => PROFILE.reduce((r, [x1, y1], i) => { const [x2, y2] = PROFILE[(i + 1) % PROFILE.length]; return (y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 ? !r : r }, false)
+const depth = (x, y) => y > .6 ? .12 : .75 * Math.sqrt(Math.max(.06, 1 - (x / 1.55) ** 2 - ((y + .15) / 1.05) ** 2))
+const pts = []
+PROFILE.forEach(([x1, y1], i) => { const [x2, y2] = PROFILE[(i + 1) % PROFILE.length], n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / .16); for (let k = 0; k < n; k++) pts.push([x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n, 0]) })
+for (let i = 1; pts.length < 300 && i < 4000; i++) {
+  const x = -1.45 + 2.9 * ((i * .754877) % 1), y = -.98 + 2.13 * ((i * .569840) % 1)
+  if (inside(x, y)) pts.push([x, y, (i % 2 ? 1 : -1) * depth(x, y) * (i % 5 ? 1 : .5)])
+}
+const edges = []
+pts.forEach((a, i) => pts.map((b, j) => [j, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])]).sort((p, q) => p[1] - q[1]).slice(1, 5).forEach(([j]) => j > i && edges.push([i, j])))
+let last = 0
+function frame(t) {
+  requestAnimationFrame(frame)
+  if (document.hidden || t - last < 33) return
+  last = t
+  const W = cv.clientWidth, H = cv.clientHeight, d = Math.min(1.5, devicePixelRatio || 1)
+  if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d) }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H)
+  const a = still ? .25 : Math.sin(t / 3600) * .55, s = Math.min(W / 3.5, H / 2.5)
+  const P = pts.map(([x, y, z]) => { const x1 = x * Math.cos(a) + z * Math.sin(a), z1 = -x * Math.sin(a) + z * Math.cos(a); return [W / 2 + x1 * s, H / 2 + y * s, Math.max(0, Math.min(1, (z1 + 1.1) / 2.2))] })
+  const hue = x => x < W / 2 ? '76,190,255' : x < W * .64 ? '90,130,255' : '165,100,255'
+  g.lineWidth = .8
+  for (const [i, j] of edges) { const p = P[i], q = P[j]; g.strokeStyle = `rgba(${hue((p[0] + q[0]) / 2)},${.08 + .5 * p[2] * q[2]})`; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke() }
+  P.forEach(([x, y, z], i) => { g.fillStyle = i % 11 ? `rgba(${hue(x)},${.3 + z * .7})` : '#fff'; g.beginPath(); g.arc(x, y, .8 + z * 1.6, 0, 7); g.fill() })
+  g.lineWidth = 1
+  for (const tilt of [-.18, .2]) { g.strokeStyle = 'rgba(90,150,255,.4)'; g.beginPath(); g.ellipse(W / 2, H / 2, s * 1.62, s * .42, tilt, 0, 7); g.stroke() }
+}
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import type { AuthStatus } from '../shared/types'
 import { broadcast } from './db'
+import { AccessError, supabaseAuth, type SupabaseSession } from './authSupabase'
 
 interface AuthConfig {
   /** false = login desactivado (la app funciona como antes, sin AWS). Ver docs/AUTH-DESACTIVADO.md. */
@@ -14,6 +15,10 @@ interface AuthConfig {
   userPoolId: string
   clientId: string
   apiUrl: string
+  /** 'supabase' = cuentas de Supabase + lista `app_access`. Sin indicarlo, Cognito. */
+  provider?: string
+  supabaseUrl?: string
+  supabaseKey?: string
 }
 
 interface Stored {
@@ -24,6 +29,8 @@ interface Stored {
 }
 
 const REFRESH_DAYS = 30
+/** Con Supabase: cuánto se puede usar sin volver a comprobar que sigues autorizado. */
+const GRACE_DAYS = 7
 const DAY = 86_400_000
 const RETRY_MS = 60_000
 
@@ -63,8 +70,15 @@ function loadConfig(): void {
     clientId: env['SHUTOKI_COGNITO_CLIENT_ID'] || file.clientId || '',
     apiUrl: env['SHUTOKI_API_URL'] || file.apiUrl || ''
   }
+  // en la app instalada el servidor de acceso no se puede cambiar con variables: sería saltarse el control
+  const dev: NodeJS.ProcessEnv = app.isPackaged ? {} : env
+  cfg.provider = dev['SHUTOKI_AUTH_PROVIDER'] || file.provider || 'cognito'
+  cfg.supabaseUrl = dev['SHUTOKI_SUPABASE_URL'] || file.supabaseUrl || ''
+  cfg.supabaseKey = dev['SHUTOKI_SUPABASE_KEY'] || file.supabaseKey || ''
 }
-const configured = (): boolean => !!(cfg.region && cfg.clientId)
+const isSupabase = (): boolean => cfg.provider === 'supabase'
+const supa = (): ReturnType<typeof supabaseAuth> => supabaseAuth({ url: cfg.supabaseUrl!, key: cfg.supabaseKey! })
+const configured = (): boolean => (isSupabase() ? !!(cfg.supabaseUrl && cfg.supabaseKey) : !!(cfg.region && cfg.clientId))
 
 /** Datos de la API de sincronización (etapa 2). */
 export const getApiUrl = (): string => cfg.apiUrl
@@ -201,7 +215,53 @@ function schedule(ms: number): void {
 }
 
 /** Renueva el access token. También es lo que detecta a un usuario desactivado o con la sesión revocada. */
-async function refresh(): Promise<void> {
+let refreshing: Promise<void> | null = null
+function refresh(): Promise<void> {
+  if (!isSupabase()) return refreshCognito()
+  // de una en una: Supabase anula la sesión si el mismo refresh token se usa dos veces
+  refreshing ??= refreshSupabase().finally(() => (refreshing = null))
+  return refreshing
+}
+
+/** Deja la sesión como vigente: se llama solo después de comprobar la autorización. */
+function accept(s: SupabaseSession): AuthStatus {
+  stored = { refreshToken: s.refreshToken, email: s.email, issuedAt: Date.now() }
+  void persist()
+  access = { token: s.accessToken, exp: Date.now() + s.expiresIn * 1000 }
+  // como mucho una hora entre comprobaciones: así quitar el acceso se nota pronto
+  schedule(Math.max(30_000, Math.min(3_600_000, s.expiresIn * 1000 - 5 * 60_000)))
+  setStatus({ configured: true, signedIn: true, email: s.email })
+  return status
+}
+
+async function refreshSupabase(): Promise<void> {
+  const sent = stored
+  if (!sent) return
+  try {
+    const s = await supa().refresh(sent.refreshToken, sent.email)
+    if (stored !== sent) return
+    // el token ya cambió: se guarda antes de preguntar por la lista, pero sin renovar el plazo sin conexión
+    sent.refreshToken = s.refreshToken
+    await persist()
+    await supa().requireAccess(s.accessToken)
+    if (stored === sent) accept(s)
+  } catch (e) {
+    if (stored !== sent) return
+    if (e instanceof AccessError && e.rejected) {
+      forget()
+      setStatus(signedOut(e.revoked ? 'revoked' : 'expired'))
+    } else if (Date.now() < sent.issuedAt + GRACE_DAYS * DAY) {
+      setStatus({ configured: true, signedIn: true, email: sent.email, offline: true })
+      schedule(RETRY_MS)
+    } else {
+      // se conserva la sesión: al volver la conexión se entra solo
+      setStatus(signedOut('expired'))
+      schedule(RETRY_MS)
+    }
+  }
+}
+
+async function refreshCognito(): Promise<void> {
   const sent = stored
   if (!sent) return
   try {
@@ -241,6 +301,13 @@ export async function getAccessToken(): Promise<string | null> {
   return access && status.signedIn && !status.offline ? access.token : null
 }
 
+/** Con el acceso por Supabase, las actualizaciones salen de la Edge Function (el repositorio puede ser privado). */
+export async function updateFeed(): Promise<{ url: string; headers: Record<string, string> } | 'sin-sesion' | null> {
+  if (bypass || !isSupabase() || !configured()) return null
+  const token = await getAccessToken()
+  return token ? { url: `${cfg.supabaseUrl}/functions/v1/updates`, headers: { authorization: `Bearer ${token}` } } : 'sin-sesion'
+}
+
 // ---------- arranque ----------
 export async function initAuth(): Promise<void> {
   loadConfig()
@@ -277,6 +344,16 @@ function requireConfig(): void {
 export async function signIn(email: string, password: string): Promise<AuthStatus> {
   requireConfig()
   const username = email.trim().toLowerCase()
+  if (isSupabase()) {
+    const s = await supa().signIn(username, password)
+    try {
+      await supa().requireAccess(s.accessToken)
+    } catch (e) {
+      await supa().signOut(s.accessToken).catch(() => undefined)
+      throw e
+    }
+    return accept(s)
+  }
   const r = await cognito<AuthResult>('InitiateAuth', {
     AuthFlow: 'USER_PASSWORD_AUTH',
     ClientId: cfg.clientId,
@@ -303,17 +380,24 @@ export async function setNewPassword(newPassword: string): Promise<AuthStatus> {
 export async function signOut(): Promise<void> {
   if (bypass) return // login desactivado: no hay sesión que cerrar
   const token = stored?.refreshToken
+  const live = access?.token
   forget()
   setStatus(signedOut())
+  if (isSupabase()) {
+    if (live) await supa().signOut(live).catch(() => undefined)
+    return
+  }
   if (token && !bypass) await cognito('RevokeToken', { ClientId: cfg.clientId, Token: token }).catch(() => undefined) // sin red igual queda cerrada en este equipo
 }
 
 export async function forgotPassword(email: string): Promise<void> {
   requireConfig()
+  if (isSupabase()) return void (await supa().recover(email.trim().toLowerCase()))
   await cognito('ForgotPassword', { ClientId: cfg.clientId, Username: email.trim().toLowerCase() })
 }
 
 export async function confirmForgotPassword(email: string, code: string, newPassword: string): Promise<void> {
   requireConfig()
+  if (isSupabase()) return supa().resetPassword(email.trim().toLowerCase(), code.trim(), newPassword)
   await cognito('ConfirmForgotPassword', { ClientId: cfg.clientId, Username: email.trim().toLowerCase(), ConfirmationCode: code.trim(), Password: newPassword })
 }

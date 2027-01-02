@@ -1,0 +1,121 @@
+/* Inicio V2 «Nexu»: superficies redondeadas con brillo del tema, cabecera con cerebro y accesos por módulo */
+html[data-dock='v2'] .hv2 { --hv2-r: 26px; }
+html[data-dock='v2'] .hv2-A { max-width: 1400px !important; gap: 18px; }
+html[data-dock='v2'] .hv2 .hv2-card {
+  position: relative;
+  background-image: linear-gradient(155deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent 58%);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent), 0 20px 44px -26px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+html[data-dock='v2'] .hv2 .btn { border-radius: 999px; }
+html[data-dock='v2'] .hv2 .btn.primary { border: 0; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent3, var(--accent)))); box-shadow: 0 10px 22px -10px var(--accent); }
+.nx-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0; padding: 2px 10px; border-radius: 999px; color: #2bd48f; background: color-mix(in srgb, #2bd48f 14%, transparent); border: 1px solid color-mix(in srgb, #2bd48f 34%, transparent); }
+.nx-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.nx-pill.off { color: var(--muted); background: transparent; border-color: var(--line); }
+
+.nx-mods { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; }
+html[data-dock='v2'] .hv2 .hv2-card.nx-mod {
+  display: grid; gap: 7px; justify-items: start; align-content: start; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 18px 20px;
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--tone) 20%, transparent), transparent 66%);
+  border-color: color-mix(in srgb, var(--tone) 36%, transparent);
+  transition: transform 0.18s ease-out, border-color 0.18s ease-out;
+}
+html[data-dock='v2'] .hv2 .hv2-card.nx-mod:hover { transform: translateY(-3px); border-color: var(--tone); }
+.nx-mod b { font-size: 14px; }
+.nx-mod > span:not(.nx-ico) { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.nx-mod em { font-style: normal; font-weight: 600; font-size: 12.5px; color: var(--tone); margin-top: 3px; }
+
+.nx-port { display: flex; align-items: center; gap: 18px; color: var(--accent); }
+.nx-port > div { display: grid; gap: 2px; color: var(--text); min-width: 0; }
+.nx-port > div span { color: var(--muted); font-size: 12.5px; }
+.nx-port .btn { margin-left: auto; flex: none; }
+
+/* el logo del menú V2 es el icono de la app */
+@media (prefers-reduced-motion: reduce) { .nx-mod { transition: none !important; } }
+html[data-motion='off'] .nx-mod { transition: none !important; }
+
+/* ---------- Inicio V2.1: tablero a todo el ancho ---------- */
+html[data-ui='nexu'] #view:has(.nx-home) { max-width: none; padding: 0; }
+html[data-ui='nexu'] .hv2.hv2-A.nx-home { display: block; max-width: none !important; width: 100%; padding: 14px 16px 16px; container: nxhome / inline-size; }
+.nx-dash { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'ask' 'top' 'mods' 'tasks' 'mid' 'side'; }
+.nx-dash > .nx-ask { grid-area: ask; }
+.nx-d-top { grid-area: top; }
+.nx-dash > .nx-mods { grid-area: mods; gap: 16px; }
+.nx-d-tasks { grid-area: tasks; }
+.nx-d-mid { grid-area: mid; }
+.nx-d-side { grid-area: side; }
+.nx-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; }
+.nx-col > * { flex: none; }
+.nx-dash .hv2-hero { grid-template-columns: auto minmax(0, 1fr); gap: 16px 22px; padding: 20px 22px; align-content: center; }
+.nx-d-top > .hv2-hero { flex: 1 0 auto; }
+.nx-dash .hv2-hero .hv2-stats-side { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px 16px; padding: 12px 14px; }
+.nx-dash .hv2-hero .hv2-stats-side .hv2-stat { grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 12px; }
+.nx-dash .hv2-hero .hv2-fname { font-size: 23px; }
+.nx-dash .hv2-hero .hv2-acts { margin-top: 12px; }
+/* la conversación rápida se desplaza por dentro: no estira la tarjeta ni el resto de la fila */
+.nx-dash .nx-ask .hv2-alog { min-height: 0; max-height: 230px; }
+.nx-dash .nx-ask.has-log h2 { font-size: 24px; }
+
+@container nxhome (min-width: 760px) {
+  .nx-dash { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'ask ask' 'top top' 'mods mods' 'tasks mid' 'side side'; }
+}
+@container nxhome (min-width: 940px) {
+  .nx-dash {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas: 'ask ask ask ask ask ask ask ask top top top top' 'mods mods mods mods mods mods mods mods mods mods mods mods' 'tasks tasks tasks tasks tasks mid mid mid mid side side side';
+    /* llena la ventana: la última fila se queda con lo que sobra y cada columna hace su propio scroll */
+    height: calc(100 * var(--vh, 1vh) - var(--nx-chrome, 150px));
+    grid-template-rows: max-content max-content minmax(330px, 1fr);
+  }
+  .nx-col { overflow: hidden auto; scrollbar-width: thin; }
+  .nx-col > .nx-fill { flex: 1 1 0; min-height: 190px; overflow: hidden auto; scrollbar-width: thin; }
+  .nx-d-side > .nx-port { flex: 1 0 auto; flex-wrap: wrap; align-content: center; }
+  .nx-d-top { overflow: visible; }
+  /* la altura de la primera fila la marca el cronómetro; el asistente se adapta a ella */
+  html[data-dock='v2'] .hv2 .nx-dash .hv2-card.nx-ask { contain: size; min-height: 360px; grid-template-rows: minmax(0, 1fr); }
+  .nx-dash .nx-ask-main { display: flex; flex-direction: column; justify-content: center; min-height: 0; height: 100%; }
+  .nx-dash .nx-ask-main > * { flex: none; }
+  .nx-dash .nx-ask .hv2-alog { flex: 0 1 auto; max-height: none; }
+  .nx-dash .nx-ask > canvas { min-height: 0; max-height: 100%; }
+}
+/* con conversación abierta el texto manda: el cerebro se hace a un lado */
+@container nxhome (min-width: 940px) {
+  html[data-dock='v2'] .hv2 .nx-dash .hv2-card.nx-ask.has-log { grid-template-columns: minmax(130px, 0.4fr) minmax(0, 1.6fr); }
+}
+/* columnas estrechas: el cerebro cede sitio al texto antes de apilar */
+@container nxhome (min-width: 940px) and (max-width: 1350px) {
+  html[data-dock='v2'] .hv2 .nx-dash .hv2-card.nx-ask { grid-template-columns: minmax(130px, 0.45fr) minmax(0, 1.3fr); gap: 16px; padding: 18px 20px; }
+  .nx-dash .nx-ask h2 { font-size: 26px; }
+}
+/* accesos en horizontal: icono al lado del texto, para dejar alto a la última fila */
+html[data-dock='v2'] .hv2 .nx-dash .hv2-card.nx-mod { padding: 12px 16px; gap: 3px 12px; grid-template-columns: auto minmax(0, 1fr); }
+/* ventanas bajas: se compacta antes de pedir scroll */
+@media (max-height: 950px) {
+  html[data-dock='v2'] .hv2 .nx-dash .hv2-card.nx-ask { min-height: 320px; padding: 14px 20px; }
+  .nx-dash .nx-ask h2 { font-size: 24px; }
+  .nx-dash .nx-ask-main { gap: 8px; }
+  .nx-dash .hv2-hero { padding: 14px 18px; gap: 10px 18px; }
+  .nx-dash .hv2-hero .hv2-fname { margin-top: 6px; }
+  .nx-dash .hv2-ringbox { zoom: 0.82; }
+}
+/* si de todas formas hay scroll, la fila de abajo se muestra holgada */
+@media (max-height: 760px) { .nx-dash { grid-template-rows: max-content max-content minmax(430px, 1fr) !important; } }
+
+/* las listas que se desplazan no llevan la luz del borde: sobresale 1px y sacaba una barra de scroll */
+html[data-ui='nexu'] body .nx-dash .nx-fill::after { display: none; }
+@container nxhome (min-width: 940px) {
+  .nx-dash .nx-d-side > .nx-port { flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: 10px; }
+  .nx-dash .nx-d-side > .nx-port .btn { margin-left: 0; }
+}
+/* en ventanas bajas el cronómetro es lo que marca el alto de la primera fila: se aprieta */
+@media (max-height: 950px) {
+  .nx-dash .hv2-ringbox { zoom: 0.68; }
+  .nx-dash .hv2-hero { padding: 12px 16px; gap: 8px 14px; }
+  .nx-dash .hv2-hero .hv2-fname { font-size: 19px; }
+  .nx-dash .hv2-hero .hv2-acts { margin-top: 8px; gap: 6px; }
+  html[data-dock='v2'] .hv2 .nx-dash .hv2-acts .btn { padding: 5px 11px; min-height: 0; height: 30px; }
+  .nx-dash .hv2-hero .hv2-stats-side { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); padding: 8px 12px; gap: 6px 10px; }
+  .nx-dash .hv2-hero .hv2-stats-side .hv2-stat { gap: 2px; font-size: 11px; }
+  html[data-dock='v2'] .hv2 .nx-d-top > .hv2-card:not(.hv2-hero) { padding: 12px 16px; }
+  .nx-d-top > .hv2-card h4 { margin-bottom: 6px; }
+}

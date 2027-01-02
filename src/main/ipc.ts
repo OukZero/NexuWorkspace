@@ -16,6 +16,8 @@ import { registerCalendarIpc } from './features/calendar/ipc'
 import { registerWebIpc } from './features/web/ipc'
 import { registerNotesIpc } from './features/notes/ipc'
 import { registerApiClientIpc } from './features/api/ipc'
+import { registerMemoryIpc } from './features/memory/ipc'
+import { registerPersonalIpc } from './features/personal/ipc'
 import { registerMeetingsIpc } from './features/meetings/ipc'
 import { registerWhatsAppApi } from './features/whatsapp/ipc'
 import { registerTelegramIpc } from './features/telegram/ipc'
@@ -53,6 +55,8 @@ export function registerIpc(): void {
   registerCalendarIpc()
   registerNotesIpc()
   registerApiClientIpc()
+  registerMemoryIpc()
+  registerPersonalIpc()
   registerMeetingsIpc()
   registerWebIpc()
   registerTelegramIpc()
@@ -68,6 +72,18 @@ export function registerIpc(): void {
   // ---------- ventanas y lanzadores ----------
   api('win:restore', () => showWin())
   api('window:social', (action) => socialWindow(action))
+  api('win:controls', (action) => {
+    const w = BrowserWindow.getFocusedWindow() ?? getMain()
+    if (!w || w.isDestroyed()) return { maximized: false }
+    if (action === 'minimize') w.minimize()
+    else if (action === 'close') w.close() // respeta «cerrar a la bandeja»
+    else if (action === 'maximize') {
+      if (w.isFullScreen()) w.setFullScreen(false)
+      else if (w.isMaximized()) w.unmaximize()
+      else w.maximize()
+    }
+    return { maximized: !w.isDestroyed() && w.isMaximized() }
+  })
   api('mini:hide', () => hideMini())
   api('mini:resize', (w, h) => resizeMini(w, h))
   api('claude:login', () => (claudeOnly(getDb().settings), openLogin()))

@@ -32,6 +32,7 @@ if (-not $running -and $needBuild) {
   # Si la compilación falla pero hay una anterior, se abre esa.
 }
 
-$argList = @('.')
+# --datos-reales: sin él, una app sin empaquetar usa una carpeta de datos de desarrollo aparte.
+$argList = @('.', '--datos-reales')
 if ($Hidden) { $argList += '--hidden' }
 Start-Process -FilePath $electron -ArgumentList $argList -WorkingDirectory $root

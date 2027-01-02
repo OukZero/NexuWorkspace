@@ -1,7 +1,10 @@
 {
-  "enabled": false,
+  "enabled": true,
   "region": "",
   "userPoolId": "",
   "clientId": "",
-  "apiUrl": ""
+  "apiUrl": "",
+  "provider": "supabase",
+  "supabaseUrl": "https://gihxzjqsijdlkalndkbc.supabase.co",
+  "supabaseKey": "sb_publishable_LI1DG0dDRThmx_jhGADOfQ_t37tK4MM"
 }

@@ -5,6 +5,7 @@ import * as calendar from '../calendar/service'
 import { killPtysOf } from '../dev/pty'
 import { renderPrompt } from '../dev/launch'
 import { unlinkTask } from '../notes/service'
+import { recordTask } from '../memory/indexer'
 import { generateRecurring } from '../time/scheduler'
 import { activeEntry, stopActive } from '../time/timer'
 import { tasksRepo } from '../../data/repos'
@@ -21,8 +22,10 @@ export function registerTasksIpc(): void {
         cur.doneAt = Date.now()
         if (activeEntry()?.taskId === cur.id) stopActive()
         if (db.paused === cur.id) db.paused = null
+        // registro de decisiones: en segundo plano, un fallo del modelo no debe afectar al cierre
+        void recordTask(cur).catch(() => {})
       }
-      if (t.status && t.status !== 'done') cur.doneAt = null
+      if (t.status &&t.status !== 'done') cur.doneAt = null
     } else {
       db.tasks.push({
         title: '',

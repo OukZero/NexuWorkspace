@@ -134,53 +134,10 @@ html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-pres
 }
 
 /* barra lateral, sección activa, barra superior */
-html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail {
-  position: relative;
-  isolation: isolate;
-  background: var(--xt-rail-bg);
-  border-color: var(--xt-edge);
-}
 
 /* riel festivo: estrella en el logo, guirnalda vertical en el borde derecho y decoración propia de cada tema */
-html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail .tn-logo {
-  position: relative;
-  background: var(--xt-btn);
-  color: var(--xt-on);
-  box-shadow: 0 6px 16px -6px var(--xt-btn-glow);
-}
 /* estrella de árbol encima del logo */
-html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail .tn-logo::before {
-  content: "";
-  position: absolute;
-  left: 50%; top: -13px;
-  width: 16px; height: 16px;
-  transform: translateX(-50%);
-  background: var(--xt-star);
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-  filter: drop-shadow(0 0 4px var(--xt-star));
-  pointer-events: none;
-}
 /* luces de la guirnalda que bajan por el borde derecho del riel */
-html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail::after {
-  content: "";
-  position: absolute;
-  top: 0; bottom: 0; right: 0;
-  width: 6px;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle 3px at 3px 10px, var(--xt-l1) 0 2px, transparent 3px),
-    radial-gradient(circle 3px at 3px 28px, var(--xt-l2) 0 2px, transparent 3px),
-    radial-gradient(circle 3px at 3px 46px, var(--xt-l3) 0 2px, transparent 3px),
-    radial-gradient(circle 3px at 3px 64px, var(--xt-l4) 0 2px, transparent 3px);
-  background-size: 6px 74px;
-  animation: xm-blink 2.4s ease-in-out infinite;
-}
-html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail .tn-i.on {
-  background: var(--xt-act-bg);
-  box-shadow: inset 0 0 0 1px var(--xt-act-line);
-  color: var(--xt-act-text);
-}
 html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .topbar { border-bottom-color: var(--xt-edge); }
 html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) :is(.tb-title h1, .topbar h1) { color: var(--xt-title); }
 
@@ -220,21 +177,10 @@ html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-pres
 }
 html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"])[data-motion="off"] body::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) body::before,
-  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) .navrail::after { animation: none !important; }
+  html:is([data-preset="navidadtrineo"], [data-preset="navidadregalo"], [data-preset="navidadcabana"]) body::before { animation: none !important; }
 }
 
 /* cabaña: hilera de pinos al pie del riel, detrás de los controles */
-html[data-preset="navidadcabana"] .navrail::before {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 40px;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(circle 14px at 13px 34px, var(--xt-pine) 13px, transparent 14px) 0 0 / 26px 34px repeat-x;
-  opacity: .35;
-}
 
 /* ---------- escenas decorativas ---------- */
 /* Un dibujo SVG (data:, permitido por la CSP) anclado a la esquina inferior derecha de cada tema:

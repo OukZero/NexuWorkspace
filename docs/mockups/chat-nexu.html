@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat V2.1 · propuesta</title>
+<style>
+:root{--a:#d96bff;--b:#ff6fae;--c:#6f9bff;--g:#3ddc97;--w:#ffb457;--bg:#100a1c;--p:#1a1129;--t:#f4eefc;--m:#a99bbf;--ln:rgba(255,255,255,.09)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.55 'Segoe UI',system-ui,sans-serif;color:var(--t);background:radial-gradient(900px 500px at 75% -10%,#4a1f63,transparent 70%),radial-gradient(700px 500px at 0 110%,#1f2b66,transparent 70%),var(--bg);height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 290px;grid-template-rows:auto minmax(0,1fr);gap:12px;padding:12px;height:100vh}
+.card{border:1px solid color-mix(in srgb,var(--tone,var(--a)) 34%,var(--ln));border-radius:22px;background:linear-gradient(158deg,color-mix(in srgb,var(--tone,var(--a)) 13%,transparent),transparent 55%),color-mix(in srgb,var(--p) 86%,transparent);box-shadow:0 24px 50px -34px var(--tone,var(--a))}
+/* cabecera: tareas y modos en una sola fila */
+header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 10px;min-width:0}
+.pill{padding:7px 14px;border-radius:999px;border:1px solid var(--ln);color:var(--m);white-space:nowrap}
+.pill.on{color:#fff;border-color:transparent;background:linear-gradient(90deg,var(--a),var(--b));box-shadow:0 10px 22px -12px var(--a)}
+.tabs{display:flex;gap:6px;min-width:0;overflow:hidden}.sp{flex:1}
+.seg{display:flex;padding:3px;border-radius:999px;background:#0006}.seg .pill{border:0;padding:5px 14px}
+.timer{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.timer i{width:7px;height:7px;border-radius:50%;background:var(--b);box-shadow:0 0 10px var(--b)}
+/* lista */
+aside{min-height:0;display:flex;flex-direction:column;gap:6px;padding:14px;overflow:auto}
+.new{padding:10px;border-radius:14px;font-weight:600;background:linear-gradient(90deg,var(--a),var(--b));color:#fff}
+h6{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--a);margin:10px 4px 2px}
+.cv{display:grid;grid-template-columns:3px 1fr;gap:10px;padding:8px 8px 8px 4px;border-radius:12px;transition:.18s}
+.cv:hover{background:#fff1;transform:translateX(3px)}
+.cv i{border-radius:3px;background:var(--k,#ffffff22)}
+.cv b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cv small{color:var(--m)}
+.cv.on{background:color-mix(in srgb,var(--a) 18%,transparent)}
+/* conversación */
+main{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.mh{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:1px solid var(--ln)}
+.mh b{font-size:15px}.mh small{display:block;color:var(--m)}
+.log{flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:18px}
+.col{width:min(860px,100%);margin:0 auto;flex:none}
+.me{display:flex;justify-content:flex-end}
+.me p{max-width:72%;padding:12px 18px;border-radius:20px 20px 6px 20px;background:linear-gradient(135deg,color-mix(in srgb,var(--a) 62%,#2a1242),color-mix(in srgb,var(--b) 48%,#2a1242));box-shadow:0 16px 30px -20px var(--a)}
+.ctx{text-align:right;color:var(--m);font-size:11.5px;margin-top:5px}
+.ai{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px}
+.av{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--c),var(--a));box-shadow:0 0 18px -2px var(--a)}
+.ans{padding:16px 20px;border-radius:6px 22px 22px 22px}
+.steps{display:flex;align-items:center;margin-bottom:12px;padding:8px 12px;border-radius:999px;background:#0005}
+.st{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--k);color:var(--k);display:grid;place-items:center;font-size:11px;flex:none}
+.ln{height:2px;flex:1;max-width:46px;background:linear-gradient(90deg,transparent,var(--a),transparent);background-size:200% 100%;animation:fl 2.4s linear infinite}
+@keyframes fl{to{background-position:-200% 0}}
+.steps span.r{margin-left:auto;color:var(--m);white-space:nowrap;padding-left:12px}
+.ans h4{margin-bottom:6px;font-size:14px}.ans li{margin:5px 0 5px 18px}.ans li::marker{color:var(--a)}
+code{font-size:12px;padding:1px 7px;border-radius:7px;background:color-mix(in srgb,var(--a) 20%,transparent);color:#f0c9ff}
+.files{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.file{display:flex;gap:8px;align-items:center;padding:7px 12px;border-radius:12px;border:1px solid var(--ln);background:#0004}
+.plus{color:var(--g)}.minus{color:var(--b)}
+.acts{display:flex;gap:6px;margin-top:12px}.acts .pill{padding:3px 12px;font-size:11.5px}
+/* caja de escritura: la misma cápsula luminosa del Inicio */
+@property --turn{syntax:'<angle>';inherits:false;initial-value:0deg}
+.comp{position:relative;width:min(900px,calc(100% - 36px));margin:0 auto 16px;padding:12px 14px;border-radius:26px;background:#150d22}
+.comp::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--turn),var(--a),transparent 25%,var(--c) 50%,transparent 75%,var(--a));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.comp:focus-within::before,.comp:hover::before{animation:turn 4s linear infinite}
+@keyframes turn{to{--turn:360deg}}
+textarea{width:100%;background:none;border:0;outline:0;resize:none;color:var(--t);font:14px 'Segoe UI';padding:4px 6px 10px}
+.row{display:flex;align-items:center;gap:8px}
+.send{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--b));font-size:18px;color:#fff}
+/* panel derecho */
+.right{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.box{padding:14px 16px;flex:none}
+.live{display:flex;gap:12px;align-items:center}
+.orb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--a) 40%,#3a1760 75%);box-shadow:0 0 24px var(--a);animation:br 2.6s ease-in-out infinite}
+@keyframes br{50%{transform:scale(1.09)}}
+.live b{font-size:19px;display:block}.live small{color:var(--m)}
+.gs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;text-align:center}
+.ring{--v:6;width:74px;height:74px;margin:0 auto 4px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:radial-gradient(closest-side,var(--p) 76%,transparent 78%),conic-gradient(var(--k) calc(var(--v)*1%),#ffffff18 0)}
+.f{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font:11.5px Consolas,monospace;border-bottom:1px solid var(--ln)}
+.f span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips .pill{padding:3px 11px;font-size:11.5px}
+@media(max-width:1200px){.app{grid-template-columns:220px minmax(0,1fr)}.right{display:none}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}aside{display:none}.tabs{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="card">
+    <div class="tabs"><button class="pill on">mejora diseño</button><button class="pill">aplicacion para uso de escri…</button><button class="pill">aplicacion apk</button><button class="pill">＋</button></div>
+    <div class="sp"></div>
+    <div class="seg"><button class="pill on">Chat</button><button class="pill">Diseño</button><button class="pill">Git</button><button class="pill">Archivos</button></div>
+    <div class="pill timer"><i></i>00:04:56 ⏸</div>
+  </header>
+
+  <aside class="card" style="--tone:var(--c)">
+    <button class="new">＋ Nueva conversación</button>
+    <h6>Hoy</h6>
+    <button class="cv on" style="--k:var(--a);text-align:left"><i></i><span><b>quiero generar una red neuronal</b><small>445 mensajes · hace 1 min</small></span></button>
+    <div class="cv"><i></i><span><b>Conversación 33</b><small>0 mensajes · 03:52</small></span></div>
+    <h6>Esta semana</h6>
+    <div class="cv" style="--k:var(--w)"><i></i><span><b>con claude de web, puedo pasar…</b><small>2 mensajes · lun 28</small></span></div>
+    <div class="cv" style="--k:var(--w)"><i></i><span><b>quiero generar un tema con este…</b><small>29 mensajes · dom 27</small></span></div>
+    <div class="cv" style="--k:var(--w)"><i></i><span><b>quiero subir a otro repo la app</b><small>18 mensajes · dom 27</small></span></div>
+    <h6>Antes</h6>
+    <div class="cv"><i></i><span><b>los botones a la derecha</b><small>180 mensajes · sáb 19</small></span></div>
+  </aside>
+
+  <main class="card">
+    <div class="mh"><div><b>quiero generar una red neuronal</b><small>mejora diseño · 445 mensajes</small></div><div class="sp"></div><button class="pill">Resumir</button><button class="pill">Ver tarea</button><button class="pill">Terminal</button><button class="pill">▶ Probar</button></div>
+    <div class="log">
+      <div class="col">
+        <div class="me"><p>revisa porque se ve el copiar con ese rectángulo, además quita ese icono de clip que tiene el texto debajo de la respuesta</p></div>
+        <div class="ctx">Memoria personal (6) · Proyecto: NexuWorkspace</div>
+      </div>
+      <div class="col ai">
+        <div class="av">✦</div>
+        <div class="ans card">
+          <div class="steps">
+            <div class="st" style="--k:var(--c)">◉</div><div class="ln"></div>
+            <div class="st" style="--k:var(--c)">⌕</div><div class="ln"></div>
+            <div class="st" style="--k:var(--w)">✎</div><div class="ln"></div>
+            <div class="st" style="--k:var(--g)">✓</div>
+            <span class="r">Leyó 6 · editó 2 ›</span>
+          </div>
+          <h4>Arreglé las dos cosas</h4>
+          <ul>
+            <li><b>Rectángulo en «Copiar»:</b> una regla de <code>aurora.css</code> daba fondo y borde a todos los bloques de tu mensaje.</li>
+            <li><b>Icono de clip:</b> lo quité de la línea de contexto en <code>Chat.tsx</code>.</li>
+          </ul>
+          <div class="files"><div class="file">aurora.css <span class="plus">+4</span><span class="minus">−1</span></div><div class="file">Chat.tsx <span class="plus">+1</span><span class="minus">−2</span></div><button class="pill">Ver diff</button></div>
+          <div class="acts"><button class="pill">Copiar</button><button class="pill">Guardar en memoria</button><button class="pill">Reintentar</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="comp">
+      <textarea rows="2" placeholder="Escribe a Claude…  ( / comandos · @ archivos )"></textarea>
+      <div class="row"><button class="pill">📎</button><div class="seg"><button class="pill">Preguntar</button><button class="pill on">Editar</button><button class="pill">Planificar</button></div><div class="sp"></div><button class="pill">Sonnet ▾</button><button class="send">↑</button></div>
+    </div>
+  </main>
+
+  <div class="right">
+    <section class="box card">
+      <div class="live"><div class="orb"></div><div><b>Listo</b><small>Claude · respondió en 28 s</small></div></div>
+      <div class="gs"><div><div class="ring" style="--v:6;--k:var(--a)">6 %</div><small>Contexto</small></div><div><div class="ring" style="--v:26;--k:var(--w)">26 %</div><small>Ventana 5 h</small></div></div>
+    </section>
+    <section class="box card" style="--tone:var(--b)">
+      <h6 style="margin-top:0">Archivos tocados · 13</h6>
+      <div class="f"><span>renderer/src/theme.ts</span><span class="plus">+12</span></div>
+      <div class="f"><span>layout/ShellV2.tsx</span><span class="plus">+38</span></div>
+      <div class="f"><span>assistant/AssistantView.tsx</span><span class="plus">+94</span></div>
+      <div class="f"><span>styles/themes/aurora.css</span><span class="plus">+4</span></div>
+      <div class="row" style="margin-top:12px"><small><span class="plus">+501</span> <span class="minus">−33</span></small><div class="sp"></div><button class="pill on">Escribir commit</button></div>
+    </section>
+    <section class="box card" style="--tone:var(--g)">
+      <h6 style="margin-top:0">Skills</h6>
+      <div class="chips"><button class="pill">frontend-design</button><button class="pill">docx</button><button class="pill">pdf</button><button class="pill">mcp-builder</button></div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

@@ -193,7 +193,7 @@ export interface RedmineDay {
   max: number
 }
 
-export type NotificationKind = 'daily' | 'reminder' | 'done' | 'attention' | 'permission' | 'idle' | 'ci' | 'whatsapp' | 'calendar'
+export type NotificationKind = 'daily' | 'reminder' | 'done' | 'attention' | 'permission' | 'idle' | 'ci' | 'whatsapp' | 'calendar' | 'news'
 
 export interface AppNotification {
   id: string
@@ -686,6 +686,8 @@ export interface Settings {
   outlookClientId?: string
   /** Permitir que Claude consulte páginas web (WebFetch y WebSearch) en todos los chats; por defecto sí. */
   claudeWeb?: boolean
+  /** Personal AI en el chat: antepone al mensaje los recuerdos confirmados relevantes (datos, no instrucciones). Por defecto desactivado; desactivarlo no borra nada. */
+  personalAi?: boolean
   /** Sitios guardados para los paneles «Web». */
   webLinks?: WebLink[]
   outlookTenant?: string
@@ -1373,6 +1375,125 @@ export interface IpcChannels {
   'notes:save': { args: [NoteInput]; ret: Note }
   'notes:delete': { args: [string]; ret: void }
   'notes:image': { args: [string, string, string]; ret: string } // nota, tipo MIME y contenido en base64 -> dirección de la imagen
+  'memory:search': { args: [string, number?]; ret: MemoryHit[] } // consulta en lenguaje natural y nº máximo de resultados
+  'memory:status': { args: []; ret: MemoryStatus }
+  'memory:reindex': { args: [boolean?]; ret: void } // true = desde cero; si no, solo lo que cambió
+  'memory:remember': { args: [string, string?]; ret: true } // texto y título: guarda una decisión o dato a recordar (true para distinguir el éxito del error en `ui.run`)
+  'memory:roots': { args: [string[]]; ret: void } // carpetas extra a indexar (además de las de las tareas)
+  'memory:route': { args: [string]; ret: RouteResult } // una instrucción: decide la intención y recupera el contexto que toca
+  'memory:vote': { args: [string, number]; ret: true } // ruta del fragmento y voto (+1 útil, −1 no, 0 quitar)
+  'memory:metrics': { args: []; ret: MemoryMetrics }
+  'news:state': { args: []; ret: NewsState }
+  'news:refresh': { args: [boolean?]; ret: void } // recoge ahora; true = además regenera el resumen de hoy (segundo plano)
+  'news:config': { args: [NewsConfig]; ret: void }
+  'news:read': { args: [string | null]; ret: void } // marca una novedad (o todas, con null) como leída
+  'memory:export': { args: []; ret: string | null } // guarda el conocimiento (recuerdos, chats, notas, docs; sin código) en un archivo; devuelve la ruta o null si se cancela
+  'memory:import': { args: []; ret: number | null } // carga un archivo exportado; devuelve cuántos elementos o null si se cancela
+  'personal:status': { args: []; ret: PersonalStatus }
+  'personal:facts': { args: [FactFilter?]; ret: PersonalFact[] }
+  'personal:fact-create': { args: [FactInput]; ret: FactResult } // las inferencias siempre entran como «propuesto»
+  'personal:fact-confirm': { args: [number]; ret: PersonalFact } // solo el usuario confirma: propuesto → confirmado
+  'personal:fact-update': { args: [number, FactPatch]; ret: PersonalFact } // corrección explícita del usuario
+  'personal:fact-invalidate': { args: [number]; ret: PersonalFact } // → obsoleto
+  'personal:fact-replace': { args: [number, FactInput]; ret: PersonalFact } // el anterior queda «reemplazado» y enlazado al nuevo
+  'personal:fact-delete': { args: [number]; ret: true }
+  'personal:fact-provenance': { args: [number]; ret: FactProvenance }
+  'personal:episodes': { args: [EpisodeFilter?]; ret: PersonalEpisode[] }
+  'personal:episode-create': { args: [EpisodeInput]; ret: PersonalEpisode }
+  'personal:episode-delete': { args: [number]; ret: true }
+  'personal:observations': { args: [ObservationFilter?]; ret: PersonalObservation[] }
+  'personal:observation-create': { args: [ObservationInput]; ret: PersonalObservation }
+  'personal:task-events': { args: [TaskEventFilter?]; ret: PersonalTaskEvent[] } // solo lectura
+  'personal:exclusions': { args: []; ret: PersonalExclusion[] }
+  'personal:exclusion-add': { args: [ExclusionInput]; ret: ExclusionResult } // además elimina/invalida lo ya derivado
+  'personal:exclusion-remove': { args: [number]; ret: true } // deja de excluir hacia delante; lo eliminado no se recupera
+  'personal:backup': { args: []; ret: PersonalBackup | null } // copia ahora (null si ya hay una de hoy)
+  'personal:backups': { args: []; ret: PersonalBackup[] } // diarias e instantáneas
+  'personal:restore': { args: [string]; ret: true } // nombre de una copia de la lista; antes guarda una instantánea de lo actual
+  'personal:context-preview': { args: [string]; ret: PersonalContextReport } // mensaje -> qué recuerdos se usarían (no escribe nada; respeta el ajuste)
+  'personal:context-last': { args: [string]; ret: PersonalContextReport | null } // conversación -> recuerdos usados en su último mensaje
+  'personal:pk-active': { args: [string]; ret: number | null } // Hito 2: ámbito (`conv:<id>` | `chat:<id>`) -> proyecto elegido explícitamente
+  'personal:pk-select': { args: [string, number | null]; ret: number | null } // elegir/quitar el proyecto activo; solo repos autorizados y analizables
+  'personal:pk-inspect': { args: [string, string?]; ret: PersonalPkInspect } // mensaje [+ conversación] -> qué recuperaría (no escribe ni aprende)
+  'personal:brain': { args: [BrainFilter?]; ret: BrainView } // refresca (sin IA) y lista conocimiento y recomendaciones con sus relaciones
+  'personal:brain-resolve': { args: [number, BrainAction, { text?: string; resolution?: 'replace' | 'keep-both'; reason?: string }?]; ret: true } // decisión explícita del usuario
+  'personal:brain-vulns': { args: []; ret: BrainScan } // consulta OSV.dev; salen nombres y versiones de paquetes, solo cuando el usuario lo pide
+  'personal:brain-extract': { args: [number]; ret: { added: number } } // pide a Claude (Haiku) las decisiones de la conversación de un conocimiento; quedan pendientes
+  'personal:brain-history': { args: [number]; ret: BrainChange[] } // cambios de un conocimiento, del más reciente al más antiguo
+  'personal:brain-plan': { args: [number]; ret: { convId: string; planId: string } } // recomendación -> plan supervisado (sin aprobar)
+  'personal:pk-proposals': { args: [PersonalPkStatus?]; ret: PersonalPkProposal[] } // propuestas de aprendizaje (por defecto pendientes)
+  'personal:pk-resolve': { args: [number, 'confirm' | 'reject', PersonalPkResolveOpts?]; ret: PersonalPkProposal } // decisión explícita del usuario
+  'personal:pk-entries': { args: [number, boolean?]; ret: PersonalPkEntry[] } // conocimiento confirmado de un proyecto (true = con reemplazados)
+  'personal:pk-history': { args: [number]; ret: PersonalPkHistory[] }
+  'personal:pk-brain': { args: [number]; ret: PersonalBrain } // lo que se sabe unido a los archivos que nombra; solo lectura
+  'personal:pk-retract': { args: [number, number]; ret: true } // (proyecto, entrada): retira una entrada confirmada
+  'personal:pk-overview': { args: [number]; ret: PersonalPkOverview } // Hito 3: resumen arquitectónico acumulado (con vigencia y procedencia) de un proyecto autorizado; solo lectura
+  'personal:projects': { args: []; ret: PersonalProject[] } // carpetas autorizadas (techo global)
+  'personal:project-add': { args: [PersonalProjectInput]; ret: PersonalProject } // la ruta se canonicaliza en main; por defecto solo lectura
+  'personal:project-set-access': { args: [number, PersonalProject['access']]; ret: PersonalProject } // bajarlo recorta al instante a todas las conversaciones
+  'personal:project-remove': { args: [number]; ret: true } // no borra nada del disco
+  'personal:pi-repos': { args: []; ret: PersonalPiRepo[] } // proyectos registrados para análisis (estado real; también reanuda purgas interrumpidas)
+  'personal:pi-register': { args: [number]; ret: PersonalPiRepo } // id de un proyecto YA autorizado; no lee archivos
+  'personal:pi-unregister': { args: [number]; ret: true } // borra lo derivado; el proyecto sigue autorizado y el disco no se toca
+  'personal:pi-scan': { args: [number, boolean?]; ret: PersonalPiScan } // lanza una pasada de descubrimiento (id de proyecto; `true` = profunda). No acepta rutas
+  'personal:pi-scan-cancel': { args: [number]; ret: boolean }
+  'personal:pi-scan-status': { args: [number]; ret: PersonalPiScan }
+  'personal:pi-analyze': { args: [number]; ret: PersonalPiAnalysis } // lanza una pasada de verificación/análisis del catálogo (solo id de proyecto)
+  'personal:pi-analyze-cancel': { args: [number]; ret: boolean }
+  'personal:pi-analyze-status': { args: [number]; ret: PersonalPiAnalysis }
+  // S3.6: consultas del conocimiento (solo lectura; solo el id del proyecto + filtros acotados; sin rutas ni SQL)
+  'personal:pi-files': { args: [number, PersonalPiFilesQuery?]; ret: PersonalPiPage<PersonalPiFileRow> }
+  'personal:pi-symbols': { args: [number, PersonalPiSymbolsQuery?]; ret: PersonalPiPage<PersonalPiSymbolRow> }
+  'personal:pi-relations': { args: [number, PersonalPiRelationsQuery?]; ret: PersonalPiPage<PersonalPiRelationRow> }
+  'personal:pi-item': { args: [number, string]; ret: PersonalPiItemDetail }
+  'personal:pi-graph': { args: [number, PersonalPiGraphQuery]; ret: PersonalPiGraph }
+  'personal:pi-network': { args: [number]; ret: PersonalPiNetwork }
+  'personal:convs': { args: [PersonalConvFilter?]; ret: PersonalConversation[] }
+  'personal:conv-create': { args: [PersonalConvInput?]; ret: PersonalConversation }
+  'personal:conv-get': { args: [string]; ret: PersonalConvDetail | null }
+  'personal:conv-update': { args: [string, PersonalConvPatch]; ret: PersonalConversation }
+  'personal:conv-archive': { args: [string, boolean?]; ret: PersonalConversation } // true archiva, false restaura
+  'personal:conv-delete': { args: [string]; ret: true }
+  'personal:conv-send': { args: [string, string]; ret: PersonalConvMessage } // devuelve el mensaje guardado; la respuesta llega por onPersonalRun
+  'personal:conv-cancel': { args: [string]; ret: boolean }
+  'personal:conv-running': { args: []; ret: string[] }
+  'personal:conv-effective': { args: [string]; ret: PersonalEffective } // permiso efectivo calculado en main
+  // Hito 4: planes supervisados. El renderer solo manda ids, la petición y el hash que vio; rutas, permisos y comandos los resuelve main
+  'personal:plan-availability': { args: [string]; ret: PersonalPlanAvailability } // convId -> si se puede planificar ahora y por qué no
+  // Hito 6: portabilidad del conocimiento. Las rutas se eligen en diálogos de main: el renderer nunca pasa una ruta
+  'personal:kx-projects': { args: []; ret: KxProject[] }
+  'personal:kx-preview': { args: [KxPreviewRequest]; ret: KxPreview } // arma el paquete en memoria para revisarlo
+  'personal:kx-preview-file': { args: [string, string]; ret: string }
+  'personal:kx-export': { args: [string, string?]; ret: KxExportResult } // (previewId, contraseña opcional) -> diálogo de guardar
+  'personal:kx-open': { args: []; ret: KxOpenResult } // diálogo de abrir + validación; no importa nada
+  'personal:kx-unlock': { args: [string, string]; ret: KxOpenResult }
+  'personal:kx-import': { args: [string, number]; ret: KxImport } // (token, proyecto asociado o 0)
+  'personal:kx-discard': { args: [string]; ret: true }
+  'personal:kx-imports': { args: []; ret: KxImport[] }
+  'personal:kx-items': { args: [number]; ret: KxItem[] }
+  'personal:kx-link': { args: [number, number]; ret: KxImport }
+  'personal:kx-compare': { args: [number]; ret: KxComparison }
+  'personal:kx-item-action': { args: [number, KxItemAction, ('replace' | 'keep-both')?]; ret: KxItem } // decisión explícita del usuario
+  'personal:kx-revert': { args: [number]; ret: KxImport }
+  'personal:kx-log': { args: []; ret: KxLogEntry[] }
+  'personal:kx-mail-status': { args: []; ret: KxMailStatus }
+  'personal:kx-mail-connect': { args: []; ret: KxMailStatus }
+  'personal:kx-mail-disconnect': { args: []; ret: KxMailStatus }
+  'personal:kx-mail-send': { args: [string, string, string?]; ret: KxMailResult } // (previewId, destinatario, contraseña): main pide confirmación
+  'personal:plan-create': { args: [string, string, number?]; ret: PersonalPlan } // convId, petición, proyecto (opcional si la conversación tiene uno solo)
+  'personal:plan-get': { args: [string]; ret: PersonalPlan | null }
+  'personal:plan-list': { args: [string?]; ret: PersonalPlan[] } // por conversación
+  'personal:plan-events': { args: [string]; ret: PersonalPlanEvent[] }
+  'personal:plan-approve': { args: [string, string, string[]?]; ret: PersonalPlan } // planId, hash visto, categorías reconocidas
+  'personal:plan-reject': { args: [string]; ret: PersonalPlan }
+  'personal:plan-revise': { args: [string, string]; ret: PersonalPlan } // planId, cambios pedidos: genera una revisión nueva y exige aprobar de nuevo
+  'personal:plan-execute': { args: [string]; ret: PersonalPlan }
+  'personal:plan-cancel': { args: [string]; ret: boolean }
+  'personal:plan-diff': { args: [string]; ret: PersonalPlanDiff }
+  'personal:plan-apply': { args: [string, string]; ret: PersonalPlan } // planId, diffHash revisado: aplica el diff al proyecto como cambios sin confirmar
+  'personal:plan-discard': { args: [string]; ret: PersonalPlan }
+  'personal:plan-feedback': { args: [string, boolean, string?]; ret: PersonalPlan } // Hito 12: el usuario confirma o cuestiona un resultado ya aplicado
+  'nexu:send': { args: [string, NexuSendInput]; ret: NexuSendResult }
   'apiclient:load': { args: []; ret: ApiStore }
   'apiclient:save': { args: [ApiStore]; ret: void }
   'apiclient:send': { args: [ApiRequest, Record<string, string>]; ret: ApiResponse } // petición y variables del entorno
@@ -1427,6 +1548,7 @@ export interface IpcChannels {
   'social:layoutSave': { args: [{ obj: string[]; floor: string[]; rot?: string[] }]; ret: void }
   'window:fullscreen': { args: [boolean?]; ret: boolean } // pantalla completa de la ventana actual (sin argumento alterna); devuelve el estado nuevo
   'win:restore': { args: []; ret: void }
+  'win:controls': { args: ['minimize' | 'maximize' | 'close' | 'state']; ret: { maximized: boolean } } // botones propios de la ventana sin marco; disponible sin sesión
   'mini:resize': { args: [number, number]; ret: void } // tamaño que necesita la ventana flotante (formato completo)
   'mini:hide': { args: []; ret: void } // oculta la ventana flotante hasta la próxima vez que se minimice la principal
   'claude:login': { args: []; ret: void }
@@ -1689,6 +1811,109 @@ export interface AssistantPlan {
 }
 
 /** Nota local en Markdown. */
+/** Fragmento recuperado de la memoria del proyecto. `source` = de dónde viene (código, nota, decisión…). */
+export interface MemoryHit {
+  path: string
+  source: 'code' | 'docs' | 'notes' | 'memory' | 'chat' | 'infra'
+  text: string
+  /** Similitud (0–1, mayor = más parecido). */
+  score: number
+}
+
+/** Respuesta del router: qué entendió de la instrucción y qué contexto cargó. */
+export interface RouteResult {
+  intent: string
+  /** Nombre legible de la intención. */
+  label: string
+  /** Por qué se eligió (palabras que coincidieron), para poder fiarse o corregirlo. */
+  why: string
+  hits: MemoryHit[]
+  /** Votos previos del usuario por ruta (+1 / −1). */
+  votes: Record<string, number>
+  /** Texto listo para pegar en un chat: el contexto recuperado y la instrucción. */
+  context: string
+}
+
+/** Fuente que vigila el vigía de novedades: un feed RSS/Atom o las releases de un repo de GitHub. */
+export interface NewsSource {
+  id: string
+  kind: 'rss' | 'github'
+  name: string
+  /** URL del feed, o «propietario/repo» si es de GitHub. */
+  url: string
+  enabled: boolean
+  lastOk?: number
+  lastError?: string
+}
+
+export interface NewsItem {
+  id: string
+  sourceId: string
+  source: string
+  title: string
+  url: string
+  summary: string
+  published: number
+  /** Relevancia 0–1 para tus temas y tu stack. */
+  score: number
+  /** Temas que coincidieron. */
+  topics: string[]
+  urgent: boolean
+  read: boolean
+}
+
+export interface NewsDigest {
+  /** Día (AAAA-MM-DD) del resumen. */
+  day: string
+  text: string
+  ts: number
+  /** true = lo redactó Haiku; false = lista sin IA. */
+  ai: boolean
+  count: number
+}
+
+export interface NewsConfig {
+  enabled: boolean
+  /** Hora local (0–23) a partir de la cual se genera el resumen diario. */
+  hour: number
+  /** Una llamada diaria a Haiku para redactar el resumen; si no, se muestra una lista. */
+  aiSummary: boolean
+  /** Enviar el resumen y las alertas urgentes por Telegram. */
+  telegram: boolean
+  topics: string[]
+  sources: NewsSource[]
+}
+
+export interface NewsState {
+  config: NewsConfig
+  items: NewsItem[]
+  digest: NewsDigest | null
+  running: boolean
+  lastRun: number | null
+  /** Lenguajes detectados en tu código indexado (se suman a los temas). */
+  stack: string[]
+  error?: string
+}
+
+/** Métricas del sistema de memoria y del vigía, para el panel. */
+export interface MemoryMetrics {
+  index: { files: number; chunks: number; bytes: number; bySource: Record<string, number> }
+  searches: { total: number; byIntent: Record<string, number>; votesUp: number; votesDown: number }
+  news: { runs: number; items: number; unread: number; alerts: number; aiCalls: number; lastRun: number | null; lastDigest: string | null; sources: { name: string; ok: boolean; error?: string; items: number }[] }
+}
+
+export interface MemoryStatus {
+  roots: string[]
+  files: number
+  chunks: number
+  indexing: boolean
+  /** Avance del indexado en curso. */
+  progress: { done: number; total: number }
+  /** Estado del modelo de embeddings local. */
+  model: 'sin-cargar' | 'cargando' | 'listo' | 'error'
+  error?: string
+}
+
 export interface Note {
   id: string
   title: string
@@ -1833,6 +2058,7 @@ export interface Api {
   call<K extends keyof IpcChannels>(name: K, ...args: IpcChannels[K]['args']): Promise<IpcChannels[K]['ret']>
   onState(cb: (s: DB) => void): Unsubscribe
   onDelta(cb: (d: { convId: string; text: string }) => void): Unsubscribe
+  onPersonalRun(cb: (e: PersonalRunEvent) => void): Unsubscribe
   onPtyData(cb: (d: { id: string; data: string }) => void): Unsubscribe
   onPtyExit(cb: (d: { id: string; code: number }) => void): Unsubscribe
   onQuickAdd(cb: () => void): Unsubscribe
@@ -1858,4 +2084,973 @@ export interface Api {
   onSocialRtc(cb: (m: SocialRtc) => void): Unsubscribe
   onSocialBattle(cb: (m: SocialBattle) => void): Unsubscribe
   onSocialWindow(cb: (open: boolean) => void): Unsubscribe
+}
+
+// ── Personal AI: memoria personal (memoria.db) ──
+/** Origen de un recuerdo: solo `user` es información explícita; el resto nunca se confirma solo. */
+export type PersonalSource = 'user' | 'conversation' | 'inference' | 'statistic'
+export type FactCategory = 'profile' | 'procedural'
+export type FactStatus = 'proposed' | 'confirmed' | 'outdated' | 'superseded'
+
+export interface PersonalFact {
+  id: number
+  category: FactCategory
+  key: string
+  value: string
+  confidence: number // 0..1
+  status: FactStatus
+  sourceType: PersonalSource
+  sourceId: string
+  supersededBy: number | null
+  createdAt: number
+  updatedAt: number
+}
+export interface FactInput {
+  category: FactCategory
+  key: string
+  value: string
+  confidence?: number
+  sourceType: PersonalSource
+  sourceId?: string
+}
+export interface FactPatch {
+  value?: string
+  confidence?: number
+}
+export interface FactFilter {
+  category?: FactCategory
+  status?: FactStatus
+  /** Por defecto solo propuestos y confirmados. */
+  includeInactive?: boolean
+  limit?: number
+}
+export interface FactResult {
+  fact: PersonalFact
+  created: boolean
+  /** Ya existía el mismo valor. */
+  duplicate: boolean
+  /** Existe un recuerdo confirmado con otro valor: no se sobrescribe. `fact` es el existente. */
+  conflict: boolean
+}
+export interface FactChange {
+  id: number
+  factId: number
+  at: number
+  action: 'create' | 'refresh' | 'confirm' | 'update' | 'invalidate' | 'replace' | 'superseded'
+  oldValue: string | null
+  newValue: string | null
+  oldStatus: FactStatus | null
+  newStatus: FactStatus | null
+  sourceType: PersonalSource
+  sourceId: string
+}
+export interface FactProvenance {
+  fact: PersonalFact
+  history: FactChange[]
+}
+
+export type EpisodeType = 'decision' | 'problem_solved' | 'result' | 'milestone' | 'experience' | 'session_summary'
+export interface PersonalEpisode {
+  id: number
+  type: EpisodeType
+  title: string
+  summary: string
+  sourceType: PersonalSource
+  sourceId: string
+  occurredAt: number
+  createdAt: number
+}
+export interface EpisodeInput {
+  type: EpisodeType
+  title: string
+  summary: string
+  sourceType: PersonalSource
+  sourceId?: string
+  occurredAt?: number
+}
+export interface EpisodeFilter {
+  type?: EpisodeType
+  since?: number
+  limit?: number
+}
+
+export interface PersonalObservation {
+  id: number
+  metric: string
+  description: string
+  sampleSize: number
+  /** 0..1. Manual: valoración aportada por quien la crea. Derivada: suficiencia de la muestra (no es una probabilidad). No comparables. */
+  confidence: number
+  periodStart: number
+  periodEnd: number
+  createdAt: number
+}
+export interface ObservationInput {
+  metric: string
+  description: string
+  sampleSize: number
+  /** 0..1. Manual: valoración aportada por quien la crea. Derivada: suficiencia de la muestra (no es una probabilidad). No comparables. */
+  confidence: number
+  periodStart: number
+  periodEnd: number
+}
+export interface ObservationFilter {
+  metric?: string
+  limit?: number
+  /** Por defecto solo las vigentes (`active`); `true` incluye `stale` y `superseded` (consulta histórica explícita). */
+  includeInactive?: boolean
+  /** Por defecto solo las manuales; las derivadas del motor estadístico (F3.1) se piden aquí o con su propia consulta. */
+  includeDerived?: boolean
+}
+
+/** Transición de una tarea. Sin título ni contenido: solo id, proyecto normalizado y los valores que cambian. */
+export type TaskEventType = 'created' | 'completed' | 'reopened' | 'status_changed' | 'priority_changed'
+export interface PersonalTaskEvent {
+  id: number
+  taskId: string
+  project: string
+  type: TaskEventType
+  fromStatus: Status | null
+  toStatus: Status | null
+  fromPriority: Priority | null
+  toPriority: Priority | null
+  at: number
+}
+export interface TaskEventFilter {
+  taskId?: string
+  type?: TaskEventType
+  since?: number
+  limit?: number
+}
+export type ExclusionKind = 'project' | 'folder' | 'task'
+export interface PersonalExclusion {
+  id: number
+  kind: ExclusionKind
+  /** Proyecto (minúsculas), ruta absoluta en minúsculas o id de tarea. */
+  value: string
+  createdAt: number
+}
+export interface ExclusionInput {
+  kind: ExclusionKind
+  value: string
+}
+export interface ExclusionResult {
+  exclusion: PersonalExclusion
+  /** false = ya existía y no se hizo nada. */
+  created: boolean
+  eventsDeleted: number
+  observationsDeleted: number
+  /** Observaciones derivadas globales que pasan a «obsoletas» para recalcularse sin lo excluido. */
+  observationsStaled: number
+}
+
+export interface PersonalBackup {
+  name: string
+  bytes: number
+  at: number
+  kind: 'daily' | 'snapshot' // diaria o instantánea previa a migrar/restaurar
+}
+/** Un recuerdo que entró en el contexto de un mensaje (sin su contenido: solo qué es, de dónde viene y por qué). */
+export interface PersonalContextUse {
+  kind: 'fact' | 'episode' | 'observation' | 'document' | 'project' | 'operational' | 'knowledge' | 'news'
+  /** Hito 2, solo `project`: proyecto de origen, nivel de evidencia y confianza (0–1). */
+  projectId?: number
+  evidence?: 'direct' | 'derived' | 'inference' | 'unknown'
+  confidence?: number
+  /** Id del recuerdo (hecho/episodio/observación) o ruta del fragmento documental. */
+  id: string
+  /** Categoría y clave, título o métrica. */
+  label: string
+  /** Solo hechos: `confirmed` o `proposed` (tentativo). */
+  status?: FactStatus
+  sourceType?: PersonalSource
+  sourceId?: string
+  reason: string
+}
+/** Hito 2: proyecto activo de un mensaje (sin contenido) y cuánto costó (`by`: explicit|conversation|cwd|message; `ms`: tiempo total de recuperación). */
+// ── Hito 8: cerebro central ──
+export type BrainItemKind = 'solution' | 'recommendation' | 'decision' | 'correction' | 'vulnerability'
+export type BrainStatus = 'pending' | 'confirmed' | 'rejected' | 'obsolete'
+export type BrainOrigin = 'user' | 'model' | 'derived' | 'external'
+export type BrainAction = 'confirm' | 'reject' | 'global' | 'obsolete'
+export type BrainProvenance = 'verified-code' | 'user-confirmed' | 'derived' | 'inferred' | 'external-source'
+export type BrainLinkType = 'belongs_to' | 'derived_from' | 'used_in' | 'resolves' | 'supersedes' | 'contradicts' | 'implemented_in' | 'verified_by' | 'reusable_in' | 'affects' | 'recommends' | 'adopted_in'
+export interface BrainLink {
+  id: number
+  type: BrainLinkType
+  src: string
+  dst: string
+  provenance: BrainProvenance
+  evidence: string
+  confidence: number
+  status: 'active' | 'outdated'
+  createdAt: number
+  updatedAt: number
+}
+export type BrainVerification = 'verificado' | 'pruebas' | 'comprobado' | 'ejecutado' | 'fallo' | 'cuestionado' | 'sin-evidencia' | 'no-aplica'
+/** Calidad calculada al leer (Hito 10): no se guarda, y lo que no consta se declara. */
+export interface BrainQuality {
+  nature: 'decisión confirmada' | 'confirmado por ti' | 'dicho por ti, sin confirmar' | 'propuesta' | 'inferencia' | 'recomendación externa' | 'procedencia desconocida'
+  provenance: { origin: string; where: string; at: number; complete: boolean }
+  verification: BrainVerification
+  verificationNote: string
+  confidence: 'alta' | 'media' | 'baja' | 'sin determinar'
+  reasons: string[]
+  missing: { what: string; why: string }[]
+  conflicts: { id: number; relation: 'contradicción posible' | 'diferencia entre proyectos' | 'diferencia de versiones' | 'posible cambio en el tiempo' | 'reemplaza a' | 'reemplazado por'; text: string }[]
+  freshness: { state: 'vigente' | 'revisar' | 'obsoleto'; why: string }
+  reuse: string
+}
+export interface BrainItem {
+  id: number
+  kind: BrainItemKind
+  title: string
+  text: string
+  /** Proyecto normalizado ('' = general). */
+  project: string
+  repoId: number
+  taskId: string
+  convId: string
+  origin: BrainOrigin
+  status: BrainStatus
+  confidence: number
+  evidence: Record<string, unknown>
+  terms: string[]
+  supersedes: number
+  createdAt: number
+  updatedAt: number
+}
+export interface BrainFilter {
+  status?: BrainStatus
+  kind?: BrainItemKind
+  kinds?: BrainItemKind[]
+  project?: string
+  limit?: number
+}
+export interface BrainChange {
+  at: number
+  action: string
+  oldText: string
+  newText: string
+  oldStatus: string
+  newStatus: string
+}
+export interface BrainView {
+  items: (BrainItem & { links: BrainLink[]; conflict: string; quality: BrainQuality })[]
+  /** Proyectos analizados que se usan para relacionar novedades. */
+  projects: string[]
+  /** Lo que no se pudo leer del stack de esos proyectos. */
+  notes: string[]
+}
+/** Resultado de consultar vulnerabilidades: «0 encontradas» no significa que el proyecto sea seguro. */
+export interface BrainScan {
+  checked: number
+  found: number
+  /** Dependencias directas sin versión exacta: no se consultaron. */
+  skipped: number
+  truncated: boolean
+}
+export type PersonalPkStatus = 'pending' | 'confirmed' | 'rejected'
+export type PersonalPkKind = 'structural-correction' | 'architectural-decision' | 'project-convention' | 'personal-preference' | 'contextual-observation' | 'episodic' | 'unconfirmed-proposal' | 'skill' | 'goal' | 'restriction' | 'methodology' | 'learning' | 'activity-pattern'
+export interface PersonalPkProposal {
+  id: number
+  /** Conversación de la que salió (para preguntarlo en ese mismo chat). */
+  convId: string
+  scope: 'project' | 'personal'
+  projectId: number
+  projectName: string
+  kind: PersonalPkKind
+  text: string
+  origin: 'user' | 'inference'
+  confidence: number
+  status: PersonalPkStatus
+  /** Entrada confirmada con la que choca (0 = sin conflicto). */
+  conflictWith: number
+  conflictText: string
+  createdAt: number
+  resolvedAt: number
+}
+export interface PersonalPkResolveOpts {
+  /** Texto corregido por el usuario (confirmar modificando). */
+  text?: string
+  /** Obligatorio si choca con conocimiento confirmado: reemplazar la entrada o conservar ambas. */
+  resolution?: 'replace' | 'keep-both'
+}
+export interface PersonalPkEntry {
+  id: number
+  projectId: number
+  kind: PersonalPkKind
+  text: string
+  status: 'active' | 'superseded'
+  createdAt: number
+  updatedAt: number
+}
+export interface PersonalBrainNote {
+  key: string
+  /** Id de la entrada confirmada o de la propuesta, según `pending`. */
+  id: number
+  pending: boolean
+  text: string
+  status: 'ok' | 'pend' | 'old'
+  conflictWith: number
+  conflictText: string
+  files: string[]
+  /** Archivos que nombra y ya no están en el catálogo. */
+  missing: string[]
+}
+export interface PersonalBrain {
+  projectId: number
+  found: boolean
+  reason: string
+  totalFiles: number
+  explained: number
+  notes: PersonalBrainNote[]
+  files: { rel: string; degree: number }[]
+}
+export type KxMode = 'knowledge' | 'continuity'
+export type KxBasis = 'verified-code' | 'user-confirmed' | 'derived' | 'inferred' | 'unknown' | 'outdated'
+export type KxItemKind = 'fact' | 'decision' | 'proposal' | 'summary' | 'observation' | 'history'
+export type KxMatchStatus = 'vigente' | 'modificado' | 'obsoleto' | 'no-encontrado' | 'contradictorio' | 'revision'
+export type KxItemAction = 'adopt' | 'propose' | 'dismiss'
+export interface KxProject { id: number; name: string; ready: boolean; reason: string }
+export interface KxPreviewRequest {
+  projectId: number
+  mode: KxMode
+  include: { proposals: boolean; observations: boolean; history: boolean }
+}
+export interface KxPreview {
+  previewId: string
+  name: string
+  mode: KxMode
+  fileName: string
+  size: number
+  files: { path: string; size: number }[]
+  counts: Record<string, number>
+  /** Posibles secretos o rutas locales que se han tapado antes de empaquetar. */
+  findings: string[]
+  warnings: string[]
+}
+export type KxExportResult = { canceled: true } | { canceled: false; path: string; size: number; encrypted: boolean }
+export interface KxInspection {
+  token: string
+  fileName: string
+  encrypted: boolean
+  name: string
+  mode: KxMode
+  exportId: string
+  createdAt: number
+  schemaVersion: number
+  counts: Record<string, number>
+  warnings: string[]
+  /** Importación previa del mismo paquete (0 = ninguna). */
+  duplicateOf: number
+  /** Proyectos locales que parecen el mismo (identidad o nombre): solo sugerencia. */
+  candidates: { projectId: number; name: string; why: string }[]
+}
+export type KxOpenResult =
+  | { status: 'canceled' }
+  | { status: 'locked'; token: string; fileName: string; error: string }
+  | { status: 'ready'; inspection: KxInspection }
+export interface KxImport {
+  id: number
+  exportId: string
+  name: string
+  mode: KxMode
+  projectId: number
+  projectName: string
+  exportedAt: number
+  importedAt: number
+  state: 'active' | 'reverted'
+  items: number
+  duplicates: number
+  conflicts: number
+  adopted: number
+}
+export interface KxItem {
+  id: number
+  importId: number
+  uid: string
+  kind: KxItemKind
+  text: string
+  basis: KxBasis
+  confidence: number
+  sourceCreatedAt: number
+  sourceUpdatedAt: number
+  sourceStatus: string
+  state: 'imported' | 'adopted' | 'proposed' | 'dismissed' | 'duplicate'
+  conflictWith: string
+  match: KxMatchStatus | ''
+  matchConfidence: number
+  evidence: string[]
+}
+export interface KxComparison {
+  importId: number
+  projectName: string
+  comparedAt: number
+  files: {
+    unchanged: number
+    modified: string[]
+    moved: { from: string; to: string; confidence: number; why: string }[]
+    removed: string[]
+    added: string[]
+    ambiguous: { from: string; candidates: string[] }[]
+  }
+  renamedSymbols: { file: string; from: string; to: string; confidence: number }[]
+  dependencies: { added: string[]; removed: string[]; changed: string[] }
+  counts: Record<KxMatchStatus, number>
+  items: KxItem[]
+  notes: string[]
+}
+export interface KxLogEntry { id: number; at: number; op: string; project: string; result: string; destination: string }
+export interface KxMailStatus { provider: 'microsoft'; configured: boolean; connected: boolean; account: string; maxBytes: number; error: string }
+export type KxMailResult = { sent: false; reason: string } | { sent: true; recipient: string; size: number }
+export interface PersonalPkHistory {
+  id: number
+  entryId: number
+  proposalId: number
+  action: string
+  oldText: string
+  newText: string
+  at: number
+}
+/** Hito 3: estado del conocimiento de un proyecto. `available` solo si el análisis está al día; el resto nunca se presenta como vigente. */
+export type PersonalPkAvailability = 'available' | 'stale' | 'partial' | 'not-analyzed' | 'error' | 'unavailable' | 'disabled'
+export interface PersonalPkFact {
+  topic: string
+  text: string
+  level: 'direct' | 'derived' | 'inference' | 'unknown'
+  confidence: number
+  evidence: string[]
+}
+export interface PersonalPkOverview {
+  projectId: number
+  name: string
+  status: PersonalPkAvailability
+  /** Explicación en español de por qué no hay (o por qué es parcial) el conocimiento; vacía si está disponible. */
+  reason: string
+  analyzedAt: number
+  /** Qué parte del catálogo se miró (un proyecto grande se resume sobre una muestra: nunca se presenta como el total). */
+  coverage: { files: number; relationsSeen: number; truncated: boolean }
+  facts: PersonalPkFact[]
+  /** `hit` = reutilizado de la caché por huella de evidencia; `rebuilt` = recalculado. */
+  summary: 'hit' | 'rebuilt' | 'none'
+}
+/** Inspección del contexto de proyecto de un mensaje: qué se recuperaría y de dónde (procedencia), sin contenido de archivos. */
+export interface PersonalPkInspect {
+  enabled: boolean
+  project: PersonalProjectInfo | null
+  reason: string
+  used: PersonalContextUse[]
+  estimatedTokens: number
+  stats: { queries: number; retrieved: number; selected: number; dropped: number; graphEdges: number }
+  timings: { resolveMs: number; summaryMs: number; selectMs: number; totalMs: number }
+}
+export interface PersonalProjectInfo {
+  id: number
+  name: string
+  by: string
+  intent: string
+  summary: string
+  freshness: string
+  ms: number
+}
+export interface PersonalContextReport {
+  enabled: boolean
+  used: PersonalContextUse[]
+  estimatedTokens: number
+  at: number
+  project?: PersonalProjectInfo
+}
+export interface PersonalStatus {
+  schemaVersion: number
+  facts: Record<FactStatus, number>
+  episodes: number
+  observations: number
+  lastBackup: PersonalBackup | null
+}
+
+// ── Personal AI: conversaciones personales (F3.2; viven en memoria.db, sin tarea) ──
+export type PersonalAutonomy = 'analysis' | 'proposal' | 'supervised'
+export type PersonalConvState = 'active' | 'archived'
+export type PersonalConvAccess = 'read' | 'write'
+
+export interface PersonalConversation {
+  id: string
+  title: string
+  goal: string
+  state: PersonalConvState
+  autonomy: PersonalAutonomy
+  provider: string
+  model: string
+  createdAt: number
+  lastActivityAt: number
+  messageCount: number
+  /** Proyectos de la conversación con el acceso pedido (el efectivo se calcula en main: nunca supera el global). */
+  projects: { projectId: number; access: PersonalConvAccess }[]
+}
+
+export interface PersonalConvMessage {
+  id: number
+  convId: string
+  role: 'user' | 'assistant' | 'system'
+  text: string
+  ts: number
+}
+
+export interface PersonalConvEvent {
+  id: number
+  convId: string
+  ts: number
+  kind: string
+  detail: string
+}
+
+export interface PersonalConvInput {
+  title?: string
+  goal?: string
+  autonomy?: PersonalAutonomy
+  provider?: string
+  model?: string
+  projects?: { projectId: number; access: PersonalConvAccess }[]
+}
+
+export interface PersonalConvPatch extends PersonalConvInput {
+  state?: PersonalConvState
+}
+
+export interface PersonalConvFilter {
+  state?: PersonalConvState
+  search?: string
+  limit?: number
+}
+
+/** Estados de análisis de un proyecto (Project Intelligence). */
+export type PersonalPiState = 'pending' | 'indexing' | 'updated' | 'stale' | 'error' | 'cancelled' | 'no_access'
+
+export interface PersonalPiRepo {
+  projectId: number
+  name: string
+  path: string
+  access: 'none' | PersonalConvAccess
+  state: PersonalPiState
+  /** Resultado de revalidar AHORA el permiso, la ruta y las exclusiones (no el estado guardado). */
+  authorized: boolean
+  reason: string
+  registeredAt: number
+  lastAnalysisAt: number
+  filesIndexed: number
+  purgePending: boolean
+  error: string
+  /** Archivos del catálogo (indexados + omitidos + con error) y de ellos los omitidos/con error. */
+  filesTotal: number
+  filesSkipped: number
+  /** Hay una pasada viva ahora mismo. */
+  scanning: boolean
+  /** Inicio de la última pasada (0 si nunca). */
+  lastStartedAt: number
+}
+
+/** Estado y progreso de una pasada de descubrimiento. Solo recuentos: nunca rutas, nombres ni hashes. */
+export interface PersonalPiScan {
+  projectId: number
+  running: boolean
+  outcome: 'complete' | 'incomplete' | 'limit' | 'cancelled' | 'revoked' | 'superseded' | 'error' | ''
+  startedAt: number
+  finishedAt: number
+  eligible: number
+  added: number
+  modified: number
+  unchanged: number
+  deleted: number
+  skipped: number
+  errors: number
+}
+
+/** Estado de la pasada de análisis del catálogo. Solo recuentos: nunca rutas, nombres, hashes ni contenido. `state` vacío = sin pasadas (o sin autorización). */
+export interface PersonalPiAnalysis {
+  projectId: number
+  running: boolean
+  state: 'running' | 'complete' | 'incomplete' | 'cancelled' | 'revoked' | 'superseded' | 'error' | ''
+  startedAt: number
+  finishedAt: number
+  /** El catálogo estaba completo al empezar; si no, la pasada nunca figura como completa. */
+  catalogComplete: boolean
+  total: number
+  verified: number
+  analyzed: number
+  stale: number
+  missing: number
+  skipped: number
+  errors: number
+}
+
+// ───────── Project Intelligence · consultas del conocimiento (S3.6). Solo lectura sobre el catálogo; nunca abren archivos del repo ─────────
+/** Vigencia de un dato: `current` = confirmado por el último análisis; `previous` = se conserva de un análisis anterior sin reconfirmar; `invalid` = retirado (solo con `include: 'all'`). */
+export type PersonalPiVigencia = 'current' | 'previous' | 'invalid'
+/** Qué se incluye: por defecto solo lo vigente. `withPrevious` añade lo anterior (siempre etiquetado); `all`, también lo inválido. */
+export type PersonalPiInclude = 'current' | 'withPrevious' | 'all'
+/** Estado de la resolución de una relación: `resolved` (destino en el repo), `external` (paquete), el resto es incertidumbre explícita. */
+export type PersonalPiResolution = 'resolved' | 'external' | 'not-found' | 'ambiguous' | 'unsupported' | 'unverifiable' | ''
+
+export interface PersonalPiPage<T> {
+  projectId: number
+  items: T[]
+  /** Hay más resultados que `limit`; usa `nextOffset`. */
+  truncated: boolean
+  nextOffset: number | null
+  /** Vacío si la consulta se resolvió; si no, el motivo (p. ej. archivo fuera del catálogo). Nunca un resultado vacío mudo. */
+  reason: string
+  /** Estado del catálogo al consultar: durante una exploración los datos pueden estar a medias. */
+  repoState: PersonalPiState
+}
+
+export interface PersonalPiFilesQuery {
+  /** Prefijo de ruta relativa (sin comodines). */
+  pathPrefix?: string
+  /** Extensión con punto, p. ej. `.ts`. */
+  ext?: string
+  kind?: 'manifest' | 'doc' | 'code' | 'config' | 'other'
+  /** `analyzed` = análisis al día; `stale` = el archivo cambió tras analizarse; `pending` = sin analizar; `outdated` = analizado con una versión anterior; `none` = ningún analizador aplica. */
+  analysis?: 'analyzed' | 'stale' | 'pending' | 'outdated' | 'none'
+  /** Solo archivos con resultados `previous` (parciales o no reconfirmados). */
+  hasPrevious?: boolean
+  /** mtime mínimo (ms). */
+  modifiedSince?: number
+  limit?: number
+  offset?: number
+}
+export interface PersonalPiFileRow {
+  rel: string
+  ext: string
+  kind: string
+  size: number
+  mtime: number
+  state: 'indexed' | 'skipped' | 'error'
+  analysis: 'analyzed' | 'stale' | 'pending' | 'outdated' | 'none'
+  /** Analizadores con resultados vigentes en el archivo (id y versión). */
+  analyzers: { id: string; version: number }[]
+  hasPrevious: boolean
+}
+
+export interface PersonalPiSymbolsQuery {
+  name?: string
+  /** `exact` (por defecto), `prefix` o `contains`; sin distinguir mayúsculas solo en `prefix`/`contains`. */
+  match?: 'exact' | 'prefix' | 'contains'
+  /** function, class, method, interface, type, constant, variable… Sin indicar: solo declaraciones (no imports/exports). */
+  type?: string
+  /** Limita a un archivo (ruta relativa del catálogo). */
+  file?: string
+  include?: PersonalPiInclude
+  limit?: number
+  offset?: number
+}
+export interface PersonalPiProvenance {
+  analyzer: string
+  analyzerVersion: number
+  origin: 'observed' | 'derived' | 'inferred' | string
+  /** Huella de la entrada con la que se produjo el dato. */
+  inputHash: string
+  vigencia: PersonalPiVigencia
+  invalidReason: string
+}
+export interface PersonalPiSymbolRow {
+  /** Identidad estable; el nombre NO es único: hay que distinguir por clave. */
+  key: string
+  name: string
+  type: string
+  file: string
+  line: number
+  /** Nombres con los que el archivo lo exporta (vacío si no se demostró ninguna exportación). */
+  exportedAs: string[]
+  provenance: PersonalPiProvenance
+}
+
+export interface PersonalPiRelationsQuery {
+  /** Archivo del catálogo. */
+  file?: string
+  /** `out` = lo que declara el archivo; `in` = lo que apunta al archivo o al símbolo. Por defecto `out`. */
+  direction?: 'out' | 'in'
+  kind?: 'imports' | 'exports' | 'reexports'
+  /** Entrantes a un símbolo concreto (clave estable). */
+  symbolKey?: string
+  resolution?: Exclude<PersonalPiResolution, ''>
+  /** Solo las que no se pudieron resolver con certeza (no encontrado, ambiguo, no soportado, no verificable). */
+  unresolvedOnly?: boolean
+  include?: PersonalPiInclude
+  limit?: number
+  offset?: number
+}
+export interface PersonalPiRelationRow {
+  key: string
+  kind: 'imports' | 'exports' | 'reexports'
+  from: string
+  /** Especificador tal como figura en el código (o nombre exportado). */
+  specifier: string
+  /** Archivo destino si se demostró; vacío si no. */
+  to: string
+  resolution: PersonalPiResolution
+  /** Motivo concreto de la resolución o de su incertidumbre (sin contenido del repo). */
+  detail: string
+  symbol: string
+  alias: string
+  form: string
+  typeOnly: boolean
+  /** Elemento del catálogo demostrado como destino (vacío = solo se demostró la dependencia entre archivos). */
+  targetKey: string
+  line: number
+  provenance: PersonalPiProvenance
+  /** Evidencia observada de la que sale: analizador y versión que la extrajo. */
+  evidence: { analyzer: string; version: number } | null
+}
+
+export interface PersonalPiItemDetail {
+  found: boolean
+  /** Si `found` es falso: por qué (no existe en el catálogo del proyecto). */
+  reason: string
+  symbol: PersonalPiSymbolRow | null
+  /** Exportaciones de este elemento (relaciones `exports` cuyo destino es el elemento). */
+  exports: PersonalPiRelationRow[]
+  /** Quién lo importa o reexporta con correspondencia demostrada. */
+  consumers: PersonalPiRelationRow[]
+  consumersTruncated: boolean
+}
+
+export interface PersonalPiGraphQuery {
+  /** Archivo de partida. */
+  file: string
+  /** `imports` = dependencias; `importedBy` = dependientes. */
+  direction?: 'imports' | 'importedBy'
+  /** Por defecto 2; máximo 8. */
+  depth?: number
+  /** Aristas máximas (por defecto 200; máximo 500). */
+  limit?: number
+  include?: PersonalPiInclude
+}
+export interface PersonalPiGraphEdge {
+  from: string
+  to: string
+  kind: 'imports' | 'reexports'
+  typeOnly: boolean
+  /** Distancia desde el archivo de partida (1 = directa). */
+  depth: number
+  vigencia: PersonalPiVigencia
+}
+export interface PersonalPiGraph {
+  projectId: number
+  found: boolean
+  reason: string
+  file: string
+  direction: 'imports' | 'importedBy'
+  depth: number
+  /** Archivos alcanzados y su distancia mínima (el de partida es 0). */
+  nodes: { rel: string; depth: number }[]
+  edges: PersonalPiGraphEdge[]
+  /** Se cortó por `limit` o por la profundidad: hay más grafo del que se devuelve. */
+  truncated: boolean
+  /** Dependencias del archivo de partida que no se pudieron resolver (no se omiten: son incertidumbre). */
+  unresolved: number
+  repoState: PersonalPiState
+}
+
+/** Vista global del proyecto (panel «red neuronal»): archivos más conectados y dependencias demostradas entre ellos. */
+export interface PersonalPiNetwork {
+  projectId: number
+  found: boolean
+  reason: string
+  nodes: { rel: string; in: number; out: number }[]
+  edges: { from: string; to: string }[]
+  totalFiles: number
+  totalEdges: number
+  truncated: boolean
+  repoState: PersonalPiState
+}
+
+export interface PersonalProject {
+  id: number
+  name: string
+  path: string
+  /** Máximo global: ninguna conversación puede superarlo. */
+  access: 'none' | PersonalConvAccess
+  createdAt: number
+  updatedAt: number
+}
+
+export interface PersonalProjectInput {
+  path: string
+  name?: string
+  access?: PersonalProject['access']
+}
+
+export interface PersonalConvDetail {
+  conversation: PersonalConversation
+  messages: PersonalConvMessage[]
+  running: boolean
+  /** Resultado del último turno según el registro del motor (solo el estado, nunca texto): sin turnos → null. */
+  lastRun: PersonalConvLastRun | null
+}
+
+export type PersonalConvLastRun = 'ok' | 'cancelled' | 'error' | 'unsupported' | 'interrupted'
+
+export interface PersonalEffective {
+  convId: string
+  autonomy: PersonalAutonomy
+  folders: { projectId: number; name: string; path: string; access: PersonalConvAccess; globalAccess: PersonalProject['access']; requestedAccess: PersonalConvAccess }[]
+  skipped: { projectId: number; name: string; reason: string }[]
+  denyFolders: string[]
+  /** Siempre false hasta F3.4. */
+  writeEnabled: false
+}
+
+/** Aviso del motor de conversaciones personales al renderer (sin contenido de tareas). */
+export type PersonalRunEvent =
+  | { convId: string; type: 'state'; running: boolean }
+  | { convId: string; type: 'delta'; text: string }
+  | { convId: string; type: 'message'; message: PersonalConvMessage }
+  | { convId: string; type: 'activity'; tool: string }
+  /** Hito 4: un plan cambió de estado o recibió un evento (solo ids y estado; el contenido se pide con `personal:plan-get`). */
+  | { convId: string; type: 'plan'; planId: string; state: PersonalPlanState }
+
+// ── Hito 5: disponibilidad de la planificación (la calcula main; el renderer solo la pinta) ──
+export type PersonalPlanReadiness = 'ready' | 'unregistered' | 'pending' | 'exploring' | 'incomplete' | 'error' | 'revoked'
+export interface PersonalPlanProject {
+  projectId: number
+  name: string
+  state: PersonalPlanReadiness
+  /** Listo, pero los archivos cambiaron desde el último análisis. */
+  stale: boolean
+  reason: string
+}
+export interface PersonalPlanAvailability {
+  ok: boolean
+  reason: string
+  projects: PersonalPlanProject[]
+}
+
+// ── Hito 4: planes, autorización y ejecución supervisada ──
+/** planning → awaiting (esperando autorización) → approved → executing → verifying → done | partial | failed; o rejected | cancelled | superseded. */
+export type PersonalPlanState = 'planning' | 'awaiting' | 'approved' | 'executing' | 'verifying' | 'done' | 'partial' | 'failed' | 'cancelled' | 'rejected' | 'superseded'
+/** confirmed = existe en disco ahora; new = archivo a crear; inferred = deducido por convención (no comprobado); unknown = sin base. */
+export type PersonalPlanEvidence = 'confirmed' | 'new' | 'inferred' | 'unknown'
+export interface PersonalPlanFile {
+  path: string
+  action: 'modify' | 'create' | 'delete'
+  reason: string
+  evidence: PersonalPlanEvidence
+}
+export interface PersonalPlanBody {
+  objective: string
+  problem: string
+  files: PersonalPlanFile[]
+  components: string[]
+  dependencies: string[]
+  changes: string[]
+  risks: string[]
+  tests: string[]
+  criteria: string[]
+  /** Ids de verificación que la APP sabe ejecutar (typecheck, test, build, lint…). El modelo nunca aporta comandos. */
+  checks: string[]
+  /** La app instalará las dependencias declaradas (npm ci --ignore-scripts) en la copia aislada para poder verificar. */
+  install?: boolean
+  /** Lo que el modelo declara no saber, y avisos de validación de main (archivos descartados, etc.). */
+  unknowns: string[]
+  warnings: string[]
+}
+export interface PersonalPlanRisk {
+  level: 'low' | 'medium' | 'high' | 'forbidden'
+  reasons: string[]
+  /** Categorías que exigen un reconocimiento específico al aprobar. */
+  ack: string[]
+  /** Categorías prohibidas: el plan no se puede aprobar mientras existan. */
+  blocked: string[]
+}
+export interface PersonalPlanChange {
+  path: string
+  status: 'M' | 'A' | 'D' | 'R' | '?'
+  planned: boolean
+}
+export interface PersonalPlanCheck {
+  id: string
+  label: string
+  /** null = no se pudo ejecutar (no es un fallo del código). */
+  ok: boolean | null
+  ms: number
+  output: string
+}
+export interface PersonalPlanResult {
+  /** verified = cambios dentro del plan y comprobaciones superadas; executed = hecho pero sin comprobaciones; partial = hecho con desvíos o fallos; failed = no se completó; unverified = no se pudo comprobar. */
+  outcome: 'verified' | 'executed' | 'partial' | 'failed' | 'unverified'
+  /** enforced = el CLI confina las herramientas; after-the-fact = solo se comprueba el resultado. */
+  assurance: 'enforced' | 'after-the-fact'
+  changed: PersonalPlanChange[]
+  unexpected: string[]
+  checks: PersonalPlanCheck[]
+  diffHash: string
+  stat: { files: number; additions: number; deletions: number }
+  postRisk: PersonalPlanRisk
+  summary: string
+  /** Lo que el asistente dijo al terminar (recortado y sin secretos). */
+  notes?: string
+  /** Lo que declaró necesitar y no estaba en el plan: exige un plan nuevo y otra autorización. */
+  needs?: string[]
+  /** El diff ya se aplicó al proyecto (acción explícita aparte). */
+  applied: boolean
+  discarded: boolean
+  /** Hito 12: comprobaciones que fallaron antes de cada intento de corrección. */
+  attempts?: { n: number; failed: string[]; error: string }[]
+  /** Hito 12: lo que TÚ dijiste tras probar el resultado; es lo único que cuenta como verificación humana. */
+  verdict?: { ok: boolean; note: string; at: number }
+}
+export interface NexuSendInput {
+  text: string
+  intent: 'ask' | 'edit' | 'plan'
+  files?: Attachment[]
+  ctx?: { kinds: ContextKind[]; terminal?: string }
+}
+export interface NexuSendResult {
+  intent: 'ask' | 'edit' | 'plan'
+  /** Por qué se trató distinto a lo elegido en el selector. */
+  note: string
+  planId?: string
+  /** Mensaje guardado en una conversación general. */
+  message?: PersonalConvMessage
+}
+export interface PersonalPlan {
+  /** «plan» = solo se pidió planificar; «edit» = se pidió editar (planificar primero). */
+  intent?: 'edit' | 'plan'
+  id: string
+  convId: string
+  projectId: number
+  projectName: string
+  request: string
+  provider: 'claude' | 'copilot' | 'gemini'
+  state: PersonalPlanState
+  /** Adjuntos guardados con el plan y si su original sigue igual. */
+  attachments?: { name: string; size: number; sha256: string; status: 'leído' | 'recortado' | 'no leído'; reason: string; original: 'igual' | 'cambiado' | 'ausente' | 'desconocido' }[]
+  revision: number
+  body: PersonalPlanBody
+  risk: PersonalPlanRisk
+  hash: string
+  approved: boolean
+  approvedAt: number
+  /** ¿Se puede aprobar ahora? (con el motivo si no). */
+  approvable: { ok: boolean; reason: string }
+  checksAvailable: { id: string; label: string }[]
+  error: string
+  result: PersonalPlanResult | null
+  createdAt: number
+  updatedAt: number
+}
+export interface PersonalPlanEvent {
+  id: number
+  at: number
+  kind: string
+  detail: string
+}
+export interface PersonalPlanDiff {
+  planId: string
+  /** Diff unificado (recortado si es enorme). */
+  text: string
+  truncated: boolean
+  diffHash: string
+  stat: { files: number; additions: number; deletions: number }
 }

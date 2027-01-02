@@ -10,6 +10,7 @@ import { stopActive } from './features/time/timer'
 import { cleanup } from './quit'
 import { showUpdating } from './splash'
 import { markInjectedToken } from './childEnv'
+import { updateFeed } from './auth'
 
 const HOUR = 3_600_000
 let state: UpdateState = { status: app.isPackaged ? 'idle' : 'dev', current: app.getVersion() }
@@ -45,6 +46,21 @@ function applyToken(): void {
   autoUpdater.addAuthHeader(`token ${t}`)
 }
 
+/** Origen de las actualizaciones. Devuelve false si hay control de acceso y todavía no hay sesión. */
+async function applySource(): Promise<boolean> {
+  const feed = await updateFeed()
+  if (feed === 'sin-sesion') return false
+  if (!feed) {
+    applyToken()
+    return true
+  }
+  autoUpdater.setFeedURL({ provider: 'generic', url: feed.url })
+  autoUpdater.requestHeaders = feed.headers
+  // la descarga parcial pediría trozos a través de la función; se baja entero desde el enlace firmado
+  autoUpdater.disableDifferentialDownload = true
+  return true
+}
+
 function wire(): void {
   if (wired) return
   wired = true
@@ -67,8 +83,8 @@ export async function check(): Promise<UpdateState> {
   wire()
   if (['checking', 'downloading', 'ready'].includes(state.status)) return state
   autoUpdater.autoDownload = auto()
-  applyToken()
   try {
+    if (!(await applySource())) return state
     await autoUpdater.checkForUpdates()
   } catch (e) {
     if (state.status !== 'error') set({ status: 'error', error: explain(e as Error), checkedAt: Date.now() })
@@ -79,8 +95,8 @@ export async function check(): Promise<UpdateState> {
 export async function download(): Promise<void> {
   if (!app.isPackaged || state.status !== 'available') return
   set({ status: 'downloading', percent: 0 })
-  applyToken()
   try {
+    if (!(await applySource())) throw new Error('Inicia sesión para descargar la actualización.')
     await autoUpdater.downloadUpdate()
   } catch (e) {
     set({ status: 'error', error: explain(e as Error) })
