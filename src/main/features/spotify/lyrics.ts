@@ -17,7 +17,7 @@ function parseSynced(lrc: string): { t: number; text: string }[] {
 
 async function get(url: string): Promise<Response | null> {
   try {
-    const r = await fetch(url, { headers: { 'user-agent': 'ShutokiAIWorkspace/1.0' }, signal: AbortSignal.timeout(8000) })
+    const r = await fetch(url, { headers: { 'user-agent': 'NexuWorkspace/1.0' }, signal: AbortSignal.timeout(8000) })
     return r.ok ? r : null
   } catch {
     return null

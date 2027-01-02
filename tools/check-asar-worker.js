@@ -1,6 +1,6 @@
 // Comprobación S3.1–S3.3: el worker compilado carga desde el ASAR del exe empaquetado, ejecuta los analizadores `tech`,
 // `docs` y `symbols` reales (incluidas las dependencias externalizadas smol-toml, @lezer/markdown y @babel/parser), no bloquea el bucle y se termina limpiamente.
-// Uso: ELECTRON_RUN_AS_NODE=1 "release/win-unpacked/Umbra Workspace.exe" tools/check-asar-worker.js release/win-unpacked
+// Uso: ELECTRON_RUN_AS_NODE=1 "release/win-unpacked/Nexu Workspace.exe" tools/check-asar-worker.js release/win-unpacked
 const { Worker } = require('node:worker_threads')
 const path = require('node:path')
 const file = path.join(path.resolve(process.argv[2]), 'resources', 'app.asar', 'out', 'main', 'analysis-worker.js')

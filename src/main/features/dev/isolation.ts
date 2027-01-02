@@ -15,7 +15,7 @@ const baseBranch = async (dir: string): Promise<string> => {
 }
 
 const MAX_CHECKPOINTS = 30
-const IDENT = ['-c', 'user.name=Umbra Workspace', '-c', 'user.email=shutoki@local', '-c', 'commit.gpgsign=false']
+const IDENT = ['-c', 'user.name=Nexu Workspace', '-c', 'user.email=shutoki@local', '-c', 'commit.gpgsign=false']
 const rid = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 
 /** Árbol de Git con TODO el contenido actual de la carpeta (incluye archivos nuevos y respeta .gitignore), sin tocar el índice real. */
@@ -50,7 +50,7 @@ export async function takeCheckpoint(convId: string, chat: Chat, folder: string,
   try {
     const dir = await root(folder) // la carpeta de la tarea puede estar dentro del repositorio
     if (!(await usable(dir))) return
-    const sha = await commitOf(dir, await treeOf(dir), `Shutoki: antes del mensaje de ${new Date(msgTs).toISOString()}`)
+    const sha = await commitOf(dir, await treeOf(dir), `Nexu: antes del mensaje de ${new Date(msgTs).toISOString()}`)
     const id = rid()
     await git(dir, ['update-ref', `refs/shutoki/${convId}/${id}`, sha])
     const list = (chat.checkpoints ??= [])
@@ -72,7 +72,7 @@ export async function restoreCheckpoint(convId: string, chat: Chat, folder: stri
     throw new Error('Ese punto de restauración ya no existe en Git (¿se limpió el repositorio?).')
   })
   const nowTree = await treeOf(dir)
-  const safety = await commitOf(dir, nowTree, 'Shutoki: antes de volver a un punto anterior')
+  const safety = await commitOf(dir, nowTree, 'Nexu: antes de volver a un punto anterior')
   const sid = rid()
   await git(dir, ['update-ref', `refs/shutoki/${convId}/${sid}`, safety])
   ;(chat.checkpoints ??= []).push({ id: sid, ts: Date.now(), msgTs: 0, sha: safety })
@@ -146,7 +146,7 @@ export async function mergeWorktree(wt: { dir: string; branch: string; base: str
   if (info.changed > 0) {
     // lo pendiente se confirma en la rama de la copia para poder fusionarlo
     await git(wt.dir, ['add', '-A'])
-    await git(wt.dir, [...IDENT, 'commit', '-m', 'Cambios de la conversación (Shutoki)'])
+    await git(wt.dir, [...IDENT, 'commit', '-m', 'Cambios de la conversación (Nexu)'])
   }
   const cur = await currentBranch(wt.repo)
   if (cur !== wt.base) throw new Error(`El repositorio original está en «${cur}», no en «${wt.base}». Vuelve a esa rama para fusionar.`)

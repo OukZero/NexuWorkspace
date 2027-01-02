@@ -110,7 +110,7 @@ export async function ghApi<T>(info: RemoteInfo, apiPath: string, init: { method
   const api = info.host === 'github.com' ? 'https://api.github.com' : `https://${info.host}/api/v3`
   const res = await fetch(`${api}${apiPath}`, {
     method: init.method ?? 'GET',
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Shutoki-AI-Workspace', ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Nexu-Workspace', ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(20000)
   })
@@ -181,7 +181,7 @@ async function createLinkedBranch(info: RemoteInfo, issueNodeId: string, base: s
   const api = info.host === 'github.com' ? 'https://api.github.com/graphql' : `https://${info.host}/api/graphql`
   const res = await fetch(api, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'Shutoki-AI-Workspace' },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'Nexu-Workspace' },
     body: JSON.stringify({
       query: 'mutation($issue:ID!,$oid:GitObjectID!,$name:String!,$repo:ID!){createLinkedBranch(input:{issueId:$issue,oid:$oid,name:$name,repositoryId:$repo}){linkedBranch{ref{name}}}}',
       variables: { issue: issueNodeId, oid: ref.object.sha, name, repo: repo.node_id }

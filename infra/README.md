@@ -1,4 +1,4 @@
-# Infraestructura AWS de Shutoki AI Workspace
+# Infraestructura AWS de Nexu Workspace
 
 Todo se define en `template.yaml` (AWS SAM) y se despliega con un comando.
 

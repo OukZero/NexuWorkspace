@@ -1,4 +1,4 @@
-# Abre Umbra Workspace SIEMPRE con lo último de la rama main del remoto.
+# Abre Nexu Workspace SIEMPRE con lo último de la rama main del remoto.
 # Cada vez: git fetch -> se actualiza una copia aparte (..\Shutoki-main, no toca tu trabajo ni tu rama actual)
 # -> npm install solo si cambiaron las dependencias -> compila solo si hay commits nuevos -> abre la app.
 # Uso:  launch-main.ps1            -> abre la ventana
@@ -12,7 +12,7 @@ $log = Join-Path $env:TEMP 'nexo-main-launcher.log'
 
 function Fail([string]$msg) {
   Add-Type -AssemblyName PresentationFramework
-  [System.Windows.MessageBox]::Show($msg, 'Umbra Workspace', 'OK', 'Error') | Out-Null
+  [System.Windows.MessageBox]::Show($msg, 'Nexu Workspace', 'OK', 'Error') | Out-Null
   exit 1
 }
 

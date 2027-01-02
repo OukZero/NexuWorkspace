@@ -228,7 +228,7 @@ function Edge({ running, timer }: { running: boolean; timer: string }): ReactNod
         <div className="edge-menu">
           <div className="edge-head">
             <span className={`edge-dot ${running ? 'on' : ''}`} />
-            <span className="edge-ttl">Shutoki</span>
+            <span className="edge-ttl">Nexu</span>
             <span className="edge-t">{timer || (running ? 'trabajando…' : 'en espera')}</span>
           </div>
           <button className="edge-act" style={{ ['--i' as string]: 0 }} onClick={() => setStage('chat')}>

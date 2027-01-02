@@ -1,6 +1,6 @@
 {
   "name": "shutoki-ai-workspace",
-  "productName": "Umbra Workspace",
+  "productName": "Nexu Workspace",
   "version": "1.0.0",
   "description": "Gestor local de tareas con timer, horas en Excel y chat con Claude",
   "author": "Martin Escobedo",
@@ -54,7 +54,7 @@
         "releaseType": "release"
       }
     ],
-    "productName": "Umbra Workspace",
+    "productName": "Nexu Workspace",
     "directories": {
       "output": "release"
     },
@@ -63,7 +63,7 @@
       "resources/**/*",
       "package.json"
     ],
-    "artifactName": "Umbra-Workspace-Setup-${version}.${ext}",
+    "artifactName": "Nexu-Workspace-Setup-${version}.${ext}",
     "npmRebuild": false,
     "extraResources": [
       {
@@ -94,7 +94,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Umbra Workspace"
+      "shortcutName": "Nexu"
     }
   },
   "devDependencies": {

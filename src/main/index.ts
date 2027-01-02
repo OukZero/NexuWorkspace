@@ -69,14 +69,14 @@ function ensureStartMenuShortcut(): void {
     const root = path.join(__dirname, '../..')
     const launcher = path.join(root, 'tools', 'launch.ps1')
     const icon = path.join(root, 'resources', 'nexo.ico')
-    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Umbra Workspace.lnk')
+    const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Nexu.lnk')
+    // accesos con nombres anteriores: se quitan para que no queden duplicados
+    for (const old of ['Shutoki.lnk', 'Shutoki One.lnk', 'Umbra Workspace.lnk', 'Nexu Workspace.lnk']) fs.rmSync(path.join(path.dirname(lnk), old), { force: true })
     if (app.isPackaged) {
       // se reescribe siempre apuntando a este .exe y con el AppUserModelId: un acceso directo viejo o sin él deja el nombre e icono de «Electron» en la barra y los avisos
       shell.writeShortcutLink(lnk, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), icon: process.execPath, iconIndex: 0, description: 'Nexu · Personal Intelligence Workspace', appUserModelId: APP_ID })
       return
     }
-    // los accesos antiguos («Shutoki», «Shutoki One») tenían otro identificador y mantenía el icono viejo
-    for (const old of ['Shutoki.lnk', 'Shutoki One.lnk', 'Nexu Workspace.lnk']) fs.rmSync(path.join(path.dirname(lnk), old), { force: true })
     shell.writeShortcutLink(lnk, 'create', {
       target: path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       args: `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${launcher}"`,

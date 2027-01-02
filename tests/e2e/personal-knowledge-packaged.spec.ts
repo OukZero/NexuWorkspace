@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 
 // Hito 1 (consolidación): la resolución de relaciones FUNCIONA en el binario empaquetado (no solo está el código en el ASAR).
-// Solo se ejecuta con SHUTOKI_PACKAGED_EXE=<ruta a "Umbra Workspace.exe">. Usa datos temporales (SHUTOKI_DATA_DIR) y un proyecto sintético.
+// Solo se ejecuta con SHUTOKI_PACKAGED_EXE=<ruta a "Nexu Workspace.exe">. Usa datos temporales (SHUTOKI_DATA_DIR) y un proyecto sintético.
 const exe = process.env['SHUTOKI_PACKAGED_EXE']
 test.skip(!exe, 'Define SHUTOKI_PACKAGED_EXE para probar el binario empaquetado.')
 

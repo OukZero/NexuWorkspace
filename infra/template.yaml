@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Shutoki AI Workspace - login (Cognito) y sincronizacion de perfil y tareas (API Gateway + Lambda + DynamoDB)
+Description: Nexu Workspace - login (Cognito) y sincronizacion de perfil y tareas (API Gateway + Lambda + DynamoDB)
 
 Parameters:
   AppName:
@@ -37,7 +37,7 @@ Resources:
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true # registro publico desactivado
         InviteMessageTemplate:
-          EmailSubject: Acceso a Shutoki AI Workspace
+          EmailSubject: Acceso a Nexu Workspace
           EmailMessage: 'Tu usuario es {username} y tu contrasena temporal es {####}. Al entrar por primera vez la app te pedira una nueva.'
       Policies:
         PasswordPolicy:
