@@ -75,7 +75,11 @@ test('N1. la intención nunca amplía lo autorizado: ante la duda se responde', 
   is('ask', 'prepara un plan para el login', 'plan')
   is('edit', 'primero analiza el módulo, no hagas cambios todavía', 'ask')
   is('edit', 'antes de modificar nada, analiza y prepara un plan', 'plan')
-  is('edit', '¿cómo funciona la autenticación?', 'ask')
+  // Hito 15: manda el selector; la forma de la frase ya no degrada «Editar» a «Preguntar»
+  is('edit', '¿cómo funciona la autenticación?', 'edit')
+  is('edit', 'Analiza el paquete de conocimiento y reconstruye el esqueleto', 'edit')
+  is('edit', 'reconstruye el módulo sin modificar los contratos', 'edit')
+  is('ask', 'crea el archivo README', 'ask')
   is('edit', '¿puedes arreglar el login?', 'edit')
   is('edit', 'agrega validación al formulario', 'edit')
   is('plan', 'quiero implementar exportar a PDF', 'plan')
@@ -83,20 +87,22 @@ test('N1. la intención nunca amplía lo autorizado: ante la duda se responde', 
   assert.notStrictEqual(resolveIntent('edit', 'no cambies nada, explícame esto').note, '')
 })
 
-test('N2. enrutado: preguntar no crea planes; editar y planificar crean plan y no aprueban ni ejecutan', async () => {
+test('N2. enrutado: preguntar solo lee; editar cambia directamente sin plan; planificar crea plan y no aprueba ni ejecuta', async () => {
   const log = []
   const deps = {
     enabled: () => true, isTask: (id) => id === 't',
     askTask: async (id, text) => log.push(['askTask', text]), askGeneral: (id, text) => (log.push(['askGeneral', text]), { id: 1 }),
+    editTask: async (id, text) => log.push(['editTask', text]), editGeneral: (id, text) => (log.push(['editGeneral', text]), { id: 2 }),
     createPlan: (id, text, intent) => (log.push(['plan', intent, text]), { id: 'p1', createdAt: 1, intent }),
     record: () => undefined
   }
   assert.strictEqual((await nexuSend(deps, 't', { text: 'hola', intent: 'ask' })).intent, 'ask')
   assert.strictEqual((await nexuSend(deps, 'g', { text: 'hola', intent: 'ask' })).message.id, 1)
-  assert.strictEqual((await nexuSend(deps, 'g', { text: 'agrega X', intent: 'edit' })).planId, 'p1')
+  assert.strictEqual((await nexuSend(deps, 'g', { text: 'agrega X', intent: 'edit' })).planId, undefined)
+  assert.strictEqual((await nexuSend(deps, 't', { text: 'agrega Z', intent: 'edit' })).intent, 'edit')
   assert.strictEqual((await nexuSend(deps, 't', { text: 'agrega Y', intent: 'plan' })).intent, 'plan')
   assert.strictEqual((await nexuSend(deps, 't', { text: '/compact', intent: 'edit' })).intent, 'ask')
-  assert.deepStrictEqual(log.map((l) => l[0]), ['askTask', 'askGeneral', 'plan', 'plan', 'askTask'])
+  assert.deepStrictEqual(log.map((l) => l[0]), ['askTask', 'askGeneral', 'editGeneral', 'editTask', 'plan', 'askTask'])
   await assert.rejects(() => nexuSend(deps, 'g', { text: 'x', intent: 'agent' }), /intención/)
   await assert.rejects(() => nexuSend(deps, 'g', { text: 'agrega X', intent: 'edit', files: [{}] }), /adjuntos/)
   await assert.rejects(() => nexuSend({ ...deps, enabled: () => false }, 't', { text: 'agrega X', intent: 'edit' }), /memoria/)

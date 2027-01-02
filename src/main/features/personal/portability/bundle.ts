@@ -1,11 +1,16 @@
 // Formato `nexu.knowledge` (Hito 6): generación de los documentos del paquete y validación estricta al leerlo.
-import type { KxItemKind, KxMode } from '../../../../shared/types'
+import type { KxFileEntry, KxItemKind, KxMode } from '../../../../shared/types'
 import { type Item, type Link, type Snapshot, LIMITS } from './collect'
-import { PackageError, readZip, sha256, writeZip } from './container'
+import { PackageError, PROJECT_ZIP_LIMITS, readZip, sha256, writeZip, ZIP_LIMITS } from './container'
+import { checkPaths } from './restore'
 import { BRAIN_FILE, type BrainPack, parseBrain } from './brain'
 
 export const FORMAT = 'nexu.knowledge'
 export const SCHEMA_VERSION = 1
+/** Los paquetes con archivos originales usan la versión 2; los de solo conocimiento siguen en la 1 para no romper instalaciones antiguas. */
+export const PROJECT_SCHEMA = 2
+export const FILES_INDEX = 'project/files.json'
+const BLOB = /^blobs\/[0-9a-f]{64}$/
 /** Versión mínima de lector que puede interpretar un paquete generado aquí. */
 export const MIN_READER = 1
 
@@ -22,9 +27,13 @@ export interface Manifest {
   encryption: { note: string }
   inventory: { path: string; bytes: number }[]
   counts: Record<string, number>
+  /** Exportación anterior del mismo proyecto desde esta instalación y qué cambió desde entonces. */
+  previous?: { exportId: string; createdAt: number; added: string[]; modified: string[]; removed: string[] }
 }
 
 export interface Model {
+  project?: { entries: KxFileEntry[]; blobs: Map<string, Buffer> }
+  previous?: Manifest['previous']
   exportId: string
   createdAt: number
   mode: KxMode
@@ -123,9 +132,9 @@ function documents(m: Model): Map<string, string> {
 
   // ── Estructura legible por máquina: la usa la comparación V1/V2 incluso en el modo «solo conocimiento» ──
   const minimal = { ...s, technologies: [], entrypoints: [], scripts: [], headings: [] }
-  out.set('project/structure.json', json({ ...(m.mode === 'continuity' ? s : minimal), dependencies: undefined }))
+  out.set('project/structure.json', json({ ...(m.mode !== 'knowledge' ? s : minimal), dependencies: undefined }))
   out.set('project/dependencies.json', json(s.dependencies))
-  if (m.mode === 'continuity') {
+  if (m.mode !== 'knowledge') {
     out.set('project/execution-flows.md', doc(`${m.name} — flujos`,
       ['Aviso', 'Flujo ESTÁTICO derivado de las importaciones; no es una ejecución observada.'],
       ['Puntos de entrada declarados', bullet(s.entrypoints.map((e) => `${e.name} (${e.file})`))],
@@ -146,22 +155,29 @@ function documents(m: Model): Map<string, string> {
 
 export interface Built { zip: Buffer; files: Map<string, Buffer>; manifest: Manifest }
 
-export function buildPackage(m: Model): Built {
+export function buildPackage(m: Model, tick?: (done: number, total: number) => void): Built {
   const files = new Map<string, Buffer>()
   for (const [k, v] of documents(m)) files.set(k, Buffer.from(v, 'utf8'))
   const counts: Record<string, number> = { archivos: m.snap.files.length, dependencias: m.snap.dependencies.length, vinculos: m.links.length }
   for (const i of m.items) counts[i.kind] = (counts[i.kind] ?? 0) + 1
   files.set('integrity/export-report.md', Buffer.from(doc('Informe de exportación',
-    ['Modo', m.mode === 'continuity' ? 'Continuidad completa' : 'Solo conocimiento'],
+    ['Modo', m.mode === 'project' ? 'Proyecto completo' : m.mode === 'continuity' ? 'Continuidad completa' : 'Solo conocimiento'],
     ['Contenido', bullet(Object.entries(counts).map(([k, v]) => `${k}: ${v}`))],
     ['Secretos y rutas', bullet(m.findings.length ? m.findings : ['No se detectó nada que tapar (la detección es por patrones: revisa el contenido).'])],
     ['Avisos', bullet(m.warnings.length ? m.warnings : ['Ninguno.'])],
-    ['No incluido', bullet(['Código fuente y recursos del repositorio', 'Valores de configuración, credenciales y archivos sensibles', 'Conversaciones, hechos y episodios personales', 'Rutas absolutas e identificadores locales'])]
+    ['No incluido', bullet([m.project ? 'Lo listado como excluido en project/files.json' : 'Código fuente y recursos del repositorio', 'Valores de configuración, credenciales y archivos sensibles', 'Conversaciones, hechos y episodios personales', 'Rutas absolutas e identificadores locales'])]
   ), 'utf8'))
+  if (m.project) {
+    files.set(FILES_INDEX, Buffer.from(json(m.project.entries), 'utf8'))
+    counts.originales = m.project.entries.filter((e) => e.status === 'included').length
+  }
+  const documentsOnly = [...files]
+  for (const [hash, data] of m.project?.blobs ?? []) files.set(`blobs/${hash}`, data)
   const manifest: Manifest = {
     format: FORMAT,
-    schemaVersion: SCHEMA_VERSION,
-    minReaderVersion: MIN_READER,
+    schemaVersion: m.project ? PROJECT_SCHEMA : SCHEMA_VERSION,
+    minReaderVersion: m.project ? PROJECT_SCHEMA : MIN_READER,
+    previous: m.previous,
     exportId: m.exportId,
     createdAt: m.createdAt,
     mode: m.mode,
@@ -169,17 +185,41 @@ export function buildPackage(m: Model): Built {
     project: { logicalId: m.logicalId, name: m.name, packageVersion: m.packageVersion, analyzedAt: m.snap.analyzedAt, analysisState: m.snap.state, fingerprint: sha256(m.snap.files.map((f) => `${f.path}:${f.hash}`).join('\n')) },
     provenance: 'Exportación manual revisada por el usuario de la instalación de origen.',
     encryption: { note: 'El cifrado, si se elige, envuelve el paquete completo (AES-256-GCM, scrypt).' },
-    inventory: [...files].map(([path, b]) => ({ path, bytes: b.length })),
+    inventory: documentsOnly.map(([path, b]) => ({ path, bytes: b.length })),
     counts
   }
   files.set('manifest.json', Buffer.from(json(manifest), 'utf8'))
   files.set('integrity/checksums.json', Buffer.from(json(Object.fromEntries([...files].map(([k, b]) => [k, sha256(b)]))), 'utf8'))
-  const zip = writeZip(files)
-  parsePackage(zip) // no se entrega nunca un paquete que otra instalación vaya a rechazar
+  const zip = writeZip(files, tick)
+  parsePackage(zip, tick) // no se entrega nunca un paquete que otra instalación vaya a rechazar
   return { zip, files, manifest }
 }
 
-export interface Parsed { manifest: Manifest; items: Item[]; links: Link[]; snap: Snapshot; brain: BrainPack }
+export interface Parsed { manifest: Manifest; items: Item[]; links: Link[]; snap: Snapshot; brain: BrainPack; files: KxFileEntry[]; blobs: Map<string, Buffer> }
+
+/** Índice de archivos: nada se da por bueno sin recalcular la huella del contenido que lo acompaña. */
+function parseFiles(raw: unknown, blobs: Map<string, Buffer>): KxFileEntry[] {
+  const used = new Set<string>()
+  const entries = list(raw, PROJECT_ZIP_LIMITS.entries * 2, 'el índice de archivos').map((x): KxFileEntry => {
+    const f = obj(x, 'un archivo')
+    const status = f.status === 'included' || f.status === 'excluded' || f.status === 'unreadable' ? f.status : bad('hay un estado de archivo desconocido')
+    const entry: KxFileEntry = {
+      path: str(f.path, 500, 'una ruta'), status, reason: str(f.reason, 200, 'un motivo'), overridable: f.overridable === true,
+      size: num(f.size, 'un tamaño'), category: str(f.category, 20, 'una clasificación') as KxFileEntry['category'],
+      sha256: str(f.sha256, 64, 'una huella'), mtime: num(f.mtime, 'una fecha'), binary: f.binary === true
+    }
+    if (status === 'included') {
+      const data = blobs.get(entry.sha256)
+      if (!data) bad(`falta el contenido de ${entry.path}`)
+      else if (data.length !== entry.size || sha256(data) !== entry.sha256) bad(`${entry.path} está alterado`)
+      used.add(entry.sha256)
+    }
+    return entry
+  })
+  if (used.size !== blobs.size) bad('hay contenido que no figura en el índice')
+  checkPaths(entries)
+  return entries
+}
 
 const bad = (why: string): never => {
   throw new PackageError(`Paquete no válido: ${why}.`)
@@ -197,8 +237,8 @@ const relPath = (v: unknown): string => {
 
 const BASES = ['verified-code', 'user-confirmed', 'derived', 'inferred', 'unknown', 'outdated']
 
-export function parsePackage(zip: Buffer): Parsed {
-  const files = readZip(zip)
+export function parsePackage(zip: Buffer, tick?: (done: number, total: number) => void): Parsed {
+  const files = readZip(zip, PROJECT_ZIP_LIMITS, tick)
   const read = (path: string): unknown => {
     const b = files.get(path)
     if (!b) return bad(`falta ${path}`)
@@ -210,7 +250,7 @@ export function parsePackage(zip: Buffer): Parsed {
   }
   const mf = obj(read('manifest.json'), 'el manifiesto')
   if (mf.format !== FORMAT) bad('el formato no es de NexuWorkspace')
-  if (num(mf.schemaVersion, 'la versión') < 1 || num(mf.minReaderVersion, 'la versión mínima') > SCHEMA_VERSION || (mf.schemaVersion as number) > SCHEMA_VERSION)
+  if (num(mf.schemaVersion, 'la versión') < 1 || num(mf.minReaderVersion, 'la versión mínima') > PROJECT_SCHEMA || (mf.schemaVersion as number) > PROJECT_SCHEMA)
     throw new PackageError('Versión de paquete incompatible: actualiza NexuWorkspace para importarlo.')
 
   const sums = obj(read('integrity/checksums.json'), 'las sumas de verificación')
@@ -218,7 +258,11 @@ export function parsePackage(zip: Buffer): Parsed {
   for (const name of Object.keys(sums)) if (!files.has(name)) bad(`falta ${name}`)
 
   const project = obj(mf.project, 'el proyecto')
-  if (mf.mode !== 'knowledge' && mf.mode !== 'continuity') bad('el modo es desconocido')
+  if (mf.mode !== 'knowledge' && mf.mode !== 'continuity' && mf.mode !== 'project') bad('el modo es desconocido')
+  const isProject = mf.mode === 'project'
+  if (isProject !== files.has(FILES_INDEX)) bad('el contenido no corresponde al modo')
+  const blobs = new Map([...files].filter(([n]) => BLOB.test(n)).map(([n, b]) => [n.slice(6), b]))
+  if (!isProject && (zip.length > ZIP_LIMITS.packageBytes || files.size > ZIP_LIMITS.entries || blobs.size)) bad('supera los límites de un paquete de conocimiento')
   str(mf.exportId, 80, 'el identificador')
   num(mf.createdAt, 'la fecha')
   str(project.logicalId, 80, 'la identidad del proyecto')
@@ -272,13 +316,15 @@ export function parsePackage(zip: Buffer): Parsed {
   }
   const inventory = list(mf.inventory, 200, 'el inventario').map((x) => obj(x, 'el inventario'))
   const listed = new Map(inventory.map((x) => [x.path, x.bytes]))
-  const content = [...files].filter(([n]) => n !== 'manifest.json' && n !== 'integrity/checksums.json')
+  const content = [...files].filter(([n]) => n !== 'manifest.json' && n !== 'integrity/checksums.json' && !BLOB.test(n))
   if (listed.size !== inventory.length || listed.size !== content.length || content.some(([n, b]) => listed.get(n) !== b.length)) bad('el inventario no coincide con el contenido')
   const counts = obj(mf.counts, 'los recuentos')
+  const entries = isProject ? parseFiles(read(FILES_INDEX), blobs) : []
   const real: Record<string, number> = { archivos: snap.files.length, dependencias: snap.dependencies.length, vinculos: links.length }
+  if (isProject) real.originales = entries.filter((e) => e.status === 'included').length
   for (const i of items) real[i.kind] = (real[i.kind] ?? 0) + 1
   if (Object.keys({ ...real, ...counts }).some((k) => (counts[k] ?? 0) !== (real[k] ?? 0))) bad('los recuentos no coinciden con el contenido')
   // opcional: los paquetes anteriores no lo traen
   const brain = files.has(BRAIN_FILE) ? parseBrain(read(BRAIN_FILE)) : { items: [], links: [] }
-  return { manifest: mf as unknown as Manifest, items, links, snap, brain }
+  return { manifest: mf as unknown as Manifest, items, links, snap, brain, files: entries, blobs }
 }

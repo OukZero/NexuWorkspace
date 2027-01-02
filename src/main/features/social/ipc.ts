@@ -1,7 +1,7 @@
 import { app, BrowserWindow, desktopCapturer, safeStorage } from 'electron'
 import fs from 'fs'
 import path from 'path'
-import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import { PET_HATS, PET_KINDS, PET_MODES, PET_NECKS, PET_STATES, PET_WEARS } from '../../../shared/types'
 
 /** Solo se aceptan prendas conocidas (lo que llega de otros clientes no es de fiar). */
@@ -9,6 +9,7 @@ const okPart = (list: Array<[string, string]>, v: unknown): string | undefined =
 import type { PresenceStatus, SocialMedia, SocialPeer, SocialPet, SocialPost, SocialStatus, TeamCharacter } from '../../../shared/types'
 import { applyPlazaLayout, PLAZA_COLS, PLAZA_ROWS, PLAZA_SPAWN } from '../../../shared/plazaMap'
 import { api } from '../../api'
+import { supabaseConfig } from '../../auth'
 import { getDb } from '../../db'
 import { emitSocial, socialWindow } from '../../windows'
 import { notify } from '../../notify'
@@ -17,9 +18,6 @@ import { setShareSource } from '../meetings/service'
 import { askClaude } from '../ai/summary'
 
 // La clave «publishable» es pública por diseño: la seguridad real la dan las reglas RLS de supabase/schema.sql.
-const URL = 'https://gihxzjqsijdlkalndkbc.supabase.co'
-const KEY = 'sb_publishable_LI1DG0dDRThmx_jhGADOfQ_t37tK4MM'
-
 let client: SupabaseClient | null = null
 
 /** La sesión se guarda en disco, cifrada con el almacén del sistema cuando está disponible. */
@@ -52,7 +50,10 @@ const storage = {
 }
 
 function sb(): SupabaseClient {
-  client ??= createClient(URL, KEY, {
+  const { url, key } = supabaseConfig() // misma configuración que el acceso a la app (resources/auth.config.json)
+  // el SDK solo se carga si se usa Social
+  const { createClient } = require('@supabase/supabase-js') as typeof import('@supabase/supabase-js')
+  client ??= createClient(url, key, {
     auth: { storage: { getItem: (k) => storage.getItem(k), setItem: (k, v) => storage.setItem(k, v), removeItem: (k) => storage.removeItem(k) }, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
   })
   return client
@@ -217,17 +218,17 @@ async function leaveNow(): Promise<void> {
 }
 const leave = (): Promise<void> => serial(leaveNow)
 
+/** Cierra la sesión de Social (también al cerrar sesión en la app: si no, la siguiente persona del equipo la heredaba). */
+export async function endSocialSession(): Promise<void> {
+  if (!client && !fs.existsSync(storage.file())) return // nunca se usó: no hay que cargar nada
+  await leave()
+  await sb().auth.signOut({ scope: 'local' }) // solo este equipo
+  meId = ''
+  mePetKnown = false
+}
+
 export function registerSocialIpc(): void {
   api('social:status', status)
-  api('social:signUp', async (email, password, name) => {
-    const n = name.trim().slice(0, 40)
-    if (!n) throw new Error('Escribe tu nombre visible.')
-    const { data, error } = await sb().auth.signUp({ email: email.trim(), password, options: { data: { name: n } } })
-    if (error) throw fail(error.message)
-    // con la confirmación de correo activa no hay sesión hasta que se abre el enlace que llega al correo
-    if (!data.session) return { signedIn: false, email: email.trim(), pending: true }
-    return status()
-  })
   // Recuperación por código de 6 dígitos (plantilla con {{ .Token }}): una app de escritorio no tiene a dónde redirigir un enlace
   api('social:recover', async (email) => {
     const { error } = await sb().auth.resetPasswordForEmail(email.trim())
@@ -243,13 +244,16 @@ export function registerSocialIpc(): void {
   api('social:signIn', async (email, password) => {
     const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password })
     if (error) throw fail(error.message)
+    // solo para explicarlo: quien decide son las reglas de la base. Sin la función desplegada no se bloquea a nadie.
+    const allowed = await sb().rpc('can_use_social')
+    if (allowed.data === false) {
+      await sb().auth.signOut({ scope: 'local' })
+      throw new Error('Tu cuenta todavía no está habilitada para Social. Pídeselo al administrador.')
+    }
     return status()
   })
   api('social:signOut', async () => {
-    await leave()
-    await sb().auth.signOut()
-    meId = ''
-    mePetKnown = false
+    await endSocialSession()
     return { signedIn: false }
   })
   api('social:feed', async () => {

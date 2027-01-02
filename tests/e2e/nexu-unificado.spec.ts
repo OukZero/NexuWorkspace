@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { goTo, launchApp, shot } from './app'
 
-// Hito 11: el mismo Nexu en la conversación de una tarea y en las generales. Proveedor SIMULADO (no ejercita Claude real).
+// Hito 11/15: el mismo Nexu en la conversación de una tarea y en las generales. Proveedor SIMULADO (no ejercita Claude real).
 const FAKE = `
 const fs = require('fs'), path = require('path')
 const argv = process.argv.slice(3)
@@ -27,7 +27,7 @@ process.stdin.on('data', (d) => {
 })
 `
 
-test('Nexu unificado: preguntar en solo lectura, editar con plan aprobado y seguir en el mismo hilo', async () => {
+test('Nexu unificado: preguntar en solo lectura, planificar, aprobar y seguir en el mismo hilo', async () => {
   test.setTimeout(180_000)
   const a = await launchApp()
   const { page, dataDir } = a
@@ -67,9 +67,12 @@ test('Nexu unificado: preguntar en solo lectura, editar con plan aprobado y segu
     for (const tool of ['Edit', 'Write', 'Bash']) expect(denied).toContain(tool)
     expect(git('status', '--porcelain')).toBe('')
 
-    // Editar en una tarea sin carpetas: se explica y no se envía
+    // Editar en una tarea sin carpetas: es un problema de permiso, no de modo
     await page.getByRole('radio', { name: 'Editar', exact: true }).click()
     await box.fill('cambia el saludo')
+    await expect(page.locator('.asst-plan-why')).toContainText('no es el modo')
+    // Planificar en la misma situación: se explica y no se envía
+    await page.getByRole('radio', { name: 'Planificar', exact: true }).click()
     await expect(page.locator('.asst-plan-why')).toContainText('ninguna carpeta con permiso de escritura')
     // el aviso no puede comerse el hilo, ni en ventana grande ni en la mínima
     for (const [w, h] of [[2000, 1096], [900, 560], [1200, 780]]) {
@@ -95,7 +98,7 @@ test('Nexu unificado: preguntar en solo lectura, editar con plan aprobado y segu
     await box.press('Enter')
     const card = page.locator('.plan-card').first()
     await expect(card.getByRole('status')).toHaveText('Esperando tu autorización', { timeout: 20000 })
-    await expect(card).toContainText('Plan antes de editar')
+    await expect(card).toContainText('Plan propuesto')
     expect(git('status', '--porcelain')).toBe('')
     await shot(page, 'h11-plan-por-aprobar')
     await card.getByRole('button', { name: 'Aprobar y aplicar cambios' }).click()

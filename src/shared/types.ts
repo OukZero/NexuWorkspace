@@ -303,6 +303,10 @@ export interface ChatMessage {
   /** Respuesta de un agente del equipo (en vez del asistente de la conversación). */
   agentId?: string
   agentName?: string
+  /** Modo efectivo con el que Nexu trató este mensaje. */
+  mode?: 'ask' | 'edit' | 'plan'
+  /** Plan que originó este mensaje: su tarjeta va justo debajo. */
+  planId?: string
 }
 
 /** Consumo de la sesión de Claude de un chat (acumulado desde que se creó o se reinició). */
@@ -1469,6 +1473,13 @@ export interface IpcChannels {
   'personal:kx-unlock': { args: [string, string]; ret: KxOpenResult }
   'personal:kx-import': { args: [string, number]; ret: KxImport } // (token, proyecto asociado o 0)
   'personal:kx-discard': { args: [string]; ret: true }
+  'personal:kx-open-path': { args: [string]; ret: KxOpenResult } // arrastrar y soltar: solo paquetes
+  'personal:kx-restore-suggest': { args: [string]; ret: KxRestorePlan }
+  'personal:kx-cancel': { args: []; ret: true }
+  'personal:kx-reveal': { args: ['export' | 'restore', string?]; ret: true } // abre en el explorador algo que main ya conoce
+  'personal:kx-restore-pick': { args: [string]; ret: KxRestorePlan } // (token) -> diálogo de carpeta; el destino queda en main
+  'personal:kx-restore-diff': { args: [string, string]; ret: { current: string; incoming: string } }
+  'personal:kx-restore': { args: [string, { overwrite: string[]; adopt: boolean }]; ret: KxRestoreReport }
   'personal:kx-imports': { args: []; ret: KxImport[] }
   'personal:kx-items': { args: [number]; ret: KxItem[] }
   'personal:kx-link': { args: [number, number]; ret: KxImport }
@@ -1514,7 +1525,6 @@ export interface IpcChannels {
   'whatsapp:open': { args: []; ret: void } // lleva a la vista de WhatsApp dentro de la app
   'window:social': { args: ['open' | 'close' | 'pin' | 'unpin' | 'state']; ret: { open: boolean; pinned: boolean } } // plaza en su propia ventana
   'social:status': { args: []; ret: SocialStatus }
-  'social:signUp': { args: [string, string, string]; ret: SocialStatus } // correo, contraseña, nombre visible
   'social:signIn': { args: [string, string]; ret: SocialStatus }
   'social:recover': { args: [string]; ret: void } // envía el código de recuperación al correo
   'social:resetPassword': { args: [string, string, string]; ret: SocialStatus } // correo, código, contraseña nueva
@@ -2058,6 +2068,9 @@ export interface Api {
   call<K extends keyof IpcChannels>(name: K, ...args: IpcChannels[K]['args']): Promise<IpcChannels[K]['ret']>
   onState(cb: (s: DB) => void): Unsubscribe
   onDelta(cb: (d: { convId: string; text: string }) => void): Unsubscribe
+  onKxStage(cb: (stage: KxStage) => void): Unsubscribe
+  /** Ruta de un archivo soltado sobre la ventana. */
+  pathOfDropped(file: unknown): string
   onPersonalRun(cb: (e: PersonalRunEvent) => void): Unsubscribe
   onPtyData(cb: (d: { id: string; data: string }) => void): Unsubscribe
   onPtyExit(cb: (d: { id: string; code: number }) => void): Unsubscribe
@@ -2407,7 +2420,7 @@ export interface PersonalBrain {
   notes: PersonalBrainNote[]
   files: { rel: string; degree: number }[]
 }
-export type KxMode = 'knowledge' | 'continuity'
+export type KxMode = 'knowledge' | 'continuity' | 'project'
 export type KxBasis = 'verified-code' | 'user-confirmed' | 'derived' | 'inferred' | 'unknown' | 'outdated'
 export type KxItemKind = 'fact' | 'decision' | 'proposal' | 'summary' | 'observation' | 'history'
 export type KxMatchStatus = 'vigente' | 'modificado' | 'obsoleto' | 'no-encontrado' | 'contradictorio' | 'revision'
@@ -2417,6 +2430,55 @@ export interface KxPreviewRequest {
   projectId: number
   mode: KxMode
   include: { proposals: boolean; observations: boolean; history: boolean }
+  /** Solo en «proyecto completo»: recorte de los archivos originales. */
+  files?: KxFileSelection
+}
+export type KxFileCategory = 'code' | 'doc' | 'config' | 'manifest' | 'resource'
+export interface KxFileSelection {
+  /** Carpetas o archivos que se dejan fuera. */
+  omit?: string[]
+  /** Tipos que viajan (sin indicar = todos). */
+  categories?: KxFileCategory[]
+  /** Excepciones explícitas a una exclusión que la admita (nunca archivos sensibles por nombre ni .git). */
+  allow?: string[]
+}
+export interface KxFileEntry {
+  path: string
+  status: 'included' | 'excluded' | 'unreadable'
+  reason: string
+  overridable: boolean
+  size: number
+  category: KxFileCategory
+  sha256: string
+  mtime: number
+  binary: boolean
+}
+export interface KxProjectContent {
+  files: KxFileEntry[]
+  bytes: number
+  /** «a → b»: un archivo incluido importa otro que no viaja. */
+  missing: string[]
+}
+export interface KxRestoreFile { path: string; size: number; state: 'new' | 'same' | 'conflict' | 'blocked' }
+export type KxRestorePlan =
+  | { canceled: true }
+  /** `freeBytes` -1 = no se puede saber; `elsewhere`: carpeta donde este proyecto ya se reconstruyó. */
+  | { canceled: false; destination: string; exists: boolean; files: KxRestoreFile[]; neededBytes: number; freeBytes: number; elsewhere?: string }
+export interface KxStage { label: string; done?: number; total?: number }
+export interface KxRestoreReport {
+  destination: string
+  projectId: number
+  written: string[]
+  replaced: string[]
+  unchanged: string[]
+  /** Conflictos que se conservaron como estaban. */
+  kept: string[]
+  verified: number
+  excluded: number
+  unrecoverable: string[]
+  knowledge: { imported: number; adopted: number; pending: number; duplicates: number; conflicts: number }
+  errors: string[]
+  backupDir: string
 }
 export interface KxPreview {
   previewId: string
@@ -2429,6 +2491,9 @@ export interface KxPreview {
   /** Posibles secretos o rutas locales que se han tapado antes de empaquetar. */
   findings: string[]
   warnings: string[]
+  project?: KxProjectContent
+  technologies: string[]
+  plans: number
 }
 export type KxExportResult = { canceled: true } | { canceled: false; path: string; size: number; encrypted: boolean }
 export interface KxInspection {
@@ -2446,6 +2511,12 @@ export interface KxInspection {
   duplicateOf: number
   /** Proyectos locales que parecen el mismo (identidad o nombre): solo sugerencia. */
   candidates: { projectId: number; name: string; why: string }[]
+  technologies: string[]
+  dependencies: number
+  plans: number
+  restoredAt?: string
+  /** Archivos que el paquete puede reconstruir (ausente = solo metadatos: no hay contenido que recuperar). */
+  project?: KxProjectContent
 }
 export type KxOpenResult =
   | { status: 'canceled' }
@@ -2595,6 +2666,10 @@ export interface PersonalConvMessage {
   role: 'user' | 'assistant' | 'system'
   text: string
   ts: number
+  /** Modo efectivo con el que se trató el mensaje. */
+  mode?: 'ask' | 'edit' | 'plan'
+  /** Plan que originó este mensaje: su tarjeta va justo debajo. */
+  planId?: string
 }
 
 export interface PersonalConvEvent {

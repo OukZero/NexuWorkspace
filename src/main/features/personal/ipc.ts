@@ -10,6 +10,7 @@ import { toReport } from './context'
 import { personalConversations, personalPlans, personalService, prepareTaskFolders, taskPlans } from './conversations'
 import { sendTaskMessage } from '../ai/ipc'
 import { nexuSend, planContext } from './nexu'
+import { MODE_NOTE } from './conversations/directEdit'
 import { readAttachments } from './plans/attachments'
 import { sourceOf, trusted } from '../ai/attachments'
 import { lastReport, personalEnabled, personalForChat } from './context/runtime'
@@ -20,7 +21,20 @@ import { registerPortabilityIpc } from './portability/ipc'
 
 /** Canales de la memoria personal. El renderer nunca toca SQLite: todo pasa por el servicio, que valida. */
 export function registerPersonalIpc(): void {
-  registerPortabilityIpc()
+  registerPortabilityIpc((id) => {
+    const s = personalService()
+    s.piScan(id, false)
+    // explorar solo cataloga: sin el análisis no habría estructura, dependencias ni comandos que recuperar
+    const analyze = setInterval(() => {
+      try {
+        if (personalService().piScanStatus(id).running) return
+        clearInterval(analyze)
+        personalService().piAnalyze(id)
+      } catch {
+        clearInterval(analyze) // permiso revocado o memoria desactivada mientras tanto
+      }
+    }, 500)
+  })
   api('personal:status', () => ({ ...personal().status(), lastBackup: listBackups(backupDir())[0] ?? null }))
   api('personal:facts', (f) => personal().getFacts(f))
   api('personal:fact-create', (i) => personal().createFact(i))
@@ -200,8 +214,10 @@ export function registerPersonalIpc(): void {
       {
         enabled: personalEnabled,
         isTask: (id) => !!getDb().chats[id],
-        askTask: (id, text, i) => sendTaskMessage(id, text, i.files, i.ctx, { readOnly: true, note: [personalEnabled() ? planContext(taskPlans(id)) : '', 'Estás en «Preguntar»: en este turno no puedes crear, editar ni borrar archivos ni ejecutar comandos. Solo si te piden un cambio, indica que cambien a «Editar» para que prepares el plan; si es una pregunta, no menciones los modos.'].filter(Boolean).join('\n\n') }),
-        askGeneral: (id, text) => personalService().convSend(id, text),
+        askTask: (id, text, i) => sendTaskMessage(id, text, i.files, i.ctx, { readOnly: true, mode: 'ask', note: [MODE_NOTE.ask, personalEnabled() ? planContext(taskPlans(id)) : ''].filter(Boolean).join('\n\n') }),
+        editTask: (id, text, i) => sendTaskMessage(id, text, i.files, i.ctx, { edit: true, mode: 'edit', note: [MODE_NOTE.edit, planContext(taskPlans(id))].filter(Boolean).join('\n\n') }),
+        askGeneral: (id, text) => personalService().convSend(id, text, 'ask'),
+        editGeneral: (id, text) => personalService().convSend(id, text, 'edit'),
         createPlan: (id, text, intent, files) => {
           prepareTaskFolders(id)
           // solo adjuntos que guardó la propia app; se leen como contexto y no autorizan nada
@@ -211,8 +227,8 @@ export function registerPersonalIpc(): void {
         },
         record: (id, text, plan) => {
           const chat = getDb().chats[id]
-          if (!chat) return personalConversations().store.addMessage(id, 'user', text)
-          chat.messages.push({ role: 'user', text, ts: plan.createdAt })
+          if (!chat) return personalConversations().store.addMessage(id, 'user', text, JSON.stringify({ mode: 'plan', planId: plan.id }))
+          chat.messages.push({ role: 'user', text, ts: plan.createdAt, mode: 'plan', planId: plan.id })
           commit()
           return undefined
         }

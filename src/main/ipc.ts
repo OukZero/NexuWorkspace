@@ -25,7 +25,7 @@ import { registerSpotifyIpc } from './features/spotify/ipc'
 import { registerFintocIpc } from './features/fintoc/ipc'
 import { registerAiIpc } from './features/ai/ipc'
 import { registerTeamIpc } from './features/team/ipc'
-import { registerSocialIpc } from './features/social/ipc'
+import { endSocialSession, registerSocialIpc } from './features/social/ipc'
 import { registerVideoIpc } from './features/video/ipc'
 import { registerDevIpc } from './features/dev/ipc'
 import { registerTasksIpc } from './features/tasks/ipc'
@@ -43,7 +43,10 @@ export function registerIpc(): void {
   api('auth:status', () => auth.getStatus())
   api('auth:signIn', (email, password) => auth.signIn(email, password))
   api('auth:newPassword', (password) => auth.setNewPassword(password))
-  api('auth:signOut', () => auth.signOut())
+  api('auth:signOut', async () => {
+    await endSocialSession().catch(() => undefined) // sin conexión no debe impedir salir de la app
+    return auth.signOut()
+  })
   api('auth:forgot', (email) => auth.forgotPassword(email))
   api('auth:confirmForgot', (email, code, password) => auth.confirmForgotPassword(email, code, password))
 

@@ -9,7 +9,9 @@ import { G } from '../plaza/glyphs'
 import { AUTONOMY_LABEL } from './NewConversationDialog'
 import { ACCESS_LABEL } from './ProjectsDialog'
 import { ProjectContextPanel } from './ProjectContextPanel'
-import { PlanPanel } from './PlanPanel'
+import { usePlans } from './PlanPanel'
+import { ModelPicker } from './ModelPicker'
+import { timeline } from '../../../../shared/timeline'
 import { LearnPrompt } from './LearnPrompt'
 import { MessageRow } from '../chat/MessageRow'
 import { IntentBar, INTENTS } from './IntentBar'
@@ -112,7 +114,7 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
     setMsgs(null)
     setStream('')
     setActivity('')
-    setDraft('')
+    // el borrador no se vacía aquí: el panel se monta de nuevo por conversación y borraría el texto preparado
     setRunning(false)
     setLastRun(null)
     void load()
@@ -138,9 +140,11 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
     })
   }, [conv.id, add, onChanged, load])
 
+  const { plans, card } = usePlans(conv.id, planTick + rev)
+  // baja al final cuando llega algo nuevo; aprobar o ejecutar un plan no mueve la vista
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
-  }, [msgs?.length, stream])
+  }, [msgs?.length, stream, plans.length])
 
   // lo que una respuesta nombra entre comillas invertidas y está en el mapa se puede pulsar
   useEffect(() => {
@@ -165,7 +169,8 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
     return () => document.removeEventListener('keydown', esc)
   }, [side])
 
-  const [intent, setIntentState] = useState<Intent>(() => (localStorage.getItem(intentKey(conv.id)) as Intent | null) ?? 'ask')
+  // un valor ausente o desconocido es «Preguntar»: nunca «Editar»
+  const [intent, setIntentState] = useState<Intent>(() => INTENTS.find((i) => i.id === localStorage.getItem(intentKey(conv.id)))?.id ?? 'ask')
   const setIntent = (v: Intent): void => {
     localStorage.setItem(intentKey(conv.id), v)
     setIntentState(v)
@@ -184,7 +189,7 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
       setPlanTick((n) => n + 1) // «se puede aprobar» depende del permiso recién cambiado
     }
   }
-  const blocked = resolved !== 'ask' && !canPlan
+  const blocked = resolved === 'plan' ? !canPlan : resolved === 'edit' && !!eff && !writable
   const send = async (): Promise<void> => {
     const text = draft.trim()
     if (!text || running || archived || blocked) return
@@ -245,11 +250,11 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
             </div>
           ) : !msgs ? (
             <Skeleton label="Cargando mensajes" rows={3} />
-          ) : msgs.length === 0 && !running ? (
+          ) : msgs.length === 0 && !plans.length && !running ? (
             <div className="asst-welcome">
               <span className="asst-orb" aria-hidden="true" />
               <h3>Aún no hay mensajes</h3>
-              <p className="asst-hint">«Preguntar» solo lee. «Editar» prepara un plan que tú apruebas antes de ejecutar. «Planificar» no ejecuta nada.</p>
+              <p className="asst-hint">«Preguntar» solo lee. «Editar» cambia archivos de las carpetas con escritura, sin ejecutar código. «Planificar» prepara un plan que tú apruebas.</p>
               {!archived && STARTERS.map((s) => (
                 <button key={s} type="button" onClick={() => { setDraft(s); box.current?.focus() }}>{s}</button>
               ))}
@@ -261,11 +266,15 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
                   Mostrar anteriores ({msgs.length - shown})
                 </button>
               ),
-              ...msgs.slice(-shown).map((m) => (
-              <MessageRow key={m.id} role={m.role} who={m.role === 'user' ? 'Tú' : m.role === 'assistant' ? 'Asistente' : 'Sistema'} ts={m.ts} className="asst-msg" copy={m.text}>
-                {m.role === 'assistant' ? <Markdown text={m.text} /> : <p>{m.text}</p>}
-              </MessageRow>
-              ))
+              ...timeline(msgs, plans, Math.max(0, msgs.length - shown)).map((item) => {
+                if (item.type === 'plan') return card(item.plan)
+                const m = item.message
+                return (
+                  <MessageRow key={m.id} role={m.role} who={m.role === 'user' ? 'Tú' : m.role === 'assistant' ? 'Asistente' : 'Sistema'} ts={m.ts} mode={m.mode} className="asst-msg" copy={m.text}>
+                    {m.role === 'assistant' ? <Markdown text={m.text} /> : <p>{m.text}</p>}
+                  </MessageRow>
+                )
+              })
             ]
           )}
           {running && (
@@ -276,7 +285,6 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
           {sources.length ? (
           <p className="asst-sources" role="note"><b>Datos consultados:</b> {sources.join(' · ')}</p>
         ) : null}
-        <PlanPanel convId={conv.id} tick={planTick + rev} />
           <div ref={endRef} />
         </div>
 
@@ -304,7 +312,7 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
                 <div className="cmeta cmeta-v2">
                   <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>
                   <div className="asst-send">
-                    <Select className="mini-sel model-pill" ariaLabel="Modelo" title="Modelo de esta conversación (los planes usan el predeterminado del proveedor)" disabled={running} value={conv.model} onChange={(v) => void ui.run('personal:conv-update', conv.id, { model: v }).then(onChanged)} options={MODELS.some((m) => m.value === conv.model) ? MODELS : [...MODELS, { value: conv.model, label: conv.model }]} menuMinWidth={200} />
+                    <ModelPicker provider="claude" disabled={running} value={conv.model} onModel={(v) => void ui.run('personal:conv-update', conv.id, { model: v }).then(onChanged)} models={MODELS.some((m) => m.value === conv.model) ? MODELS : [...MODELS, { value: conv.model, label: conv.model }]} fixedReason="Las conversaciones del asistente funcionan con Claude. Para Copilot o Gemini usa el chat de una tarea." />
                     <button type="button" className={`btn primary send${running ? ' stop' : ''}`} disabled={!running && (!draft.trim() || blocked)} aria-describedby={blocked ? 'asst-plan-why' : undefined} onClick={() => (running ? cancel() : void send())}>
                       {running ? 'Detener' : <><G n="send" size={14} stroke={2.2} /> Enviar</>}
                     </button>
@@ -313,15 +321,17 @@ export function ConversationPane({ conv, eff, onArchive, onRemove, onChanged, re
               </div>
               {!running && blocked && (
                 <p className="asst-plan-why" id="asst-plan-why" role="status">
-                  <span>{resolved === 'edit' ? 'Editar' : 'Planificar'} no está disponible. {planReason}</span>
-                  {avail === 'error' ? (
+                  <span>{resolved === 'edit' ? 'Editar no está disponible: falta permiso de escritura sobre una carpeta (no es el modo). Actívalo en Detalles.' : `Planificar no está disponible. ${planReason}`}</span>
+                  {resolved === 'edit' ? (
+                    <button className="btn sm" onClick={() => setSide(true)}>Abrir Detalles</button>
+                  ) : avail === 'error' ? (
                     <button className="btn sm" onClick={() => void loadAvail()}>Reintentar</button>
                   ) : info && info.projects.length > 0 && !info.projects.every((p) => p.state === 'exploring') ? (
                     <button className="btn sm" onClick={onOpenProjects}>Abrir carpetas autorizadas</button>
                   ) : null}
                 </p>
               )}
-              {!running && resolved !== 'ask' && stale && <p className="asst-plan-why">Los archivos cambiaron desde el último análisis: conviene actualizarlo antes de planificar.</p>}
+              {!running && resolved === 'plan' && stale && <p className="asst-plan-why">Los archivos cambiaron desde el último análisis: conviene actualizarlo antes de planificar.</p>}
             </>
           )}
         </footer>

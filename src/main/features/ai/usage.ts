@@ -1,6 +1,7 @@
 // Actualiza los límites de la cuenta (ventana de 5 h y semana) bajo demanda.
 // Claude Code solo informa esos límites dentro de una respuesta, así que se lanza una consulta mínima
 // con el modelo más barato. Su consumo no se registra en el panel de consumo.
+import { trackChild } from '../../lifecycle'
 import os from 'os'
 import { spawn } from 'child_process'
 import { applyRateLimitEvent, cheapestModel, type StreamEvent } from './chat'
@@ -26,6 +27,7 @@ function probe(): Promise<void> {
       cwd: os.tmpdir(), // fuera de cualquier proyecto: no ensucia la carpeta de trabajo
       windowsHide: true
     })
+    trackChild(child)
     let buf = ''
     let err = ''
     let found = false

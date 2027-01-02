@@ -84,15 +84,17 @@ test('portabilidad: exportar, correo opcional, importar en otra instalación, co
     const { page, app } = a
     await openPortability(page)
     const dlg = page.getByRole('dialog', { name: 'Portabilidad del conocimiento' })
+    await dlg.getByText('Opciones: qué exportar').click()
     await dlg.getByLabel(/Continuidad completa/).check()
     await dlg.getByRole('button', { name: 'Revisar contenido' }).click()
+    await dlg.getByText('Ver los documentos del paquete').click()
     await dlg.getByRole('button', { name: 'knowledge/confirmed-facts.json' }).click()
     await expect(dlg.locator('.asst-kx-view')).toContainText('formatMoney')
     await page.screenshot({ path: path.join(shots, '1-revision.png') })
 
     // cancelar el diálogo de guardado no escribe nada
     await stubDialogs(app, {})
-    await dlg.getByRole('button', { name: 'Guardar en archivo…' }).click()
+    await dlg.getByRole('button', { name: 'Exportar proyecto', exact: true }).click()
     await expect(dlg).toContainText('Guardado cancelado')
     expect(fs.existsSync(out)).toBe(false)
 
@@ -103,10 +105,10 @@ test('portabilidad: exportar, correo opcional, importar en otra instalación, co
     // guardar cifrado
     await dlg.getByLabel('Cifrar con contraseña').check()
     await dlg.getByLabel('Contraseña', { exact: true }).fill('clave-larga-1234')
-    await expect(dlg.getByRole('button', { name: 'Guardar en archivo…' })).toBeDisabled()
+    await expect(dlg.getByRole('button', { name: 'Exportar proyecto', exact: true })).toBeDisabled()
     await dlg.getByLabel('Repite la contraseña').fill('clave-larga-1234')
     await stubDialogs(app, { save: out })
-    await dlg.getByRole('button', { name: 'Guardar en archivo…' }).click()
+    await dlg.getByRole('button', { name: 'Exportar proyecto', exact: true }).click()
     await expect(dlg).toContainText('cifrado)')
     expect(fs.readFileSync(out).subarray(0, 8).toString()).toBe('NXKXENC1')
 
@@ -163,10 +165,10 @@ test('portabilidad: exportar, correo opcional, importar en otra instalación, co
     const dlg = page.getByRole('dialog', { name: 'Portabilidad del conocimiento' })
     await dlg.getByRole('tab', { name: 'Importar' }).click()
     await stubDialogs(app, {})
-    await dlg.getByRole('button', { name: 'Elegir paquete…' }).click()
+    await dlg.getByRole('button', { name: 'Importar proyecto…' }).click()
     await expect(dlg).toContainText('No se eligió ningún archivo')
     await stubDialogs(app, { open: out })
-    await dlg.getByRole('button', { name: 'Elegir paquete…' }).click()
+    await dlg.getByRole('button', { name: 'Importar proyecto…' }).click()
     await dlg.getByLabel('Contraseña del paquete').fill('clave-equivocada')
     await dlg.getByRole('button', { name: 'Abrir' }).click()
     await expect(dlg.getByRole('alert')).toContainText('contraseña incorrecta')
@@ -270,13 +272,13 @@ test('portabilidad: IPC manipulado, paquete incompatible, conflicto en pantalla 
     const dlg = page.getByRole('dialog', { name: 'Portabilidad del conocimiento' })
     await dlg.getByRole('tab', { name: 'Importar' }).click()
     await stubDialogs(app, { open: bad })
-    await dlg.getByRole('button', { name: 'Elegir paquete…' }).click()
+    await dlg.getByRole('button', { name: 'Importar proyecto…' }).click()
     await expect(page.getByText(/Paquete dañado o no admitido/)).toBeVisible()
     expect(await call('personal:kx-imports')).toEqual([])
 
     // ── conflicto: dos salidas explícitas ──
     await stubDialogs(app, { open: out })
-    await dlg.getByRole('button', { name: 'Elegir paquete…' }).click()
+    await dlg.getByRole('button', { name: 'Importar proyecto…' }).click()
     await dlg.getByRole('button', { name: 'Importar', exact: true }).click()
     await expect(dlg).toContainText('1 conflictos')
     const item = dlg.locator('.asst-kx-items li', { hasText: 'centavos' }).first()

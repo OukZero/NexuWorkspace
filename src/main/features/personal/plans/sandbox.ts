@@ -1,5 +1,6 @@
 // Comprobaciones de un plan SOLO dentro de un AppContainer de Windows (Hito 12). Aquí no existe ninguna ruta que
 // ejecute código del proyecto en el equipo: si el aislamiento no está o no se puede demostrar, no se comprueba nada.
+import { trackChild } from '../../../lifecycle'
 import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
@@ -81,11 +82,12 @@ function copyProject(from: string, to: string, excluded: string[], rel = ''): vo
 
 const run = (file: string, args: string[], ok: (code: number) => boolean = (c) => c === 0): Promise<void> =>
   new Promise((resolve, reject) => {
-    execFile(file, args, { windowsHide: true, maxBuffer: 1 << 20, timeout: 600_000 }, (err, out, stderr) => {
+    const child = execFile(file, args, { windowsHide: true, maxBuffer: 1 << 20, timeout: 600_000 }, (err, out, stderr) => {
       const code = err ? Number((err as { code?: unknown }).code ?? 1) : 0
       if (ok(code)) resolve()
       else reject(new Error((stderr || out || err?.message || `código ${code}`).slice(-400)))
     })
+    trackChild(child)
   })
 
 const BUILTIN = /^(call|cd|chdir|copy|del|dir|echo|exit|if|for|mkdir|md|move|ren|rmdir|rd|set|type|ver)$/i
@@ -106,6 +108,48 @@ const remove = (dir: string): void => {
   }
 }
 
+const OWNER = 'owner.json'
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/**
+ * Recupera lo que dejó un cierre a mitad de una comprobación: la copia temporal del proyecto y su perfil de AppContainer.
+ * Solo toca entornos propios cuyo dueño ya no existe.
+ */
+export async function sweepSandboxes(resources: string, tmp = os.tmpdir()): Promise<number> {
+  const stale: { base: string; name: string }[] = []
+  for (const entry of fs.readdirSync(tmp)) {
+    if (!entry.startsWith('nexu-check-')) continue
+    const base = path.join(tmp, entry)
+    try {
+      const owner = JSON.parse(fs.readFileSync(path.join(base, OWNER), 'utf8')) as { pid: number; name: string }
+      if (!alive(owner.pid) && /^nexu\.check\.[0-9a-f]{16}$/.test(owner.name)) stale.push({ base, name: owner.name })
+    } catch {
+      /* sin dueño anotado (versiones anteriores o a medio crear): no se toca */
+    }
+  }
+  const shell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  for (const s of stale) {
+    const spec = path.join(s.base, 'spec-limpieza.json')
+    try {
+      fs.writeFileSync(spec, JSON.stringify({ action: 'delete', name: s.name }))
+      await run(shell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(resources, 'appcontainer.ps1'), '-Spec', spec])
+    } catch (e) {
+      console.error('[personal] no se pudo eliminar un contenedor antiguo:', (e as Error).message)
+      continue // se reintenta en el próximo arranque
+    }
+    remove(s.base)
+  }
+  return stale.length
+}
+
 /** `resources`: carpeta con appcontainer.ps1 y guard.cjs. */
 export function appContainerSandbox(resources: string, tmp = os.tmpdir()): CheckRunner {
   const system = process.env.SystemRoot ?? 'C:\\Windows'
@@ -118,6 +162,8 @@ export function appContainerSandbox(resources: string, tmp = os.tmpdir()): Check
     fs.writeFileSync(file, JSON.stringify(spec))
     return new Promise((resolve, reject) => {
       const c = spawn(shell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Spec', file], { windowsHide: true })
+      // borrar el contenedor es limpieza: no se registra, o el propio cierre la cortaría
+      if (spec.action !== 'delete') trackChild(c)
       let out = ''
       let err = ''
       // al morir el lanzador se cierra el job y con él todo lo que hubiera dentro
@@ -153,6 +199,8 @@ export function appContainerSandbox(resources: string, tmp = os.tmpdir()): Check
       let created = false
       try {
         fs.mkdirSync(work, { recursive: true })
+        // quién es el dueño: si la app muere a mitad, el siguiente arranque sabe qué borrar (ver sweepSandboxes)
+        fs.writeFileSync(path.join(base, OWNER), JSON.stringify({ pid: process.pid, name }))
         const sid = await call(base, { action: 'create', name })
         created = true
         if (!/^S-1-15-2-[\d-]+$/.test(sid)) return all('no se pudo crear el contenedor.')
@@ -233,8 +281,14 @@ function done(n){r.net=n;console.log('NEXU_PROBE '+JSON.stringify(r));process.ex
       } catch (e) {
         return all(`falló el aislamiento (${redact((e as Error).message).slice(0, 200)}).`)
       } finally {
-        if (created) await call(base, { action: 'delete', name }).catch((e) => console.error('[personal] no se pudo eliminar el contenedor:', (e as Error).message))
-        remove(base)
+        let gone = true
+        if (created)
+          await call(base, { action: 'delete', name }).catch((e) => {
+            gone = false
+            console.error('[personal] no se pudo eliminar el contenedor:', (e as Error).message)
+          })
+        // si no se pudo, queda solo la anotación del dueño para reintentarlo en otro arranque (la copia del proyecto se borra ya)
+        remove(gone ? base : box)
       }
     }
   }

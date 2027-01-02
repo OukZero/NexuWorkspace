@@ -1,30 +1,41 @@
 // Piezas comunes del compositor de Nexu (Hito 11): el selector de intención y lo que esa intención puede hacer AHORA.
 import { useCallback, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import type { PersonalPlanAvailability } from '../../../../shared/types'
 import { type Intent, resolveIntent } from '../../../../shared/intent'
 import { G } from '../plaza/glyphs'
 
 export const INTENTS: { id: Intent; label: string; can: string; placeholder: string }[] = [
   { id: 'ask', label: 'Preguntar', can: 'Solo lectura: explica, analiza y recomienda', placeholder: 'Pregunta lo que necesites…' },
-  { id: 'edit', label: 'Editar', can: 'Prepara un plan; tú lo apruebas y Nexu lo ejecuta en una copia aislada', placeholder: 'Describe el cambio que quieres…' },
-  { id: 'plan', label: 'Planificar', can: 'Solo el plan: no ejecuta nada', placeholder: 'Describe lo que quieres planificar…' }
+  { id: 'edit', label: 'Editar', can: 'Crea y modifica archivos de tus carpetas con escritura; no ejecuta código', placeholder: 'Describe el cambio que quieres…' },
+  { id: 'plan', label: 'Planificar', can: 'Prepara un plan; solo se ejecuta si lo apruebas', placeholder: 'Describe lo que quieres planificar…' }
 ]
+const ICON: Record<Intent, string> = { ask: 'search', edit: 'sparkle', plan: 'bullets' }
 
 export function IntentBar({ value, onChange, disabled, text }: { value: Intent; onChange: (v: Intent) => void; disabled?: boolean; text: string }): ReactNode {
   const res = resolveIntent(value, text.trim())
   const info = INTENTS.find((i) => i.id === res.intent)!
+  // teclado de un grupo de opciones: una sola parada de tabulación y flechas para cambiar
+  const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step || disabled) return
+    e.preventDefault()
+    const next = (INTENTS.findIndex((i) => i.id === value) + step + INTENTS.length) % INTENTS.length
+    onChange(INTENTS[next].id)
+    e.currentTarget.querySelectorAll('button')[next]?.focus()
+  }
   return (
     <div className="nx-intent">
-      <div className="nx-seg" role="radiogroup" aria-label="Intención">
+      <div className="nx-seg" role="radiogroup" aria-label="Modo" onKeyDown={onKey}>
         {INTENTS.map((i) => (
-          <button key={i.id} type="button" role="radio" aria-checked={value === i.id} className={`${i.id}${value === i.id ? ' on' : ''}`} title={i.can} disabled={disabled} onClick={() => onChange(i.id)}>
-            {i.label}
+          <button key={i.id} type="button" role="radio" aria-checked={value === i.id} className={`${i.id}${value === i.id ? ' on' : ''}`} title={i.can} tabIndex={value === i.id ? 0 : -1} disabled={disabled} onClick={() => onChange(i.id)}>
+            <G n={ICON[i.id]} size={12} /> {i.label}
           </button>
         ))}
       </div>
-      <span className={`nx-can ${res.intent}`} role="status">
-        <G n={res.intent === 'ask' ? 'search' : res.intent === 'edit' ? 'sparkle' : 'bullets'} size={12} /> {res.note || info.can}
+      {/* modo EFECTIVO: si el texto restringe lo elegido, aquí se ve antes de enviar */}
+      <span className={`nx-can ${res.intent}${res.note ? ' changed' : ''}`} role="status">
+        <G n={ICON[res.intent]} size={12} /> {res.note ? `Se enviará como «${info.label}». ${res.note}` : info.can}
       </span>
     </div>
   )

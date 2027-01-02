@@ -107,7 +107,7 @@ test('planificación: disponibilidad real, permiso opcional, flujo por la interf
     await page.getByRole('button', { name: 'Enviar' }).click()
     await expect(page.locator('.asst-msg.assistant:not(.live)')).toBeVisible({ timeout: 20000 })
     await page.getByLabel('Mensaje', { exact: true }).fill('cambia el saludo')
-    await intent('Editar')
+    await intent('Planificar')
     await planBtn.click()
     const card = page.locator('.plan-card').first()
     await expect(card.getByRole('status')).toHaveText('Esperando tu autorización', { timeout: 20000 })

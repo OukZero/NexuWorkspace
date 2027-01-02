@@ -80,6 +80,12 @@ const isSupabase = (): boolean => cfg.provider === 'supabase'
 const supa = (): ReturnType<typeof supabaseAuth> => supabaseAuth({ url: cfg.supabaseUrl!, key: cfg.supabaseKey! })
 const configured = (): boolean => (isSupabase() ? !!(cfg.supabaseUrl && cfg.supabaseKey) : !!(cfg.region && cfg.clientId))
 
+/** Proyecto de Supabase (clave publishable, pública por diseño: la seguridad la dan las reglas de la base). */
+export const supabaseConfig = (): { url: string; key: string } => {
+  if (!cfg.supabaseUrl) loadConfig()
+  return { url: cfg.supabaseUrl!, key: cfg.supabaseKey! }
+}
+
 /** Datos de la API de sincronización (etapa 2). */
 export const getApiUrl = (): string => cfg.apiUrl
 

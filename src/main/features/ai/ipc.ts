@@ -15,6 +15,9 @@ import { listLearning, openLesson, setLessonDone } from './learning'
 import { buildContext, expandVars, repoDirOf, taskById as findTask, withContext } from './context'
 import { addStyleRef, deleteMockup, exportMockup, getStyle, listMockups, removeStyleRef, revealMockups, saveStyle } from './mockups'
 import { personalForChat, remember as rememberReport } from '../personal/context/runtime'
+import { restrictedPreflight } from '../personal/conversations'
+import { MODE_NOTE } from '../personal/conversations/directEdit'
+import { personalEnabled } from '../personal/context/runtime'
 import * as sessions from './sessions'
 import * as skills from './skills'
 import { summarizeConversation } from './summary'
@@ -28,8 +31,13 @@ const stamp = (): string => {
 const summarizing = new Set<string>()
 
 /** Envío a una conversación de tarea con su contexto y memoria. `opts` lo usa Nexu para «Preguntar» (solo lectura). */
-export async function sendTaskMessage(convId: string, rawText: string, files?: Parameters<typeof chat.send>[2], ctx?: Parameters<typeof buildContext>[1], opts: { readOnly?: boolean; note?: string } = {}): Promise<void> {
+export async function sendTaskMessage(convId: string, rawText: string, files?: Parameters<typeof chat.send>[2], ctx?: Parameters<typeof buildContext>[1], opts: { readOnly?: boolean; edit?: boolean; mode?: 'ask' | 'edit'; note?: string } = {}): Promise<void> {
   const c = getDb().chats[convId]
+  // «Editar» necesita que el CLI confine sus herramientas: sin eso no se lanza (falla cerrado)
+  if (opts.edit) {
+    const pf = await restrictedPreflight()
+    if (!pf.ok) throw new Error(pf.reason)
+  }
   // los comandos / (p. ej. /compact) viajan sin contexto; las variables de plantilla se rellenan con los datos de la tarea
   if (c && !rawText.trimStart().startsWith('/')) {
     const task = findTask(c.taskId)
@@ -45,11 +53,21 @@ export async function sendTaskMessage(convId: string, rawText: string, files?: P
       const data = mem.used.filter((u) => u.kind === 'operational')
       const recalled = mem.used.length - data.length
       const labels = [...(preview?.labels ?? []), ...data.map((u) => `Datos de Nexu · ${u.label}`), ...(recalled ? [`Memoria personal (${recalled})`] : []), ...(mem.project && mem.used.some((u) => u.kind === 'project') ? [`Proyecto: ${mem.project.name}`] : [])]
-      chat.send(convId, text, files, { model: mem.text ? `${mem.text}\n\n${body}` : body, labels, readOnly: opts.readOnly })
+      chat.send(convId, text, files, { model: mem.text ? `${mem.text}\n\n${body}` : body, labels, readOnly: opts.readOnly, edit: opts.edit, mode: opts.mode })
       return
     }
   }
-  chat.send(convId, rawText, files, opts.readOnly ? { model: rawText, labels: [], readOnly: true } : undefined)
+  chat.send(convId, rawText, files, opts.readOnly || opts.edit ? { model: rawText, labels: [], readOnly: opts.readOnly, edit: opts.edit, mode: opts.mode } : undefined)
+}
+
+/**
+ * Con Nexu unificado el selector de la conversación manda también en las superficies que no lo muestran (chat acoplado, mini):
+ * sin «Editar» elegido no se escribe, y «Editar» significa lo mismo que en el chat (archivos, sin ejecutar nada).
+ */
+function selectorMode(convId: string, text: string): { readOnly?: boolean; edit?: boolean; mode?: 'ask' | 'edit'; note?: string } {
+  const c = getDb().chats[convId]
+  if (!c || c.kind || !personalEnabled() || text.trimStart().startsWith('/') || c.mode === 'plan') return {}
+  return c.mode === 'agent' ? { edit: true, mode: 'edit', note: MODE_NOTE.edit } : { readOnly: true, mode: 'ask', note: MODE_NOTE.ask }
 }
 
 /** Chat con la IA, contexto, notas de sesión, diseño (mockups), adjuntos, asistente, skills y uso. */
@@ -87,7 +105,7 @@ export function registerAiIpc(): void {
   api('attach:save', (convId, name, data) => attachments.saveBytes(convId, name, data))
   api('attach:preview', (p) => attachments.preview(p))
   api('chat:send', async (convId, rawText, files, ctx): Promise<true> => {
-    await sendTaskMessage(convId, rawText, files, ctx)
+    await sendTaskMessage(convId, rawText, files, ctx, selectorMode(convId, String(rawText ?? '')))
     return true // aceptado (el renderer restaura el input si la llamada falla)
   })
   api('chat:context', async (taskId, kinds) => buildContext(findTask(taskId), { kinds }))

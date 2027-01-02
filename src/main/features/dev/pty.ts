@@ -1,4 +1,5 @@
 // Terminal integrada: cada pestaña del panel es un shell real (ConPTY de Windows) en la carpeta de la tarea.
+import { trackPid, untrackPid } from '../../lifecycle'
 import { spawn } from 'child_process'
 import fs from 'fs'
 import * as nodePty from 'node-pty'
@@ -28,11 +29,13 @@ export function createPty(original: Task, cols: number, rows: number, sessionId?
     cwd: task.folder,
     env: childEnv({ TERM: 'xterm-256color', COLORTERM: 'truecolor' })
   })
+  trackPid(proc.pid)
   const id = `pty${++seq}`
   sessions.set(id, { proc, taskId: task.id })
   proc.onData((data) => emit('pty:data', { id, data }))
   proc.onExit(({ exitCode }) => {
     sessions.delete(id)
+    untrackPid(proc.pid)
     emit('pty:exit', { id, code: exitCode })
   })
   // retomar la conversación de Claude de la tarea, con los mismos grupos de carpetas

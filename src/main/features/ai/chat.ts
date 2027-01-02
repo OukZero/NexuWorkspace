@@ -1,4 +1,5 @@
 // Conversaciones con Claude: cada una ejecuta `claude -p` (stream-json) en la carpeta de su tarea y reanuda su propia sesión.
+import { trackChild } from '../../lifecycle'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -22,6 +23,10 @@ import { ensureTimer } from '../time/timer'
 import { emit, getMain, showWin } from '../../windows'
 import { diagramNote } from './diagrams'
 import { tasksRepo } from '../../data/repos'
+import { RESTRICTION_FLAGS, READ_TOOLS } from '../personal/conversations/engine'
+import { EDIT_BLOCKED, type EditSession, WRITE_TOOLS, createEditSession } from '../personal/conversations/directEdit'
+import { sensitiveFileDeny, whyForbidden, getGuardEnv } from '../personal/conversations/guard'
+import { taskFolders } from '../tasks/groups'
 
 const MAX_ACTIVITY = 300
 const HUNK_MAX = 4000
@@ -39,6 +44,7 @@ const sysMsg = (text: string): ChatMessage => ({
 
 const procs = new Map<string, ChildProcess>() // id de conversación -> proceso
 const asking = new Map<string, Map<string, Record<string, unknown>>>() // id de conversación -> (id de solicitud -> entrada de la herramienta)
+const editing = new Map<string, EditSession>() // turnos de Nexu «Editar» en curso
 
 // ---------- permisos interactivos (control_request de Claude Code) ----------
 interface ControlEvent {
@@ -76,13 +82,21 @@ function onControl(convId: string, child: ChildProcess, ev: ControlEvent): void 
   if (tool === 'AskUserQuestion' || tool === 'ExitPlanMode') {
     return reply(child, id, { behavior: 'deny', message: 'Esta herramienta no está disponible en este chat. Haz la pregunta o presenta el plan como texto normal.' })
   }
+  const edit = editing.get(convId)
+  if (edit) {
+    // «Editar»: la app decide cada escritura; solo se pregunta al reemplazar entero un archivo que ya existe
+    const v = edit.decide(tool, input)
+    if (v.kind === 'deny') return reply(child, id, { behavior: 'deny', message: v.reason })
+    if (v.kind === 'allow') return allowWrite(edit, child, id, v, input)
+  }
   const command = tool === 'Bash' && typeof input['command'] === 'string' ? (input['command'] as string) : undefined
   // ya permitido en Ajustes (p. ej. con «Permitir siempre» durante esta misma respuesta)
   if (command !== undefined && isAllowed(command)) return reply(child, id, { behavior: 'allow', updatedInput: input })
 
   const rule = command !== undefined ? ruleFor(command) : undefined
   const pending = (chat.pending ??= [])
-  pending.push({ id, tool, target: targetOf(tool, input), ...(r.description ? { description: clip(r.description, 300) } : {}), ...(rule ? { rule } : {}), ts: Date.now() })
+  const why = edit ? 'Reemplaza por completo un archivo que ya existe (se guarda una copia).' : r.description
+  pending.push({ id, tool, target: targetOf(tool, input), ...(why ? { description: clip(why, 300) } : {}), ...(rule ? { rule } : {}), ts: Date.now() })
   let m = asking.get(convId)
   if (!m) asking.set(convId, (m = new Map()))
   m.set(id, input)
@@ -91,6 +105,17 @@ function onControl(convId: string, child: ChildProcess, ev: ControlEvent): void 
   notify({ kind: 'permission', title: 'Claude pide permiso', body: clip(targetOf(tool, input), 140), goto: `chat:${convId}`, os: unfocused, flash: unfocused, tg: false })
   const req = pending[pending.length - 1]
   permissionListener?.(convId, req, tasksRepo.find(chat.taskId)?.title ?? 'Tarea')
+}
+
+function allowWrite(edit: EditSession, child: ChildProcess, id: string, v: ReturnType<EditSession['decide']>, input: Record<string, unknown>): void {
+  try {
+    edit.allow(v)
+  } catch (e) {
+    const message = `No se pudo guardar la copia previa de «${v.file}»: no se modifica (${e instanceof Error ? e.message : e}).`
+    edit.reject(v, message)
+    return reply(child, id, { behavior: 'deny', message })
+  }
+  reply(child, id, { behavior: 'allow', updatedInput: input })
 }
 
 type PermissionListener = (convId: string, req: PermissionRequest, taskTitle: string) => void
@@ -109,8 +134,15 @@ export function permit(convId: string, id: string, choice: PermissionChoice): vo
   if (!child || !input || !req) throw new Error('Esta solicitud ya no está pendiente.')
   asking.get(convId)?.delete(id)
   chat.pending = chat.pending?.filter((p) => p.id !== id)
+  const edit = editing.get(convId)
   if (choice === 'deny') {
+    if (edit && WRITE_TOOLS.includes(req.tool)) edit.reject(edit.decide(req.tool, input), `No autorizaste reemplazar «${req.target}».`)
     reply(child, id, { behavior: 'deny', message: 'El usuario rechazó esta acción. No la reintentes; pregunta cómo continuar.' })
+  } else if (edit) {
+    // se decide otra vez: el archivo o el permiso pudieron cambiar mientras esperaba
+    const v = edit.decide(req.tool, input)
+    if (v.kind === 'deny') reply(child, id, { behavior: 'deny', message: v.reason })
+    else allowWrite(edit, child, id, v, input)
   } else {
     if (choice === 'always' && req.rule) allowForever(req.rule)
     reply(child, id, { behavior: 'allow', updatedInput: input })
@@ -595,6 +627,20 @@ export interface SendExtra {
   labels: string[]
   /** Nexu «Preguntar»: este turno no puede editar archivos ni ejecutar comandos. */
   readOnly?: boolean
+  /** Nexu «Editar»: crea y modifica archivos en las carpetas con escritura; no ejecuta nada. */
+  edit?: boolean
+  /** Modo efectivo de este mensaje, para el historial. */
+  mode?: ChatMessage['mode']
+}
+
+/** Carpetas donde «Editar» puede escribir en esta tarea; lanza con el motivo si no hay ninguna. */
+function editRoots(found: Task): ReturnType<typeof taskFolders> {
+  const roots = taskFolders(found).filter((f) => fs.existsSync(f.path))
+  const writable = roots.filter((f) => f.access === 'write')
+  const blocked = writable.flatMap((f) => (whyForbidden(f.path, getGuardEnv()) ? [f.path] : []))
+  if (writable.length && blocked.length === writable.length) throw new Error(`Estás en «Editar», pero «${blocked[0]}» es una ubicación protegida (datos de aplicaciones, claves o sistema) y ahí no se escribe. Mueve el proyecto a otra carpeta.`)
+  if (!writable.length) throw new Error('Estás en «Editar», pero esta tarea no tiene ninguna carpeta con permiso de escritura: añádela en «Editar tarea» (carpeta, entorno o grupo de carpetas).')
+  return roots.map((f) => (whyForbidden(f.path, getGuardEnv()) ? { ...f, access: 'read' as const } : f))
 }
 
 export function send(convId: string, rawText: string, rawFiles?: Attachment[], extra?: SendExtra): void {
@@ -622,7 +668,14 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
   if (!chat.messages.some((m) => m.role === 'user') && !text.startsWith('/')) {
     chat.title = clip((text || files[0].name).replace(/\s+/g, ' '), 28)
   }
-  chat.messages.push({ role: 'user', text, ts: Date.now(), ...(files.length ? { attachments: files } : {}), ...(extra?.labels.length ? { context: extra.labels } : {}) })
+  // se comprueba ANTES de guardar el mensaje: si no se puede editar con seguridad, no queda rastro a medias
+  let writeRoots: ReturnType<typeof taskFolders> | null = null
+  if (extra?.edit) {
+    if ((chat.provider ?? 'claude') !== 'claude') throw new Error('«Editar» directo solo está disponible con Claude, que permite limitar cada escritura. Con este proveedor usa «Planificar».')
+    if (chat.worktree || chat.kind) throw new Error('Esta conversación no admite «Editar» directo.')
+    writeRoots = editRoots(found)
+  }
+  chat.messages.push({ role: 'user', ...(extra?.mode ? { mode: extra.mode } : {}), text, ts: Date.now(), ...(files.length ? { attachments: files } : {}), ...(extra?.labels.length ? { context: extra.labels } : {}) })
   const modelText = extra?.model ?? text
   chat.running = true
   chat.gotResult = false
@@ -683,7 +736,7 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     })
     chat.sessionId = inv.sessionId
     usageFile = inv.usageFile
-    child = spawn(inv.file, inv.argv, { cwd: task.folder, windowsHide: true, env: childEnv() })
+    child = trackChild(spawn(inv.file, inv.argv, { cwd: task.folder, windowsHide: true, env: childEnv() }))
     child.stdin?.on('error', () => {})
     child.stdin?.end()
     onLine = (line) => handleCopilot(convId, task.folder, JSON.parse(line) as CopilotEvent)
@@ -697,7 +750,7 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     const note = resume ? '' : [groupNote(task), prof?.instructions, dNote(chat, convId)].filter(Boolean).join('\n\n')
     if (note) prompt = `[Contexto de carpetas]\n${note}\n\n[Pedido]\n${prompt}`
     // sin modelo elegido se usa uno concreto: el «auto» del CLI no devuelve respuesta con clave de API
-    child = spawn(`${db.settings.geminiCmd.trim() || 'gemini'} ${geminiArgs({ sessionId: sid, resume, model: useModel || 'gemini-3-flash-preview', readOnly, agent: !askOnly && chat.mode === 'agent' }).join(' ')}`, { shell: true, cwd: task.folder, windowsHide: true })
+    child = trackChild(spawn(`${db.settings.geminiCmd.trim() || 'gemini'} ${geminiArgs({ sessionId: sid, resume, model: useModel || 'gemini-3-flash-preview', readOnly, agent: !askOnly && chat.mode === 'agent' }).join(' ')}`, { shell: true, cwd: task.folder, windowsHide: true }))
     child.stdin?.on('error', () => {})
     child.stdin?.end(prompt)
     // el texto llega en fragmentos (delta) o completo; los fragmentos se acumulan y se guardan al terminar
@@ -745,21 +798,25 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     // modo del chat: «agent» actúa sin preguntar; «ask» pregunta antes de editar o ejecutar; sin elegir, manda la política de Ajustes
     const mode: ChatMode | undefined = askOnly ? undefined : chat.mode
     // «plan»: Claude investiga en solo lectura y responde con un plan, sin editar ni ejecutar
-    args.push('--permission-mode', askOnly ? 'default' : mode === 'plan' ? 'plan' : mode === 'ask' ? 'default' : 'acceptEdits')
+    if (writeRoots) args.push(...RESTRICTION_FLAGS)
+    args.push('--permission-mode', askOnly || writeRoots ? 'default' : mode === 'plan' ? 'plan' : mode === 'ask' ? 'default' : 'acceptEdits')
     // aprobación interactiva: lo que no esté permitido ni bloqueado llega como control_request y lo contesta la interfaz
-    interactive = !askOnly && (mode ? mode === 'ask' : db.settings.commandPolicy === 'ask')
+    // «Editar»: ninguna escritura queda preaprobada; todas llegan como control_request y las decide la app
+    interactive = !!writeRoots || (!askOnly && (mode ? mode === 'ask' : db.settings.commandPolicy === 'ask'))
+    if (writeRoots) editing.set(convId, createEditSession({ cwd: task.folder, roots: writeRoots, backupDir: path.join(app.getPath('userData'), 'edit-backups', convId.replace(/[^\w-]/g, ''), String(msgTs)) }))
     if (interactive) args.push('--permission-prompt-tool', 'stdio')
     if (chat.sessionId) args.push('--resume', chat.sessionId)
     if (useModel) args.push('--model', useModel)
     if (db.settings.autocompactTokens >= 100_000) args.push('--autocompact', String(db.settings.autocompactTokens))
     // comandos de shell permitidos (Ajustes); el bloqueo fijo va junto con la denegación de edición de las carpetas de solo lectura
-    const allow = askOnly ? [] : claudeAllow(mode === 'agent')
+    const allow = writeRoots ? [...READ_TOOLS] : askOnly ? [] : claudeAllow(mode === 'agent')
     // Diseño: consultar la web para referencias (marca, colores, estructura). Un solo --allowedTools con todo.
-    if (chat.kind === 'design' || db.settings.claudeWeb !== false) allow.push('WebFetch', 'WebSearch')
+    if (!writeRoots && (chat.kind === 'design' || db.settings.claudeWeb !== false)) allow.push('WebFetch', 'WebSearch')
     if (allow.length) args.push('--allowedTools', ...allow.map((r) => `"${r}"`))
     // grupos de carpetas: acceso de lectura/escritura (--add-dir) y solo lectura (regla de denegación de edición)
     // la revisión es de solo lectura: no puede editar ni crear archivos
-    const access = groupAccess(task, readOnly ? [...claudeDeny(), 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', ...(askOnly ? ['Bash'] : [])] : claudeDeny())
+    const blocked = writeRoots ? [...EDIT_BLOCKED, ...sensitiveFileDeny()] : readOnly ? ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', ...(askOnly ? ['Bash', 'PowerShell'] : [])] : []
+    const access = groupAccess(task, [...claudeDeny(), ...blocked])
     args.push(...access.args)
     if (files.length) args.push('--add-dir', `"${attachRoot()}"`) // para que Claude pueda leer los adjuntos no gráficos
     // pestaña Diseño: acceso a la carpeta de mockups de la tarea e instrucciones de diseño como parte del system prompt
@@ -779,7 +836,7 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     if (access.skipped.length) {
       chat.messages.push({ role: 'system', text: `Carpetas omitidas (no existen o no se pudo garantizar solo lectura): ${access.skipped.join(', ')}`, ts: Date.now() })
     }
-    child = spawn(`${db.settings.claudeCmd} ${args.join(' ')}`, { shell: true, cwd: task.folder, windowsHide: true })
+    child = trackChild(spawn(`${db.settings.claudeCmd} ${args.join(' ')}`, { shell: true, cwd: task.folder, windowsHide: true }))
     child.stdin?.on('error', () => {})
     // Diseño: las imágenes adjuntas se copian junto a los mockups y se le indica a Claude cómo referenciarlas
     let promptText = modelText
@@ -795,6 +852,9 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
       const ev = JSON.parse(line) as StreamEvent & ControlEvent
       if (ev.type === 'control_request' || ev.type === 'control_cancel_request') return onControl(convId, child, ev)
       if (ev.type === 'result' && interactive) child.stdin?.end()
+      // lo que queda fuera de las carpetas lo rechaza el propio CLI sin preguntar: se anota aquí para explicarlo al final
+      const edit = editing.get(convId)
+      if (edit && ev.type === 'assistant') for (const b of (ev as { message?: { content?: Array<{ type?: string; name?: string; input?: Record<string, unknown> }> } }).message?.content ?? []) if (b.type === 'tool_use' && b.name && WRITE_TOOLS.includes(b.name)) edit.decide(b.name, b.input ?? {})
       handle(convId, task.folder, ev)
     }
   }
@@ -824,6 +884,8 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     asking.delete(convId)
     delete chat.pending
     chat.running = false
+    const edit = editing.get(convId)
+    editing.delete(convId)
     for (const a of chat.activity) if (a.status === 'running') a.status = chat.cancelled ? 'error' : 'ok'
     if (provider === 'copilot') {
       const u = readUsage(usageFile)
@@ -851,6 +913,8 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
       const last = chat.messages[chat.messages.length - 1]
       if (last?.role === 'system' && last.ts >= runStart) failed = last.text // Claude respondió con un error (p. ej. sesión vencida)
     }
+    // resumen comprobado en disco (también si se canceló: lo ya escrito sigue ahí)
+    if (edit) chat.messages.push({ role: 'system', text: edit.report(), ts: Date.now() })
     const wasCancelled = chat.cancelled
     chat.cancelled = false
     commit()

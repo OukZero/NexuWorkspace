@@ -15,9 +15,10 @@ import { buildExecPrompt, buildFixPrompt, buildPlanPrompt, extractJson, parseNee
 import { ASSURANCE, type Provider, type Runner } from './provider'
 import { RISK_LABEL, assessRisk } from './risk'
 import { type PlanRow, type PlanStore, createPlanStore, planHash } from './store'
-import { type Work, applyPatch, changedSince, collect, createWork, fullPatch, inspectRepo, isOurs, removeWork } from './worktree'
+import { type Work, applyPatch, applyPlain, changedSince, collect, createPlainWork, createWork, fullPatch, inspectRepo, isOurs, isPlainFolder, removeWork } from './worktree'
 import { gitx } from './gitx'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { redact } from '../../memory/redact'
 
@@ -37,6 +38,8 @@ export interface PlanDeps {
   preflight: () => Promise<{ ok: true } | { ok: false; reason: string }>
   emit: (ev: PersonalRunEvent) => void
   planTimeoutMs?: number
+  /** Dónde la app arma la copia de una carpeta sin Git. */
+  plainDir?: string
   execTimeoutMs?: number
   checkTimeoutMs?: number
   /** Ejecutor AISLADO de comprobaciones. Sin él no se ejecuta ninguna: nunca hay alternativa en el equipo. */
@@ -230,8 +233,9 @@ export function createPlanService(d: PlanDeps) {
       setState(id, state, { error, work: keep ? row.work : null })
     }
     try {
-      work = await createWork(auth.root, id)
-      store.patch(id, { work: { dir: work.dir, branch: work.branch, base: work.base, repo: work.repo, baseSha: work.baseSha } })
+      const plain = await isPlainFolder(auth.root)
+      work = plain ? await createPlainWork(auth.root, id, d.plainDir ?? path.join(os.tmpdir(), 'nexu-copias')) : await createWork(auth.root, id)
+      store.patch(id, { work: { dir: work.dir, branch: work.branch, base: work.base, repo: work.repo, baseSha: work.baseSha, ...(work.plain ? { plain: work.plain } : {}) } })
       store.event(id, 'worktree', work.branch)
       const deny = [...sensitiveFileDeny(), ...auth.excludedRel.flatMap((rel) => (['Edit', 'Read'] as const).map((t) => denyPattern(`${work!.dir}/${rel}`, t)).filter((p): p is string => !!p))]
       const provide = (prompt: string) =>
@@ -354,14 +358,20 @@ export function createPlanService(d: PlanDeps) {
     const auth = d.pi.authorizeForConversation(r.convId, r.projectId)
     if (auth.access !== 'write') throw new Error('Para aplicar, el proyecto y la conversación necesitan permiso de escritura.')
     if (risk(r, auth).blocked.length) throw new Error('Los cambios tocan rutas excluidas o prohibidas.')
-    const repo = await inspectRepo(auth.root)
-    if (!repo.ok) throw new Error(repo.reason)
-    if (repo.head !== r.work.base) throw new Error('El proyecto avanzó (HEAD cambió) desde que se ejecutó el plan: no se aplica para no pisar cambios. Descarta y vuelve a planificar.')
-    const moved = await changedSince(auth.root, r.work.baseSha, r.result.changed.map((c) => c.path))
+    const plain = r.work.plain
+    if (plain) {
+      if (path.resolve(plain) !== path.resolve(auth.root)) throw new Error('La carpeta del proyecto cambió desde que se ejecutó el plan. Descarta y vuelve a planificar.')
+    } else {
+      const repo = await inspectRepo(auth.root)
+      if (!repo.ok) throw new Error(repo.reason)
+      if (repo.head !== r.work.base) throw new Error('El proyecto avanzó (HEAD cambió) desde que se ejecutó el plan: no se aplica para no pisar cambios. Descarta y vuelve a planificar.')
+    }
+    const moved = await changedSince(auth.root, r.work.baseSha, r.result.changed.map((c) => c.path), plain ? r.work.repo : auth.root)
     if (moved.length) throw new Error(`Estos archivos cambiaron en tu proyecto después de ejecutar el plan: ${moved.slice(0, 4).join(', ')}. No se aplica para no pisar tu trabajo: descarta y vuelve a planificar.`)
     const { patch, diffHash } = await fullPatch(r.work)
     if (diffHash !== r.result.diffHash) throw new Error('El diff de la copia aislada ya no coincide con el revisado.')
-    await applyPatch(r.work, patch)
+    if (plain) applyPlain(r.work, r.result.changed)
+    else await applyPatch(r.work, patch)
     store.event(r.id, 'applied', `archivos=${r.result.stat.files}`)
     await removeWork(r.work)
     return view(store.patch(r.id, { work: null, result: { ...r.result, applied: true } }))
@@ -501,8 +511,10 @@ export function createPlanService(d: PlanDeps) {
         const pre = await d.preflight()
         if (!pre.ok) throw new Error(pre.reason)
       }
-      const repo = await inspectRepo(auth.root)
-      if (!repo.ok) throw new Error(repo.reason)
+      if (!(await isPlainFolder(auth.root))) {
+        const repo = await inspectRepo(auth.root)
+        if (!repo.ok) throw new Error(repo.reason)
+      }
       if (jobs.has(r.id) || busyProjects.has(r.projectId) || need(r.id).state !== 'approved') throw new Error('El plan ya se está ejecutando.')
       busyProjects.add(r.projectId)
       store.event(r.id, 'execute', `proveedor=${r.provider} garantía=${ASSURANCE[r.provider]}`)

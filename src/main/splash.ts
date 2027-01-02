@@ -6,7 +6,10 @@ let splash: BrowserWindow | null = null
 let guard: NodeJS.Timeout | null = null
 let loadedAt = 0
 let pending: (() => void) | null = null
-const MIN_VISIBLE_MS = 900 // una vez dibujada, se deja ver un instante para que se note la animación
+// Solo se retiene cuando hay algo que leer («Actualizado a la versión X»). En un arranque normal la ventana principal
+// se muestra en cuanto está lista: antes la espera fija la retrasaba ~0,6 s.
+const READ_MS = 900
+let minVisible = 0
 
 const logoPath = path.join(__dirname, '../../resources/icon.png')
 
@@ -77,6 +80,7 @@ export function showSplash(): void {
 }
 
 function openWindow(status: string): void {
+    minVisible = status ? READ_MS : 0
   {
     const wa = screen.getPrimaryDisplay().workArea
     const w = 360
@@ -122,7 +126,7 @@ function tryClose(): void {
   if (!pending) return
   if (!splash || splash.isDestroyed()) return finish()
   if (!loadedAt) return // todavía no se dibujó: se reintenta al terminar de cargar
-  const wait = MIN_VISIBLE_MS - (Date.now() - loadedAt)
+  const wait = minVisible - (Date.now() - loadedAt)
   if (wait > 0) setTimeout(tryClose, wait)
   else finish()
 }

@@ -211,7 +211,7 @@ const editJson = (name, fn) => (files) => { const v = JSON.parse(files.get(name)
       [Buffer.from('esto no es un zip, claramente'), /ZIP/],
       [fullZip.subarray(0, fullZip.length - 50), /ZIP|truncado|incompleto/],
       [forge(fullZip, editJson('manifest.json', (m) => { m.schemaVersion = 99 })), /incompatible/],
-      [forge(fullZip, editJson('manifest.json', (m) => { m.minReaderVersion = 2 })), /incompatible/],
+      [forge(fullZip, editJson('manifest.json', (m) => { m.minReaderVersion = 3 })), /incompatible/],
       [forge(fullZip, editJson('manifest.json', (m) => { m.format = 'otro' })), /formato/],
       [forge(fullZip, (f) => f.set('manifest.json', Buffer.from('{'))), /JSON/]
     ]) assert.throws(() => Bsvc.open(zip, 'x.zip'), re)
