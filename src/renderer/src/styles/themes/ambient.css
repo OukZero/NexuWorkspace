@@ -22,23 +22,8 @@
 .companion.dragging .cmp-char { cursor: grabbing; transition: none; }
 
 /* ---------- menú a la derecha: barra escondida que aparece al acercar el mouse ---------- */
-html[data-dock="right"] body .navrail {
-  position: fixed; top: 0; right: 0; bottom: 0; left: auto; z-index: 60;
-  width: 264px; align-items: stretch; padding: 16px 12px; gap: 4px; overflow-y: auto;
-  border-radius: 18px 0 0 18px; clip-path: none;
-  transform: translateX(calc(100% - 7px)); transition: transform .28s cubic-bezier(.22, 1, .36, 1);
-}
 /* colores: solo si el tema no define los suyos (los temas de cristal usan texto claro sobre su propio fondo; forzar otro fondo dejaba los iconos invisibles) */
-:where(html[data-dock="right"]) .navrail { background: linear-gradient(180deg, var(--panel) 0%, var(--bg) 100%); box-shadow: -12px 0 30px #0005; }
-html[data-dock="right"] body .navrail { border-right: 0; border-left: 1px solid var(--line); box-shadow: -12px 0 30px #0005; }
-html[data-dock="right"][data-preset="aqua"] .navrail, html[data-dock="right"][data-preset="rubi"] .navrail, html[data-dock="right"][data-preset="lavanda"] .navrail { border-left-color: rgba(255, 255, 255, .25); }
 /* franja invisible a la izquierda para que sea fácil acertarle con el mouse */
-html[data-dock="right"] .navrail::before { content: ""; position: fixed; top: 0; bottom: 0; right: 0; width: 12px; }
-html[data-dock="right"] .navrail:hover, html[data-dock="right"] .navrail:focus-within, html[data-dock="right"] .navrail:has([aria-expanded="true"]) { transform: none; }
-html[data-dock="right"] .navrail .tn-t { display: inline !important; max-width: none; opacity: 1; }
-html[data-dock="right"] .navrail .tn-fold { display: none; }
-html[data-dock="right"] .navrail .tn-i { padding: 0 14px; justify-content: flex-start; }
-html[data-dock="right"] .tn-quick { display: flex; flex-direction: column; gap: 6px; }
 .dkc { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); font-size: 12px; }
 .dkc select { width: 100%; font-size: 12px; }
 .dkc-log { max-height: 240px; min-height: 90px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
@@ -49,7 +34,6 @@ html[data-dock="right"] .tn-quick { display: flex; flex-direction: column; gap: 
 .dkc form { display: flex; gap: 6px; }
 .dkc form input { flex: 1; min-width: 0; font-size: 12px; }
 .dkc-empty { color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { html[data-dock="right"] body .navrail { transition: none; } }
 .cmp-char { background: none; border: 0; padding: 0; cursor: pointer; transform: translateX(var(--lean)) rotate(var(--tilt)); transition: transform .35s cubic-bezier(.22, 1, .36, 1); filter: drop-shadow(0 8px 14px #0006); }
 .companion.hop .cmp-char { animation: cmp-hop .8s cubic-bezier(.22, 1, .36, 1); }
 .cmp-bubble { max-width: 230px; padding: 8px 11px; border-radius: 12px; font-size: 12.5px; line-height: 1.35; background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 10px 30px -10px #000a; animation: cmp-in .25s cubic-bezier(.22, 1, .36, 1); }

@@ -2,7 +2,6 @@
 // Todo vive en un solo objeto `Appearance`: tema (día/noche/estilos/colores propios), acento, tipografía, forma,
 // movimiento, burbujas del chat, resaltado de código, tema por horario, menú lateral y color por proyecto.
 import { useSyncExternalStore } from 'react'
-import { moduleOn } from './modes'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type Density = 'comfortable' | 'compact'
@@ -26,6 +25,13 @@ export const ACCENTS: Record<string, [string, string]> = {
   naranja: ['#ff9a5a', '#d4560a']
 }
 
+/** Fondos decorativos del menú lateral (se pintan en nav-art.css). */
+export const NAV_ARTS = [
+  ['tema', 'Del tema'], ['luces', 'Luces'], ['ondas', 'Ondas'], ['montanas', 'Montañas'], ['red', 'Red de nodos'],
+  ['prisma', 'Prisma'], ['cuadricula', 'Cuadrícula'], ['burbujas', 'Burbujas'], ['ninguno', 'Sin fondo']
+] as const
+export type NavArt = (typeof NAV_ARTS)[number][0]
+
 /** Estilos completos (paleta + fondo decorativo). 'clasico' usa solo el tema día/noche. */
 export interface Preset {
   label: string
@@ -37,6 +43,8 @@ export interface Preset {
   deco: string
   /** Acento propio del estilo (se usa cuando el acento está en «Del tema»). */
   accent?: [string, string]
+  /** Dibujo de fondo del menú lateral cuando está en «Del tema». */
+  art?: Exclude<NavArt, 'tema'>
   /** Tonos hermanos propios [--accent2, --accent3] (por defecto se derivan del acento girando el tono). */
   sibs?: [string, string]
 }
@@ -167,6 +175,14 @@ export const PRESETS: Record<string, Preset> = {
     ['#ff4d6d', '#ffe29a']
   ),
   // ---- Variantes Aurora (misma estructura y efectos; cambian tono, barra lateral y botones en aurora.css) ----
+  // los colores del icono: azul eléctrico a violeta sobre azul noche
+  auroranexu: aurora(
+    'Nexu Azul',
+    'dark',
+    { bg: '#040a22', panel: '#0b1438', panel2: '#132052', line: '#213577', text: '#eef4ff', muted: '#8ea0c9', user: '#173a8f', code: '#030718', over: '#0e1943' },
+    ['#3d8dff', '#1b5df0'],
+    ['#4cc9ff', '#8b5cf6']
+  ),
   auroraoceano: aurora(
     'Aurora Océano',
     'dark',
@@ -201,7 +217,98 @@ export const PRESETS: Record<string, Preset> = {
     { bg: '#eaf5f2', panel: '#ffffff', panel2: '#dcece8', line: '#c9dfd9', text: '#10231f', muted: '#56726b', user: '#cdeee4', code: '#dcece8', over: '#e5f2ee' },
     ['#1fb58a', '#0e7f67'],
     ['#2a8fd6', '#e0478e']
-  )
+  ),
+  // ---- multicolor y paletas nuevas: cada una trae su fondo de menú ----
+  auroraprisma: {
+    ...aurora(
+      'Prisma multicolor',
+      'dark',
+      { bg: '#0c0718', panel: '#160e28', panel2: '#21163a', line: '#34235a', text: '#f7f2ff', muted: '#a596c4', user: '#43246e', code: '#080412', over: '#1b1131' },
+      ['#ff5fa2', '#d92f7c'],
+      ['#ffb020', '#28d7ff']
+    ),
+    art: 'prisma'
+  },
+  aurorasynth: {
+    ...aurora(
+      'Synthwave',
+      'dark',
+      { bg: '#12041f', panel: '#1d0a31', panel2: '#2a1045', line: '#451a6a', text: '#fbeaff', muted: '#b48ccb', user: '#55157a', code: '#0b0214', over: '#240d3b' },
+      ['#ff3df2', '#b815ad'],
+      ['#00e5ff', '#ffd166']
+    ),
+    art: 'cuadricula'
+  },
+  auroratropical: {
+    ...aurora(
+      'Tropical',
+      'dark',
+      { bg: '#04151a', panel: '#0a2229', panel2: '#0f3038', line: '#18464f', text: '#e9fffb', muted: '#86b5b4', user: '#0f4b52', code: '#020c10', over: '#0c2931' },
+      ['#00d1b2', '#00867a'],
+      ['#ff8a3d', '#ff4f9a']
+    ),
+    art: 'ondas'
+  },
+  aurorarubi: {
+    ...aurora(
+      'Rubí',
+      'dark',
+      { bg: '#16060a', panel: '#220b11', panel2: '#301119', line: '#4c1b27', text: '#fff0f1', muted: '#c2929a', user: '#5c1724', code: '#0e0306', over: '#290e15' },
+      ['#ff4d5e', '#d01f33'],
+      ['#ff9e57', '#c86bff']
+    ),
+    art: 'montanas'
+  },
+  auroraoro: {
+    ...aurora(
+      'Oro negro',
+      'dark',
+      { bg: '#0d0b07', panel: '#17130c', panel2: '#221c11', line: '#3a2f1b', text: '#fbf5e7', muted: '#ad9f7f', user: '#4a3a14', code: '#080603', over: '#1c170e' },
+      ['#f2bc3d', '#8f6400'],
+      ['#ff7a45', '#ffe08a']
+    ),
+    art: 'red'
+  },
+  auroralima: {
+    ...aurora(
+      'Carbón lima',
+      'dark',
+      { bg: '#0b0e0c', panel: '#131815', panel2: '#1b221e', line: '#2c3831', text: '#f0f7ee', muted: '#93a396', user: '#2c4418', code: '#070908', over: '#171d19' },
+      ['#a6e22e', '#527a00'],
+      ['#2ee6c5', '#f5e663']
+    ),
+    art: 'burbujas'
+  },
+  auroracafe: {
+    ...aurora(
+      'Café',
+      'dark',
+      { bg: '#140f0c', panel: '#1f1814', panel2: '#2a211b', line: '#43352b', text: '#f8efe7', muted: '#b09c8c', user: '#4d3426', code: '#0d0908', over: '#251c17' },
+      ['#d99a6c', '#995a2e'],
+      ['#e8c39e', '#c4664e']
+    ),
+    art: 'ondas'
+  },
+  auroraconfeti: {
+    ...aurora(
+      'Confeti',
+      'light',
+      { bg: '#f7f4ff', panel: '#ffffff', panel2: '#eee8fd', line: '#ddd3f5', text: '#1b1330', muted: '#6a5f86', user: '#e6dcff', code: '#eee8fd', over: '#f2edfd' },
+      ['#9d7bff', '#6a35e8'],
+      ['#e8457a', '#00967f']
+    ),
+    art: 'burbujas'
+  },
+  auroradurazno: {
+    ...aurora(
+      'Durazno',
+      'light',
+      { bg: '#fff4ee', panel: '#ffffff', panel2: '#ffe9de', line: '#f5d5c5', text: '#2c1710', muted: '#83635a', user: '#ffddcd', code: '#ffe9de', over: '#ffefe7' },
+      ['#ff8a5c', '#c2471c'],
+      ['#d6336c', '#a86b00']
+    ),
+    art: 'montanas'
+  }
 }
 const PRESET_VARS = Object.keys(PRESETS.shutoki.vars)
 
@@ -308,8 +415,7 @@ export interface SavedTheme {
   look: Look
 }
 
-export const TILE_COLORS = ['auto', 'acento', 'violeta', 'azul', 'coral', 'ambar', 'rosa', 'grafito'] as const
-export type TileColor = (typeof TILE_COLORS)[number]
+
 
 export interface Appearance extends Look {
   density: Density
@@ -320,7 +426,6 @@ export interface Appearance extends Look {
   /** Estilos que usa el botón día / noche ('' = clásico del modo). */
   dayPreset: string
   nightPreset: string
-  nav: { order: string[]; hidden: string[]; pinned: string[] }
   /** Color por proyecto ('p:Nombre') o cliente ('c:Nombre'). */
   colors: Record<string, string>
   bgDim: number
@@ -357,39 +462,27 @@ export interface Appearance extends Look {
   companionCorner: 'br' | 'bl'
   /** Estilo de dibujo de personajes y robots. */
   charStyle: CharStyle
-  /** Menú: lateral a la izquierda (normal), barra derecha que se esconde o barra superior. */
-  dock: 'left' | 'right' | 'top' | 'v2'
-  /** Vista del inicio V2: foco protagonista, mosaico (bento) o agenda del día. */
-  homeLayout: 'foco' | 'bento' | 'agenda'
-  /** Color del recuadro grande del mosaico: «auto» = complementario del acento para que no se pierda en el tema. */
-  tileColor: TileColor
-  /** Barra superior: con el nombre de cada módulo o solo iconos (con tooltip). */
-  topLabels: boolean
-  /** Barra superior: oscura fija (como la maqueta), del color del tema o con el degradado de acento. */
-  topStyle: 'oscura' | 'tema' | 'acento'
-  /** Chat compacto dentro de la barra escondida (alternativa a la ventana flotante). */
-  dockChat: boolean
+  /** Fondo decorativo del menú lateral. */
+  navArt: NavArt
   /** Última posición del acompañante si se arrastró (px desde arriba-izquierda). */
   companionPos: { x: number; y: number } | null
   saved: SavedTheme[]
 }
 
 const DEFAULT_LOOK: Look = {
-  mode: 'system', preset: 'aurora', custom: DEFAULT_CUSTOM, accent: 'auto', uiFont: '', codeFont: '', lineHeight: 145,
+  mode: 'system', preset: 'auroranexu', custom: DEFAULT_CUSTOM, accent: 'auto', uiFont: '', codeFont: '', lineHeight: 145,
   radius: 'soft', shadow: 1, bubbles: 'solid', syntax: 'auto'
 }
-/** Secciones fijas en la barra superior por defecto; el resto va en el botón «+». */
-export const DEFAULT_PINNED = ['modules', 'today', 'guide', 'board', 'chat', 'hours', 'notes', 'meetings', 'groups', 'social']
 
 export const DEFAULT_APPEARANCE: Appearance = {
   ...DEFAULT_LOOK,
   density: 'comfortable', fontScale: 100, motion: true, confetti: true,
   auto: { on: false, lightFrom: '07:00', darkFrom: '19:00', light: 'auroraclaro', dark: 'aurora' },
   dayPreset: 'auroraclaro', nightPreset: 'aurora',
-  nav: { order: [], hidden: [], pinned: DEFAULT_PINNED }, colors: {}, bgDim: 80, bgGlass: 78,
+  colors: {}, bgDim: 80, bgGlass: 78,
   bgX: 50, bgY: 50, bgZoom: 100, bgFit: 'cover', bgBlur: 0, bgSat: 100, bgBright: 100, glassBlur: 12,
   chatBg: 100, chatMsgs: 100, chatUser: 100, chatComp: 100, chatBlur: 0, saved: [],
-  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', dock: 'v2', homeLayout: 'foco', tileColor: 'auto', topLabels: true, topStyle: 'oscura', dockChat: true, companionPos: null
+  liveBg: 'off', seasons: true, seasonForce: '', sounds: true, soundVol: 40, companionSound: true, companion: true, companionAgent: '', companionCorner: 'br', charStyle: 'clasico', navArt: 'tema', companionPos: null
 }
 
 const KEY = 'shutoki.appearance'
@@ -438,7 +531,6 @@ export function sanitize(raw: unknown): Appearance {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const d = DEFAULT_APPEARANCE
   const a = (r.auto ?? {}) as Record<string, unknown>
-  const nav = (r.nav ?? {}) as Record<string, unknown>
   const colors: Record<string, string> = {}
   for (const [k, v] of Object.entries((r.colors ?? {}) as Record<string, unknown>)) if (/^[pc]:/.test(k) && typeof v === 'string' && isHex(v)) colors[k.slice(0, 80)] = v
   const presetOrEmpty = (v: unknown, def: string): string => (typeof v === 'string' && (v === '' || v in PRESETS) ? v : def)
@@ -451,7 +543,6 @@ export function sanitize(raw: unknown): Appearance {
     auto: { on: a.on === true, lightFrom: time(a.lightFrom, d.auto.lightFrom), darkFrom: time(a.darkFrom, d.auto.darkFrom), light: presetOrEmpty(a.light, d.auto.light), dark: presetOrEmpty(a.dark, d.auto.dark) },
     dayPreset: presetOrEmpty(r.dayPreset, d.dayPreset),
     nightPreset: presetOrEmpty(r.nightPreset, d.nightPreset),
-    nav: { order: strs(nav.order), hidden: strs(nav.hidden), pinned: Array.isArray(nav.pinned) ? strs(nav.pinned) : DEFAULT_PINNED },
     colors,
     bgDim: num(r.bgDim, 0, 95, d.bgDim),
     bgGlass: num(r.bgGlass, 20, 100, d.bgGlass),
@@ -478,12 +569,7 @@ export function sanitize(raw: unknown): Appearance {
     companionAgent: str(r.companionAgent, '', 60),
     companionCorner: r.companionCorner === 'bl' ? 'bl' : 'br',
     charStyle: CHAR_STYLES.includes(r.charStyle as CharStyle) ? (r.charStyle as CharStyle) : 'clasico',
-    dock: r.dock === 'right' || r.dock === 'top' || r.dock === 'v2' ? r.dock : 'left',
-    homeLayout: r.homeLayout === 'bento' || r.homeLayout === 'agenda' ? r.homeLayout : 'foco',
-    tileColor: TILE_COLORS.find((c) => c === r.tileColor) ?? 'auto',
-    topLabels: r.topLabels !== false,
-    topStyle: r.topStyle === 'tema' || r.topStyle === 'acento' ? r.topStyle : 'oscura',
-    dockChat: r.dockChat !== false,
+    navArt: oneOf(r.navArt, NAV_ARTS.map(([id]) => id), 'tema'),
     companionPos: ((p) => (p && typeof p.x === 'number' && typeof p.y === 'number' ? { x: Math.round(p.x), y: Math.round(p.y) } : null))(r.companionPos as { x?: unknown; y?: unknown } | null),
     saved: Array.isArray(r.saved)
       ? r.saved
@@ -625,17 +711,14 @@ function apply(): void {
   const theme = p ? p.base : mode === 'system' ? (mq.matches ? 'light' : 'dark') : mode
   root.dataset.theme = theme
   root.dataset.preset = key // permite estilos propios del tema Nexu (degradado de marca, nodos)
+  root.dataset.navArt = A.navArt === 'tema' ? (p?.art ?? 'luces') : A.navArt
   root.dataset.density = A.density
   root.dataset.bubbles = A.bubbles
   if (!A.motion) root.dataset.motion = 'off'
   else delete root.dataset.motion
-  if (A.dock === 'right' || A.dock === 'top' || A.dock === 'v2') root.dataset.dock = A.dock
-  else delete root.dataset.dock
-  // color del recuadro sólido (inicio Mosaico y agente del chat V2)
-  root.dataset.tile = A.tileColor
-  root.dataset.topStyle = A.topStyle
-  if (A.topLabels) delete root.dataset.topLabels
-  else root.dataset.topLabels = 'off'
+  // la hoja de estilos sigue distinguiendo estas dos marcas
+  root.dataset.dock = 'v2'
+  root.dataset.ui = 'nexu'
   const allVars = new Set([...PRESET_VARS, ...Object.keys(customPreset(A.custom).vars)])
   for (const k of allVars) {
     if (p && k in p.vars) root.style.setProperty(k, p.vars[k])
@@ -866,15 +949,6 @@ export function taskColor(t: { project?: string; client?: string }): string | un
 }
 export const confettiEnabled = (): boolean => A.confetti && A.motion
 
-/** Ordena y filtra los elementos de un grupo del menú según la configuración. */
-export function navOrder<T extends { id: string }>(items: T[], includeHidden = false): T[] {
-  const order = A.nav.order
-  const rank = (id: string): number => {
-    const i = order.indexOf(id)
-    return i < 0 ? 1000 + items.findIndex((x) => x.id === id) : i
-  }
-  return [...items].filter((x) => includeHidden || (!A.nav.hidden.includes(x.id) && moduleOn(x.id))).sort((a, b) => rank(a.id) - rank(b.id))
-}
 
 /** Aplica la apariencia antes del primer pintado y la mantiene sincronizada entre ventanas. */
 export function initTheme(): void {

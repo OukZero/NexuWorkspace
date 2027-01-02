@@ -1,3 +1,4 @@
+import type { PersonalProjectInfo } from '../../../../shared/types'
 import type { PersonalContextUse, PersonalEpisode, PersonalFact, PersonalObservation, PersonalService } from './deps'
 
 /** Solo lectura: el contexto nunca escribe, así que el módulo solo ve estos métodos del servicio. */
@@ -19,6 +20,8 @@ export interface ContextOptions {
   maxEpisodes: number
   maxObservations: number
   maxDocs: number
+  /** Tope de hechos procedurales confirmados que entran sin relevancia (preferencias de estilo). */
+  maxProcedural: number
   /** Propuestas (sin confirmar) solo si son muy relevantes y se marcan como tentativas. Por defecto no. */
   includeProposed: boolean
   /** Puntuación mínima (0–1) para entrar. */
@@ -33,6 +36,7 @@ export const DEFAULT_OPTIONS: Omit<ContextOptions, 'now'> = {
   maxEpisodes: 3,
   maxObservations: 2,
   maxDocs: 2,
+  maxProcedural: 3,
   includeProposed: false,
   minRelevance: 0.34
 }
@@ -56,4 +60,6 @@ export interface PersonalContext {
   text: string
   used: PersonalContextUse[]
   estimatedTokens: number
+  /** Hito 2: proyecto activo del mensaje y cómo se eligió (sin contenido del proyecto). */
+  project?: PersonalProjectInfo
 }

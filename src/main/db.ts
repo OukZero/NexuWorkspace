@@ -134,13 +134,33 @@ export const backupsDir = (): string => current().backupsDir()
 
 /** Reemplaza todos los datos (importar): antes se guarda una copia de lo actual. */
 export function replaceDb(raw: Partial<DB>): void {
-  if (!Array.isArray(raw.tasks) || !Array.isArray(raw.entries)) throw new Error('El archivo no parece una exportación de Nexu Workspace (faltan tareas u horas).')
+  if (!Array.isArray(raw.tasks) || !Array.isArray(raw.entries)) throw new Error('El archivo no parece una exportación de Nexu (faltan tareas u horas).')
   current().snapshot('pre-importacion')
   db = normalize(raw)
+  notifySaved('baseline') // lo importado es una línea base, no «cambios» que registrar
   commit()
 }
+
+/**
+ * Observador del guardado (Personal AI: actividad de tareas). Se invoca tras escribir en `shutoki.db`; si falla, se
+ * ignora: nada de la memoria personal puede impedir ni retrasar un guardado.
+ */
+type SaveObserver = (kind: 'save' | 'baseline') => void
+let saveObserver: SaveObserver | null = null
+export function setSaveObserver(fn: SaveObserver | null): void {
+  saveObserver = fn
+}
+function notifySaved(kind: 'save' | 'baseline'): void {
+  try {
+    saveObserver?.(kind)
+  } catch (e) {
+    console.error('[db] observador:', (e as Error).message)
+  }
+}
+
 export function save(): void {
   current().write(db)
+  notifySaved('save')
 }
 
 export function push(): void {

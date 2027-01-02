@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import type { Task } from '../../../shared/types'
-import { workFolder } from '../../../shared/util'
+import { envFolders, workFolder } from '../../../shared/util'
 import { getDb } from '../../db'
 
 /** La tarea con su carpeta de trabajo efectiva: si no tiene una propia, la primera carpeta de escritura de sus grupos. */
@@ -10,6 +10,32 @@ export function effectiveTask(task: Task): Task {
   const db = getDb()
   const folder = workFolder(task, db.groups, fs.existsSync)
   return folder === task.folder ? task : { ...task, folder }
+}
+
+/** Carpetas que la tarea pone a disposición de la IA: sus grupos y las carpetas de su «Entorno». */
+function taskGroups(task: Task): Array<{ name: string; folders: Array<{ path: string; access: 'read' | 'write' }> }> {
+  const db = getDb()
+  const own = (task.groupIds ?? []).flatMap((id) => db.groups.filter((g) => g.id === id))
+  const env = envFolders(task)
+  return env.length ? [...own, { name: 'Entorno de la tarea', folders: env.map((p) => ({ path: p, access: 'write' as const })) }] : own
+}
+
+/**
+ * Permiso por carpeta según la configuración de la tarea (carpeta propia, grupos y entorno). La de trabajo va primero;
+ * si una carpeta figura en algún sitio como solo lectura, gana la solo lectura.
+ */
+export function taskFolders(task: Task): Array<{ path: string; access: 'read' | 'write' }> {
+  const out = new Map<string, { path: string; access: 'read' | 'write' }>()
+  const add = (p: string, access: 'read' | 'write'): void => {
+    const key = path.resolve(p).toLowerCase()
+    const cur = out.get(key)
+    if (!cur) out.set(key, { path: path.resolve(p), access })
+    else if (access === 'read') cur.access = 'read'
+  }
+  const main = effectiveTask(task).folder
+  if (main) add(main, 'write')
+  for (const g of taskGroups(task)) for (const f of g.folders) add(f.path, f.access)
+  return [...out.values()]
 }
 
 /** Comillas para la línea de comandos de Windows (las rutas pueden tener espacios). */
@@ -42,9 +68,7 @@ export function groupAccess(task: Task, extraDeny: string[] = []): GroupAccess {
   const skipped: string[] = []
   const deny: string[] = [...extraDeny]
 
-  for (const id of task.groupIds ?? []) {
-    const g = db.groups.find((x) => x.id === id)
-    if (!g) continue
+  for (const g of taskGroups(task)) {
     for (const f of g.folders) {
       const key = path.resolve(f.path).toLowerCase()
       if (seen.has(key)) continue
@@ -79,9 +103,7 @@ export function groupNote(task: Task): string {
   const main = task.folder ? path.resolve(task.folder).toLowerCase() : ''
   const seen = new Set<string>([main])
   const lines: string[] = []
-  for (const id of task.groupIds ?? []) {
-    const g = db.groups.find((x) => x.id === id)
-    if (!g) continue
+  for (const g of taskGroups(task)) {
     for (const f of g.folders) {
       const key = path.resolve(f.path).toLowerCase()
       if (seen.has(key) || !fs.existsSync(f.path)) continue
@@ -114,12 +136,11 @@ export function groupNoteFile(task: Task): string | null {
  * así que las de solo lectura se omiten (se avisa en el chat) en lugar de dejarlas editables.
  */
 export function copilotDirs(task: Task): { dirs: string[]; skipped: string[] } {
-  const db = getDb()
   const seen = new Set<string>([task.folder ? path.resolve(task.folder).toLowerCase() : ''])
   const dirs: string[] = []
   const skipped: string[] = []
-  for (const id of task.groupIds ?? []) {
-    for (const f of db.groups.find((x) => x.id === id)?.folders ?? []) {
+  for (const g of taskGroups(task)) {
+    for (const f of g.folders) {
       const key = path.resolve(f.path).toLowerCase()
       if (seen.has(key)) continue
       seen.add(key)

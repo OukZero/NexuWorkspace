@@ -3,7 +3,9 @@ import path from 'path'
 import { dialog } from 'electron'
 import { api } from '../../api'
 import { getMain } from '../../windows'
-import { applyImport, buildExport, query, reindex, remember, status } from './indexer'
+import { getGuardEnv } from '../personal/conversations/guard'
+import { applyImport, buildExport, enforceDocScope, query, reindex, remember, status } from './indexer'
+import { validateRoots } from './scope'
 import { route } from './router'
 import fs2 from 'fs'
 import { app } from 'electron'
@@ -66,5 +68,17 @@ export function registerMemoryIpc(): void {
     }
   })
   startWatcher()
-  api('memory:roots', (list) => setRoots(list.filter((p) => typeof p === 'string' && p.trim()).map((p) => path.resolve(p))))
+  // tras un cierre brusco (p. ej. restaurar una copia y caer antes de terminar) lo excluido o revocado sale del índice al arrancar
+  try {
+    enforceDocScope()
+  } catch (err) {
+    console.error('[memoria] ámbito documental:', (err as Error).message)
+  }
+  // las rutas vienen del renderer: se validan aquí (real, sin enlaces, autorizable). Si alguna no vale no se guarda ninguna.
+  api('memory:roots', (list) => {
+    const { ok, rejected } = validateRoots(Array.isArray(list) ? list : [], getGuardEnv())
+    if (rejected.length) throw new Error(`Carpeta no permitida: ${rejected[0].path} — ${rejected[0].why}`)
+    setRoots(ok)
+    enforceDocScope() // lo ya indexado de raíces retiradas o vetadas sale ahora, no en la próxima pasada
+  })
 }

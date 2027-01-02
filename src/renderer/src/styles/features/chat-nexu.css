@@ -1,0 +1,77 @@
+/* Chat de V2.1 (mockup docs/mockups/chat-nexu.html). Todo sale de --accent: cambia con el tema que elijas. */
+html[data-ui='nexu'] {
+  --ch-a: var(--accent);
+  --ch-b: oklch(from var(--accent) l c calc(h + 42));
+  --ch-c: oklch(from var(--accent) l c calc(h - 40));
+  --ch-grad: linear-gradient(100deg, var(--ch-a), var(--ch-b));
+}
+html[data-ui='nexu'] body :is(.wb, .cs2, .chatpane) { --tile: var(--accent); --tile-ink: var(--on-accent); }
+
+/* tareas y modos comparten fila cuando hay ancho */
+html[data-ui='nexu'][data-view='chat'] .topstack { display: flex; flex-flow: row wrap; align-items: center; align-content: flex-start; flex: none; column-gap: 12px; }
+html[data-ui='nexu'][data-view='chat'] .topstack > .topbar { flex: 1 0 calc(100% - 24px); }
+html[data-ui='nexu'][data-view='chat'] .topstack > .subbar { display: contents; }
+html[data-ui='nexu'][data-view='chat'] .topstack > .subbar > .tabs:not(.sub) { order: 1; flex: 1 1 320px; min-width: 0; padding: 4px 0 4px 16px; }
+html[data-ui='nexu'][data-view='chat'] .topstack > .subbar > .subbar-sp { display: none; }
+html[data-ui='nexu'][data-view='chat'] .topstack > .taskhead { order: 2; flex: 0 1 auto; min-width: 0; margin-left: auto; padding-right: 0; }
+html[data-ui='nexu'][data-view='chat'] .topstack > .subbar > .tabs.sub { order: 3; margin: 0 16px 0 auto; padding-left: 0; }
+html[data-ui='nexu'] .subbar .tabs .tab { border-radius: 999px; border: 1px solid var(--line); }
+html[data-ui='nexu'] .subbar .tabs .tab.active { border-color: transparent; background: var(--ch-grad); color: var(--on-accent); box-shadow: 0 10px 22px -12px var(--ch-a); }
+html[data-ui='nexu'] .subbar .tabs .tab.active :is(.tt, .x) { color: inherit; }
+html[data-ui='nexu'] body .taskhead .modeseg { border-radius: 999px; }
+html[data-ui='nexu'] body .taskhead .modeseg button { border-radius: 999px; }
+html[data-ui='nexu'] body .taskhead .modeseg button.on { background: var(--ch-grad); color: var(--on-accent); }
+
+/* lista de conversaciones: tarjeta con barra de color por antigüedad */
+html[data-ui='nexu'] body .wb > .sessp { padding: 12px 10px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--ch-c) 36%, var(--line)); background: linear-gradient(158deg, color-mix(in srgb, var(--ch-c) 13%, transparent), transparent 55%), color-mix(in srgb, var(--panel) 80%, transparent); box-shadow: 0 24px 50px -34px var(--ch-c); }
+html[data-ui='nexu'] body .sessp .sess-new { border: 0; background: var(--ch-grad); color: var(--on-accent); box-shadow: 0 12px 24px -14px var(--ch-a); }
+html[data-ui='nexu'] body .sessp .sl { color: var(--ch-a); text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.09em; }
+html[data-ui='nexu'] body .sessp .sess { padding-left: 16px; transition: transform 0.18s ease-out, background 0.18s; }
+html[data-ui='nexu'] body .sessp .sess::before { content: ''; position: absolute; left: 6px; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ch-c) 45%, transparent); }
+html[data-ui='nexu']:not([data-motion='off']) body .sessp .sess:hover { transform: translateX(3px); }
+html[data-ui='nexu'] body .sessp .sess.on { background: color-mix(in srgb, var(--ch-a) 18%, transparent); border-color: color-mix(in srgb, var(--ch-a) 40%, transparent); }
+html[data-ui='nexu'] body .sessp .sess.on::before { left: 6px; background: var(--ch-grad); box-shadow: 0 0 10px var(--ch-a); }
+
+/* conversación */
+html[data-ui='nexu'] body .wb > .chatpane { border-radius: 24px; border: 1px solid color-mix(in srgb, var(--ch-a) 36%, var(--line)); background: linear-gradient(158deg, color-mix(in srgb, var(--ch-a) 11%, transparent), transparent 45%), color-mix(in srgb, var(--panel) calc(var(--chat-bg, 100%) * 0.82), transparent); backdrop-filter: var(--chat-blur, none); box-shadow: 0 26px 54px -36px var(--ch-a); }
+html[data-ui='nexu'] body .chatpane .chat-head :is(.ch-sum, .ib) { border-radius: 999px; }
+html[data-ui='nexu'] body .chatpane .chat-head .ch-sum:hover:not(:disabled) { border-color: var(--ch-a); box-shadow: 0 8px 20px -12px var(--ch-a); }
+
+/* tu mensaje: burbuja con degradado, sin recuadros dentro */
+html:root[data-ui='nexu'] body .chatpane .msg.user { background: linear-gradient(135deg, color-mix(in srgb, var(--ch-a) 40%, color-mix(in srgb, var(--panel) var(--chat-user, 100%), transparent)), color-mix(in srgb, var(--ch-b) 24%, color-mix(in srgb, var(--panel) var(--chat-user, 100%), transparent))); border: 1px solid color-mix(in srgb, var(--ch-a) 38%, transparent); border-radius: 22px 22px 6px 22px; box-shadow: 0 18px 34px -24px var(--ch-a); }
+html[data-ui='nexu'] body .chatpane .msg.user > div:not(.msg-ctx, .mtools, .mhead, .foot),
+html[data-ui='nexu'] body .chatpane .msg.user .bubble { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
+html[data-ui='nexu'] body .chatpane .msg.user .msg-ctx { background: transparent; border: 0; padding: 4px 0 0; opacity: 0.75; }
+html[data-ui='nexu'] body .chatpane .ch-av.me { border: 0; background: color-mix(in srgb, var(--ch-a) 30%, var(--panel)); }
+
+/* respuesta: una sola tarjeta con pasos, texto y acciones */
+html:root[data-ui='nexu'] body .chatpane .msg.assistant { flex: 1; min-width: 0; max-width: 100%; padding: 14px 18px; border-radius: 6px 24px 24px 24px; border: 1px solid color-mix(in srgb, var(--ch-a) 46%, transparent); background: linear-gradient(158deg, color-mix(in srgb, var(--ch-a) 16%, transparent), transparent 55%), color-mix(in srgb, var(--panel2) calc(var(--chat-msgs, 100%) * 0.66), transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent), 0 22px 44px -30px var(--ch-a); }
+/* luz que recorre el borde, como las tarjetas del Inicio */
+html[data-ui='nexu'] body .chatpane .msg.assistant { position: relative; }
+html[data-ui='nexu'] body .chatpane .msg.assistant::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: 0; transition: opacity 0.2s; background: conic-gradient(from var(--nx-turn, 0deg), var(--ch-a), transparent 28%, var(--ch-c) 55%, transparent 80%, var(--ch-a)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+html[data-ui='nexu'] body .chatpane .msg.assistant:is(:hover, .live)::after { opacity: 1; }
+html[data-ui='nexu']:not([data-motion='off']) body .chatpane .msg.assistant:is(:hover, .live)::after { animation: nx-turn 4s linear infinite; }
+html[data-ui='nexu'] body .chatpane .ch-av.ai { background: linear-gradient(135deg, var(--ch-c), var(--ch-a)); color: var(--on-accent); border-radius: 12px; box-shadow: 0 0 18px -3px var(--ch-a); }
+html[data-ui='nexu'] body .chatpane .msg.assistant li::marker { color: var(--ch-a); }
+html[data-ui='nexu'] body .chatpane .msg.assistant :not(pre) > code { background: color-mix(in srgb, var(--ch-a) 20%, transparent); border-radius: 7px; }
+html[data-ui='nexu'] body .chatpane .msg.assistant .mtools button { border-radius: 999px; }
+html[data-ui='nexu'] body .chatpane .ctrail { border-radius: 18px; border-color: color-mix(in srgb, var(--ch-a) 28%, var(--line)); background: color-mix(in srgb, var(--bg) 45%, transparent); }
+
+/* caja de escritura: la cápsula luminosa del Inicio */
+html[data-ui='nexu'] body .chatpane .composer.cbox { position: relative; border-radius: 26px; border: 1px solid color-mix(in srgb, var(--ch-a) 30%, var(--line)); box-shadow: 0 18px 40px -28px var(--ch-a); }
+html[data-ui='nexu'] body .chatpane .composer.cbox::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--nx-turn, 0deg), var(--ch-a), transparent 25%, var(--ch-c) 50%, transparent 75%, var(--ch-a)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+html[data-ui='nexu']:not([data-motion='off']) body .chatpane .composer.cbox:is(:hover, :focus-within, .working)::before { animation: nx-turn 4s linear infinite; }
+html[data-ui='nexu'] body .chatpane .composer.cbox .send:not(.stop) { border-radius: 50%; border: 0; background: var(--ch-grad); color: var(--on-accent); box-shadow: 0 10px 22px -10px var(--ch-a); }
+html[data-ui='nexu'] body .chatpane .composer.cbox .cmodes { border-radius: 999px; }
+html[data-ui='nexu'] body .chatpane .composer.cbox .cmodes button { border-radius: 999px; }
+html[data-ui='nexu'] body .chatpane .composer.cbox .cmodes button.on { background: var(--ch-grad); color: var(--on-accent); }
+html[data-ui='nexu'] body .chatpane .composer .cquick button:hover { border-color: var(--ch-a); }
+
+/* panel derecho: tarjetas con borde de color */
+html[data-ui='nexu'] body .cs2 > .cs2-agent { color: var(--text); border: 1px solid color-mix(in srgb, var(--ch-a) 45%, var(--line)); background: linear-gradient(150deg, color-mix(in srgb, var(--ch-a) 34%, var(--panel)), color-mix(in srgb, var(--ch-b) 14%, var(--panel))); box-shadow: 0 24px 50px -30px var(--ch-a); }
+html[data-ui='nexu'] body .cs2-agent .av { background: var(--ch-grad); color: var(--on-accent); box-shadow: 0 0 18px -2px var(--ch-a); }
+html[data-ui='nexu'] body .cs2-agent .tb { background: color-mix(in srgb, var(--text) 10%, transparent); color: inherit; }
+html[data-ui='nexu'] body .cs2 :is(.cs2-card) { --k: var(--ch-a); border: 1px solid color-mix(in srgb, var(--k) 36%, var(--line)); background: linear-gradient(158deg, color-mix(in srgb, var(--k) 13%, transparent), transparent 58%), color-mix(in srgb, var(--panel) 80%, transparent); box-shadow: 0 20px 40px -30px var(--k); }
+html[data-ui='nexu'] body .cs2 .cs2-files { --k: var(--ch-b); }
+html[data-ui='nexu'] body .cs2 :is(.cs2-task, .cs2-skills) { --k: var(--ch-c); }
+html[data-ui='nexu'] body .cs2 header b { color: color-mix(in srgb, var(--k) 55%, var(--text)); }

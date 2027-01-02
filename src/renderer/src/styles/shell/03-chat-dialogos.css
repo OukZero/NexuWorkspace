@@ -191,7 +191,6 @@ html .dialog.taskinfo { width: 740px; padding: 24px; }
 }
 
 /* ---------- ajustes finos de alineación ---------- */
-.rail-side [data-tip]:hover::after, .rail-side [data-tip]:focus-visible::after { line-height: 1.5; height: auto; display: block; }
 .cfoot .ib.clip { padding: 0; }
 .tl-list { overflow-x: hidden; }
 .wsp-h .mini.wsp-detail { display: inline-flex; align-items: center; justify-content: center; }

@@ -294,6 +294,7 @@ export function createPersonalService(conn: DatabaseSync, now: () => number = Da
     },
 
     /** Solo almacenamiento: el análisis que genera observaciones llegará en otra fase. */
+    // `confidence` de una observación manual es una valoración de quien la crea; en las derivadas (motor F3.1) es la suficiencia de la muestra.
     createObservation(input: ObservationInput): PersonalObservation {
       const metric = text(input?.metric, 'métrica', MAX.metric)
       const description = text(input.description, 'descripción', MAX.description)
@@ -307,7 +308,9 @@ export function createPersonalService(conn: DatabaseSync, now: () => number = Da
     },
 
     getObservations(f: ObservationFilter = {}): PersonalObservation[] {
-      const sql = `SELECT * FROM pai_observations ${f.metric ? 'WHERE metric = ?' : ''} ORDER BY period_end DESC, id DESC LIMIT ?`
+      // las invalidadas nunca llegan al contexto del chat; las derivadas (motor estadístico, F3.1) tampoco: tienen su propia consulta
+      const where = [...(f.metric ? ['metric = ?'] : []), ...(f.includeInactive === true ? [] : ["validity = 'active'"]), ...(f.includeDerived === true ? [] : ["provenance = 'manual'"])]
+      const sql = `SELECT * FROM pai_observations ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY period_end DESC, id DESC LIMIT ?`
       const args = f.metric ? [f.metric, lim(f.limit, 100)] : [lim(f.limit, 100)]
       return (conn.prepare(sql).all(...args) as Record<string, unknown>[]).map(toObservation)
     },

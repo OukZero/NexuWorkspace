@@ -120,6 +120,8 @@ export const getAsk = (): boolean => ask
 
 /** ¿Está habilitado este módulo en el perfil actual? Sin perfil elegido se muestra todo. */
 export function moduleOn(v: string): boolean {
+  // los apartados del asistente siguen al módulo «Asistente»
+  if (v === 'pi' || v === 'brain' || v === 'plans') v = 'assistant'
   const p = byId(mode)
   if (!p || p.modules === 'all') return true
   return CORE_VIEWS.includes(v) || p.modules.includes(v) || extra.includes(v)

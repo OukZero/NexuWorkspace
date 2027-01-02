@@ -20,7 +20,8 @@ export function initTooltips(): void {
     const m = 8
     let x = r.left + r.width / 2 - w / 2
     x = Math.max(m, Math.min(window.innerWidth - w - m, x))
-    const above = r.top - h - 10 >= m
+    const bar = document.querySelector('.winbar')?.getBoundingClientRect().bottom ?? 0
+    const above = r.top - h - 10 >= bar + m
     const y = above ? r.top - h - 10 : Math.min(window.innerHeight - h - m, r.bottom + 10)
     tip.style.left = `${Math.round(x)}px`
     tip.style.top = `${Math.round(y)}px`

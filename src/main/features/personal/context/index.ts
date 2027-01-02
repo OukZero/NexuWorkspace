@@ -42,4 +42,4 @@ export async function personalContext(message: string, hints: string[], deps: Co
 
 const buildOptions = (o: Partial<ContextOptions> = {}): Omit<ContextOptions, 'now'> => ({ ...DEFAULT_OPTIONS, ...o })
 
-export const toReport = (c: PersonalContext): PersonalContextReport => ({ enabled: c.enabled, used: c.used, estimatedTokens: c.estimatedTokens, at: Date.now() })
+export const toReport = (c: PersonalContext): PersonalContextReport => ({ enabled: c.enabled, used: c.used, estimatedTokens: c.estimatedTokens, at: Date.now(), ...(c.project ? { project: c.project } : {}) })

@@ -89,16 +89,6 @@ html[data-preset^="aurora"] body .hv2-ringsvg .trk { stroke: color-mix(in srgb, 
 html[data-preset^="aurora"] body .hv2-trk i {
   background: linear-gradient(90deg, var(--accent), var(--accent2));
 }
-html[data-preset^="aurora"] body .hv2-week .bar.f {
-  background: linear-gradient(180deg, var(--accent), var(--accent2));
-}
-html[data-preset^="aurora"] body .hv2-week .bar.td {
-  box-shadow: 0 0 16px -2px var(--accent);
-}
-html[data-preset^="aurora"] body .hv2-trow,
-html[data-preset^="aurora"] body .v2-link { transition: transform .15s, background .15s; }
-html[data-preset^="aurora"] body .hv2-trow:hover,
-html[data-preset^="aurora"] body .v2-link:hover { transform: translateX(3px); }
 
 /* Tablero: cabeceras de columna con las tres luces */
 html[data-preset^="aurora"] body .kb-col:nth-child(3n+1) { border-top: 2px solid var(--accent); }
@@ -107,7 +97,7 @@ html[data-preset^="aurora"] body .kb-col:nth-child(3n)   { border-top: 2px solid
 
 /* Chat: burbuja del usuario con degradado */
 html[data-preset^="aurora"] body .msg.user .bubble,
-html[data-preset^="aurora"] body .msg.user > div {
+html[data-preset^="aurora"] body .msg.user > div:not(.msg-ctx, .mtools, .mhead, .foot) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, var(--user)), var(--user));
   border: 1px solid var(--au-edge);
 }
@@ -250,13 +240,11 @@ html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .topba
 html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .statusbar::before { top: -1px; opacity: .8; }
 
 /* Barras de progreso: neón con corriente de luz */
-html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .hv2-trk i,
-html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .hv2-week .bar.f {
+html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .hv2-trk i {
   background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
   background-size: 200% 100%;
   box-shadow: 0 0 12px -1px var(--accent), 0 0 3px var(--accent2);
 }
-html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .hv2-week .bar.f { background: linear-gradient(180deg, var(--accent3), var(--accent), var(--accent2)); background-size: 100% 200%; }
 html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .hv2-ringsvg .val { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 22px color-mix(in srgb, var(--accent3) 55%, transparent)); }
 
 /* Tarjetas: borde de neón giratorio al pasar el ratón */
@@ -283,7 +271,6 @@ html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]) body .btn:n
   html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]):not([data-motion="off"]) body .topbar::after,
   html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]):not([data-motion="off"]) body .statusbar::before { animation: au-flow-x 6s linear infinite; }
   html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]):not([data-motion="off"]) body .hv2-trk i { animation: au-flow-x 3s linear infinite; }
-  html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]):not([data-motion="off"]) body .hv2-week .bar.f { animation: au-flow-y 3s linear infinite; }
   html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]):not([data-motion="off"]) body :is(.hv2-card, .kb-card, .gcard, .set-card, .card):hover { animation: au-spin 4s linear infinite; }
   html:is([data-preset="auroraneon"], [data-preset="auroraneonclaro"]):not([data-motion="off"]) body :is(.v2-i, .v2-link).on { animation: au-neon 2.4s ease-in-out infinite; }
 }
@@ -340,8 +327,7 @@ html[data-preset="aurorapulso"] body :is(.v2-i, .v2-link):hover:not(.on) {
 }
 /* Botones y barras acompañan con el mismo ámbar */
 html[data-preset="aurorapulso"] body .btn.primary { background: linear-gradient(120deg, var(--accent), var(--accent2)); color: #1a0f02; font-weight: 700; box-shadow: 0 6px 24px -6px #ff7a18; }
-html[data-preset="aurorapulso"] body .hv2-trk i,
-html[data-preset="aurorapulso"] body .hv2-week .bar.f { box-shadow: 0 0 12px -2px var(--accent); }
+html[data-preset="aurorapulso"] body .hv2-trk i { box-shadow: 0 0 12px -2px var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
   html[data-preset="aurorapulso"]:not([data-motion="off"]) body :is(.v2rail, .v2panel)::before { animation: au-spin 5s linear infinite; }
   html[data-preset="aurorapulso"]:not([data-motion="off"]) body :is(.v2rail, .v2panel)::after { animation: au-breathe-bg 4.5s ease-in-out infinite alternate; }

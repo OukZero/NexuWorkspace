@@ -1,6 +1,6 @@
 {
   "name": "shutoki-ai-workspace",
-  "productName": "Nexu Workspace",
+  "productName": "Umbra Workspace",
   "version": "1.0.0",
   "description": "Gestor local de tareas con timer, horas en Excel y chat con Claude",
   "author": "Martin Escobedo",
@@ -15,6 +15,22 @@
     "contrast": "node tools/contrast-themes.js",
     "test:personal": "node tools/test-personal.js",
     "test:personal:context": "node tools/test-personal-context.js",
+    "test:personal:activity": "node tools/test-personal-activity.js",
+    "test:personal:analytics": "node tools/test-personal-analytics.js",
+    "test:personal:chat": "node tools/test-personal-chat-e2e.js",
+    "test:personal:convs": "node tools/test-personal-convs.js",
+    "test:personal:perms": "node tools/test-personal-perms.js",
+    "test:personal:projects": "node tools/test-personal-projects.js",
+    "test:personal:discovery": "node tools/test-personal-discovery.js",
+    "test:personal:analysis": "node tools/test-personal-analysis.js && node tools/test-personal-analysis-runner.js && node tools/test-personal-analysis-service.js && node tools/test-personal-analysis-infra.js && node tools/test-personal-analysis-tech.js && node tools/test-personal-analysis-docs.js && node tools/test-personal-analysis-symbols.js && node tools/test-personal-analysis-relations.js && node tools/test-personal-queries.js",
+    "test:personal:docscope": "node tools/test-personal-docscope.js",
+    "test:personal:closure": "node tools/test-personal-closure.js",
+    "test:personal:engine": "node tools/test-personal-engine.js",
+    "test:personal:operational": "node tools/test-personal-operational.js",
+    "test:personal:cycle": "node tools/test-personal-cycle.js",
+    "test:personal:brain": "node tools/test-personal-brain.js",
+    "test:personal:ipc": "node tools/test-personal-ipc.js",
+    "test:personal:isolation": "node tools/test-personal-isolation.js",
     "test:app": "electron-vite build && node tools/test-app.js",
     "test:e2e": "electron-vite build && playwright test",
     "video:guia": "electron-vite build && playwright test -c playwright.video.config.ts && electron-vite build",
@@ -38,7 +54,7 @@
         "releaseType": "release"
       }
     ],
-    "productName": "Nexu Workspace",
+    "productName": "Umbra Workspace",
     "directories": {
       "output": "release"
     },
@@ -47,12 +63,16 @@
       "resources/**/*",
       "package.json"
     ],
-    "artifactName": "Nexu-Workspace-Setup-${version}.${ext}",
+    "artifactName": "Umbra-Workspace-Setup-${version}.${ext}",
     "npmRebuild": false,
     "extraResources": [
       {
         "from": "resources/whisper",
         "to": "whisper"
+      },
+      {
+        "from": "resources/sandbox",
+        "to": "sandbox"
       }
     ],
     "asarUnpack": [
@@ -74,7 +94,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Nexu Workspace"
+      "shortcutName": "Umbra Workspace"
     }
   },
   "devDependencies": {
@@ -90,6 +110,7 @@
     "vite": "^8.3.5"
   },
   "dependencies": {
+    "@babel/parser": "^7.29.21",
     "@codemirror/lang-cpp": "^6.0.3",
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/lang-html": "^6.4.12",
@@ -110,6 +131,8 @@
     "@fontsource/sora": "^5.3.0",
     "@huggingface/transformers": "^4.3.2",
     "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "@lezer/python": "^1.1.22",
     "@radix-ui/react-popover": "^1.3.1",
     "@supabase/supabase-js": "^2.119.2",
     "@xterm/addon-fit": "^0.11.0",
@@ -118,12 +141,14 @@
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "ffmpeg-static": "^5.3.0",
+    "js-yaml": "^4.3.3",
     "mermaid": "^12.3.0",
     "msedge-tts": "^2.1.1",
     "node-pty": "^1.1.0",
     "playwright-core": "^1.65.1",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.2",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "smol-toml": "^1.9.1"
   }
 }

@@ -9,7 +9,10 @@ export const dayKey = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth(
  * Carpeta en la que trabaja una tarea: la suya o, si no tiene, la primera carpeta con permiso de escritura de sus grupos.
  * (Las de solo lectura no sirven: Claude no podría editar en la carpeta de trabajo.) '' si no hay ninguna.
  */
-export function workFolder(task: { folder?: string; groupIds?: string[] }, groups: Array<{ id: string; folders: Array<{ path: string; access: string }> }>, exists?: (p: string) => boolean): string {
+export const envFolders = (task: { launch?: Array<{ kind: string; target: string }> }): string[] =>
+  (task.launch ?? []).filter((l) => l.kind === 'folder' && l.target.trim()).map((l) => l.target.trim())
+
+export function workFolder(task: { folder?: string; groupIds?: string[]; launch?: Array<{ kind: string; target: string }> }, groups: Array<{ id: string; folders: Array<{ path: string; access: string }> }>, exists?: (p: string) => boolean): string {
   const own = (task.folder ?? '').trim()
   if (own) return own
   for (const id of task.groupIds ?? []) {
@@ -17,7 +20,8 @@ export function workFolder(task: { folder?: string; groupIds?: string[] }, group
       if (f.access === 'write' && (!exists || exists(f.path))) return f.path
     }
   }
-  return ''
+  // por último, una carpeta del «Entorno de la tarea»
+  return envFolders(task).find((p) => !exists || exists(p)) ?? ''
 }
 
 export const clip =(s: unknown, n: number): string => {

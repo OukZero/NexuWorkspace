@@ -2,6 +2,7 @@ import { app, Menu, nativeImage, Tray } from 'electron'
 import fs from 'fs'
 import path from 'path'
 import { withDot } from './badge'
+import { REAL_DATA_FLAG } from './datadir'
 import { commit, getDb } from './db'
 import { quitApp } from './quit'
 import { stopActive } from './features/time/timer'
@@ -14,14 +15,16 @@ let openWsp: () => void = () => {}
 
 /** Arranque con Windows: se inicia oculto (en la bandeja) para que el timer y los avisos sigan funcionando. */
 export function applyLoginItem(): void {
+  if (process.env['SHUTOKI_ISOLATED']) return
   const openAtLogin = getDb().settings.launchAtLogin
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin, args: ['--hidden'] })
-  else app.setLoginItemSettings({ openAtLogin, path: process.execPath, args: [app.getAppPath(), '--hidden'] })
+  // sin empaquetar, solo la ejecución con datos reales decide el arranque con Windows: una de desarrollo no debe pisarlo
+  else if (process.argv.includes(REAL_DATA_FLAG)) app.setLoginItemSettings({ openAtLogin, path: process.execPath, args: [app.getAppPath(), REAL_DATA_FLAG, '--hidden'] })
 }
 
 function trayMenu(): Electron.Menu {
   return Menu.buildFromTemplate([
-    { label: 'Abrir Nexu Workspace', click: showWin },
+    { label: 'Abrir Nexu', click: showWin },
     { label: unread > 0 ? `Abrir WhatsApp (${unread} sin leer)` : 'Abrir WhatsApp', click: () => openWsp() },
     {
       label: 'Detener el timer',
@@ -42,7 +45,7 @@ export function initTray(onWhatsApp: () => void): void {
   if (!fs.existsSync(icon)) return // sin icono no hay bandeja (se genera con `npm run icon`)
   baseIcon = nativeImage.createFromPath(icon)
   tray = new Tray(baseIcon)
-  tray.setToolTip('Nexu Workspace')
+  tray.setToolTip('Nexu · Personal Intelligence Workspace')
   tray.on('click', showWin)
   tray.setContextMenu(trayMenu())
 }
@@ -58,6 +61,6 @@ export function setUnreadBadge(n: number): void {
   unread = n
   if (!tray) return
   if (baseIcon) tray.setImage(n > 0 ? withDot(baseIcon) : baseIcon)
-  tray.setToolTip(n > 0 ? `Nexu Workspace · WhatsApp: ${n} sin leer` : 'Nexu Workspace')
+  tray.setToolTip(n > 0 ? `Nexu · WhatsApp: ${n} sin leer` : 'Nexu · Personal Intelligence Workspace')
   tray.setContextMenu(trayMenu())
 }

@@ -1,4 +1,4 @@
-# Nexu Workspace
+# Umbra Workspace
 
 Gestor local de tareas con timer, horas en Excel, imputación en Redmine y chat con Claude / Copilot / Gemini.
 
@@ -7,8 +7,8 @@ Gestor local de tareas con timer, horas en Excel, imputación en Redmine y chat 
 No hace falta clonar el repositorio ni compilar nada.
 
 1. Abre la página de [**Releases**](https://github.com/OukZero/NexuWorkspace/releases/latest).
-2. En **Assets**, descarga `Nexu-Workspace-Setup-<versión>.exe`.
-3. Ejecuta el instalador y sigue los pasos. Al terminar se crea el acceso directo **Nexu Workspace**.
+2. En **Assets**, descarga `Umbra-Workspace-Setup-<versión>.exe`.
+3. Ejecuta el instalador y sigue los pasos. Al terminar se crea el acceso directo **Umbra Workspace**.
 
 > Windows puede mostrar «SmartScreen protegió su PC» porque el instalador no está firmado. Pulsa **Más información → Ejecutar de todas formas**.
 

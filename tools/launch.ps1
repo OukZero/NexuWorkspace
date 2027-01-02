@@ -1,4 +1,4 @@
-# Compila los últimos cambios (como `npm start`) y abre Nexu Workspace.
+# Compila los últimos cambios (como `npm start`) y abre Umbra Workspace.
 # Uso:  launch.ps1            -> abre la ventana
 #       launch.ps1 -Hidden    -> arranque con Windows: empieza en la bandeja
 param([switch]$Hidden)
@@ -26,12 +26,13 @@ if (-not $running -and $needBuild) {
   & $builder build *> $log
   if ($LASTEXITCODE -ne 0 -and -not (Test-Path (Join-Path $root 'out\main\index.js'))) {
     Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show("No se pudo compilar Nexu Workspace. Detalle en:`n$log", 'Nexu Workspace', 'OK', 'Error') | Out-Null
+    [System.Windows.MessageBox]::Show("No se pudo compilar Umbra Workspace. Detalle en:`n$log", 'Umbra Workspace', 'OK', 'Error') | Out-Null
     exit 1
   }
   # Si la compilación falla pero hay una anterior, se abre esa.
 }
 
-$argList = @('.')
+# --datos-reales: sin él, una app sin empaquetar usa una carpeta de datos de desarrollo aparte.
+$argList = @('.', '--datos-reales')
 if ($Hidden) { $argList += '--hidden' }
 Start-Process -FilePath $electron -ArgumentList $argList -WorkingDirectory $root

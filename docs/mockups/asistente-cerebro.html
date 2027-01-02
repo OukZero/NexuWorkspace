@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cerebro de Nexu — mockup</title>
+<style>
+  :root { --bg:#05070f; --ink:#e8f1ff; --mut:#8492b5; --ln:rgba(130,170,255,.15); --ok:#4ff2d8; --code:#9d8cff; --pend:#ffb454; --old:#ff6b81; }
+  * { box-sizing:border-box; margin:0; padding:0 }
+  body { background:var(--bg); color:var(--ink); font:13px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; min-width:1100px; height:100vh; min-height:640px; display:grid; grid-template-rows:auto 1fr; gap:12px; padding:16px 20px }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer }
+  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+  h1 { font-size:18px; font-weight:600 } h1 span { color:var(--ok) }
+  .chips { margin-left:auto; display:flex; gap:6px }
+  .chips button { display:flex; align-items:center; gap:7px; padding:5px 13px; border:1px solid var(--ln); border-radius:999px; color:var(--mut) }
+  .chips button[aria-pressed=true] { color:var(--ink); border-color:currentColor }
+  i { width:8px; height:8px; border-radius:50%; background:var(--c) }
+  main { display:grid; grid-template-columns:1fr 310px; gap:14px; min-height:0 }
+  .box { border:1px solid var(--ln); border-radius:20px; background:linear-gradient(160deg,rgba(18,26,50,.7),rgba(9,13,28,.7)); position:relative; min-height:0 }
+  canvas { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; border-radius:20px }
+  canvas.drag { cursor:grabbing } canvas.hit { cursor:pointer } canvas:focus-visible { outline:2px solid var(--ok) }
+  .hint { position:absolute; right:18px; top:12px; color:var(--mut); font-size:11.5px; display:flex; gap:10px; align-items:center }
+  .hint button { border:1px solid var(--ln); border-radius:999px; padding:3px 11px }
+  .box.stage { background:radial-gradient(ellipse at 50% 48%,rgba(52,70,140,.28),transparent 62%),#070a15 }
+  .legend { position:absolute; left:18px; bottom:12px; display:flex; gap:16px; color:var(--mut); font-size:11.5px }
+  .legend span { display:flex; align-items:center; gap:6px }
+  aside { padding:18px; overflow:auto; display:flex; flex-direction:column; gap:12px }
+  .tag { align-self:flex-start; padding:1px 10px; border-radius:999px; border:1px solid var(--c); color:var(--c); font-size:11.5px }
+  h2 { font-size:16px; line-height:1.35; overflow-wrap:anywhere }
+  h3 { font:600 10.5px "Cascadia Code",Consolas,monospace; letter-spacing:.18em; color:var(--mut); text-transform:uppercase }
+  .item { display:flex; align-items:center; gap:8px; text-align:left; width:100%; padding:7px 11px; border:1px solid var(--ln); border-radius:11px }
+  .item:hover { border-color:var(--c) }
+  .acts { display:flex; gap:8px } .acts button { flex:1; padding:8px; border-radius:11px; border:1px solid var(--ln) }
+  .acts .yes { background:var(--ok); color:#04101a; font-weight:700; border:0 }
+  p { color:var(--mut) }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cerebro <span>· NexuWorkspace</span></h1>
+  <p id="sum"></p>
+  <div class="chips" role="group" aria-label="Destacar">
+    <button data-f="pend" style="--c:var(--pend)"><i></i>Por confirmar</button>
+    <button data-f="old" style="--c:var(--old)"><i></i>Desactualizado</button>
+    <button data-f="dark" style="--c:#4a5578"><i></i>Zonas a oscuras</button>
+  </div>
+</header>
+<main>
+  <div class="box stage">
+    <canvas id="brain" tabindex="0" role="img" aria-label="Cerebro 3D del proyecto: arrastra o usa las flechas para girarlo"></canvas>
+    <div class="hint"><span>Arrastra para girar · rueda para acercar</span><button id="spin" aria-pressed="true">Pausar giro</button></div>
+    <div class="legend">
+      <span><i style="--c:var(--ok)"></i>Confirmado por ti</span>
+      <span><i style="--c:var(--pend)"></i>Propuesto</span>
+      <span><i style="--c:var(--old)"></i>Ya no coincide con el código</span>
+      <span><i style="--c:var(--code)"></i>Archivo con conocimiento</span>
+      <span><i style="--c:#232b45"></i>Archivo sin explicar</span>
+    </div>
+  </div>
+  <aside class="box" id="side" aria-live="polite"></aside>
+</main>
+<script>
+// izquierda: lo que sabe · derecha: lo que tiene. Datos de ejemplo. Coordenadas x, y, z dentro de cada hemisferio.
+const KNOW = [
+  ['k1','Estado en SQLite','El estado de la app se guarda en SQLite','ok',[-.95,-.62,.55],['db.ts','backup.ts']],
+  ['k2','Memoria aparte','La memoria personal vive en su propia base','ok',[-1.45,-.1,-.3],['store.ts','indexer.ts']],
+  ['k3','Canales tipados','Cada canal IPC se declara en los tipos antes de usarse','ok',[-.6,-.12,.95],['types.ts','ipc.ts']],
+  ['k4','Sin commits de IA','Los planes nunca hacen commit ni staging','ok',[-1.25,.45,.45],['plans.ts']],
+  ['k5','Haiku por defecto','Las llamadas de fondo usan el modelo barato','pend',[-.62,.55,-.7],['summary.ts']],
+  ['k6','Importes en centavos','Los importes se guardan en centavos','pend',[-1.3,.62,-.55],[]],
+  ['k7','Vista lista','El Asistente tiene una vista de lista','old',[-.7,.8,.35],['NeuralMap.tsx']]
+]
+const FILES = {
+  'db.ts':[.7,-.66,.6],'types.ts':[.55,-.1,1.05],'ipc.ts':[1.2,-.08,.55],'store.ts':[.75,.3,-.85],'indexer.ts':[1.3,.42,-.3],
+  'backup.ts':[1.25,-.55,-.2],'plans.ts':[.8,.62,.5],'summary.ts':[1.5,.08,-.55],'NeuralMap.tsx':[.6,.85,-.05],
+  'chat.ts':[1.55,-.2,.3],'timer.ts':[1.3,.58,.25],'Chat.tsx':[.65,-.75,-.6]
+}
+const COL = { ok:'#4ff2d8', pend:'#ffb454', old:'#ff6b81', code:'#9d8cff', dark:'#4a5578' }
+const cv = document.getElementById('brain'), g = cv.getContext('2d')
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+let sel = 'k1', filter = null, yaw = -.35, pitch = .18, zoom = 1, spinning = !still, drag = null, hits = [], W = 0, H = 0
+const knows = f => KNOW.filter(k => k[5].includes(f))
+const statusOfFile = f => f === 'NeuralMap.tsx' ? 'old' : knows(f).length ? 'code' : 'dark'
+
+// corteza: nube de puntos sobre dos elipsoides con pliegues; la cara interior es plana, como la cisura
+const fold = (u, v) => 1 + .085 * Math.sin(9 * u + 3 * Math.sin(4 * v)) * Math.sin(7 * v + 2 * Math.sin(3 * u))
+const surface = (side, u, v) => {
+  const r = fold(u, v)
+  let x = side * .92 + Math.sin(v) * Math.cos(u) * 1.08 * r
+  const y = -Math.cos(v) * 1.18 * r * (Math.cos(v) < -.3 ? .9 : 1), z = Math.sin(v) * Math.sin(u) * 1.6 * r
+  x = side < 0 ? Math.min(x, -.07) : Math.max(x, .07)
+  return [x, y, z]
+}
+const cloud = [], wires = []
+for (const side of [-1, 1]) {
+  for (let i = 0; i < 1500; i++) cloud.push([side, surface(side, i * 2.39996, Math.acos(1 - 2 * (i + .5) / 1500))])
+  for (let w = 1; w < 12; w++) wires.push([side, Array.from({ length:91 }, (_, i) => surface(side, i / 90 * Math.PI * 2, w / 12 * Math.PI + .09 * Math.sin(i / 90 * Math.PI * 14 + w)))])
+}
+
+const project = ([x, y, z]) => {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch)
+  const x1 = x * cy + z * sy, z1 = -x * sy + z * cy
+  const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp
+  const k = 6 / (6 - z2), u = Math.min(W / 5.4, H / 3.3) * zoom
+  return { x:W / 2 + x1 * u * k, y:H / 2 + y1 * u * k, z:z2, k:k * zoom }
+}
+// 0 al fondo, 1 delante
+const near = z => Math.max(0, Math.min(1, (z + 1.9) / 3.8))
+const bez = (a, b, t) => {
+  const lift = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - .75, (a[2] + b[2]) / 2 + .35]
+  return [0, 1, 2].map(i => (1 - t) * (1 - t) * a[i] + 2 * (1 - t) * t * lift[i] + t * t * b[i])
+}
+
+function draw(time) {
+  const dpr = devicePixelRatio || 1
+  if (cv.width !== Math.round(cv.clientWidth * dpr) || cv.height !== Math.round(cv.clientHeight * dpr)) { cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr) }
+  W = cv.clientWidth; H = cv.clientHeight
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H)
+  const tint = side => side < 0 ? '79,242,216' : '157,140,255'
+  for (const [side, line] of wires) {
+    let prev = project(line[0])
+    for (let i = 1; i < line.length; i++) {
+      const p = project(line[i]), d = near((p.z + prev.z) / 2)
+      g.strokeStyle = `rgba(${tint(side)},${.05 + d * d * .26})`; g.lineWidth = .6 + d * .7
+      g.beginPath(); g.moveTo(prev.x, prev.y); g.lineTo(p.x, p.y); g.stroke(); prev = p
+    }
+  }
+  for (const [side, pt] of cloud) {
+    const p = project(pt), d = near(p.z)
+    g.fillStyle = `rgba(${tint(side)},${.12 + d * d * .6})`
+    g.fillRect(p.x, p.y, .7 + d * 1.5, .7 + d * 1.5)
+  }
+  const lit = new Set([sel])
+  KNOW.forEach(k => k[5].forEach(f => { if (k[0] === sel) lit.add(f); if (f === sel) lit.add(k[0]) }))
+  KNOW.forEach((k, n) => k[5].forEach((f, j) => {
+    const on = filter ? k[3] === filter : (k[0] === sel || f === sel)
+    g.strokeStyle = on ? COL[k[3]] : 'rgba(160,185,255,.17)'; g.lineWidth = on ? 2 : 1
+    g.shadowColor = COL[k[3]]; g.shadowBlur = on ? 12 : 0
+    g.beginPath()
+    for (let i = 0; i <= 24; i++) { const p = project(bez(k[4], FILES[f], i / 24)); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y) }
+    g.stroke()
+    if (on && !still) for (const off of [0, .5]) {
+      const p = project(bez(k[4], FILES[f], (time / 2600 + off + j * .13) % 1))
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 2.6 * p.k, 0, 7); g.fill()
+    }
+    g.shadowBlur = 0
+  }))
+  const nodes = [
+    ...KNOW.map(k => ({ id:k[0], label:k[1], at:k[4], st:k[3], r:10 })),
+    ...Object.entries(FILES).map(([f, at]) => ({ id:f, label:f, at, st:statusOfFile(f), r:5 + knows(f).length * 2.5 }))
+  ].map(n => ({ ...n, p:project(n.at) })).sort((a, b) => a.p.z - b.p.z)
+  hits = []
+  for (const n of nodes) {
+    const { x, y, z, k } = n.p, r = n.r * k, d = near(z), c = COL[n.st]
+    const off = filter ? n.st !== filter : !lit.has(n.id)
+    g.globalAlpha = (off ? .55 : 1) * (.55 + .45 * d)
+    const glow = g.createRadialGradient(x, y, 0, x, y, r * 2.8)
+    glow.addColorStop(0, c + (n.st === 'dark' ? '22' : '66')); glow.addColorStop(1, c + '00')
+    g.fillStyle = glow; g.beginPath(); g.arc(x, y, r * 2.8, 0, 7); g.fill()
+    // esfera: luz desde arriba a la izquierda
+    const ball = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r)
+    ball.addColorStop(0, '#fff'); ball.addColorStop(.35, c); ball.addColorStop(1, '#0a0f22')
+    g.fillStyle = n.st === 'pend' ? '#0a0f22' : ball; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill()
+    if (n.st === 'pend') { g.setLineDash([3, 3]); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); g.setLineDash([]) }
+    if (n.id === sel && !filter) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r + 4, 0, 7); g.stroke() }
+    if (!off || d > .72) {
+      g.font = `${n.id === sel ? '700 ' : ''}${Math.max(10, 11.5 * k)}px "Segoe UI",sans-serif`; g.textAlign = 'center'
+      g.lineWidth = 4; g.strokeStyle = 'rgba(5,7,15,.85)'; g.strokeText(n.label, x, y + r + 15)
+      g.fillStyle = n.st === 'dark' ? '#8492b5' : '#e8f1ff'; g.fillText(n.label, x, y + r + 15)
+    }
+    g.globalAlpha = 1
+    hits.push({ id:n.id, x, y, r:r + 6 })
+  }
+  for (const [text, at, c] of [['LO QUE SABE', [-1.2, -1.55, 0], '#4ff2d8'], ['LO QUE TIENE', [1.2, -1.55, 0], '#9d8cff']]) {
+    const p = project(at)
+    g.font = '11px "Cascadia Code",Consolas,monospace'; g.textAlign = 'center'; g.fillStyle = c; g.globalAlpha = .4 + .5 * near(p.z); g.fillText(text, p.x, p.y); g.globalAlpha = 1
+  }
+}
+
+function panel() {
+  const k = KNOW.find(x => x[0] === sel)
+  const st = k ? k[3] : statusOfFile(sel)
+  const name = { ok:'Confirmado por ti', pend:'Propuesto, sin confirmar', old:'Ya no coincide', code:'Archivo con conocimiento', dark:'Sin explicar' }[st]
+  const links = k ? k[5].map(f => [f, f, statusOfFile(f)]) : knows(sel).map(x => [x[0], x[2], x[3]])
+  side.innerHTML = `<span class="tag" style="--c:${COL[st]}">${name}</span><h2>${k ? k[2] : sel}</h2>
+    <h3>${k ? 'Se apoya en' : 'Lo que se sabe de él'}</h3>
+    ${links.map(([id, t, s]) => `<button class="item" data-go="${id}" style="--c:${COL[s]}"><i></i>${t}</button>`).join('') || `<p>${k ? 'Ningún archivo lo respalda todavía.' : 'Nadie ha explicado este archivo.'}</p>`}
+    ${k && k[3] === 'pend' ? '<h3>¿Es así?</h3><div class="acts"><button class="yes" data-a="ok">Sí, recordarlo</button><button data-a="no">No</button></div>' : ''}
+    ${k && k[3] === 'old' ? '<p>El archivo que lo respaldaba se eliminó.</p><div class="acts"><button data-a="no">Archivar</button></div>' : ''}
+    ${!k && st === 'dark' ? '<div class="acts"><button class="yes">Pedir que lo explique</button></div>' : ''}`
+  side.querySelectorAll('[data-go]').forEach(b => b.onclick = () => pick(b.dataset.go))
+  side.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    if (b.dataset.a === 'ok') k[3] = 'ok'; else { KNOW.splice(KNOW.indexOf(k), 1); sel = KNOW[0][0] }
+    panel()
+  })
+  const total = Object.keys(FILES).length, known = Object.keys(FILES).filter(f => statusOfFile(f) !== 'dark').length
+  sum.textContent = `${KNOW.filter(x => x[3] === 'ok').length} cosas confirmadas · ${known} de ${total} archivos explicados · ${KNOW.filter(x => x[3] === 'pend').length} por confirmar`
+}
+const pick = id => { sel = id; filter = null; press(); panel() }
+const press = () => document.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter))
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = filter === b.dataset.f ? null : b.dataset.f; press() })
+const under = e => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; return [...hits].reverse().find(h => Math.hypot(h.x - x, h.y - y) <= h.r) }
+cv.onpointerdown = e => { drag = { x:e.clientX, y:e.clientY, moved:0 }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag') }
+cv.onpointermove = e => {
+  if (!drag) return cv.classList.toggle('hit', !!under(e))
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+  drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY
+  yaw += dx * .007; pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * .006))
+}
+cv.onpointerup = e => { const h = drag && drag.moved < 5 && under(e); if (h) pick(h.id); drag = null; cv.classList.remove('drag') }
+cv.onwheel = e => { e.preventDefault(); zoom = Math.max(.65, Math.min(1.7, zoom * (e.deltaY > 0 ? .92 : 1.08))) }
+cv.onkeydown = e => {
+  const step = { ArrowLeft:[-.15, 0], ArrowRight:[.15, 0], ArrowUp:[0, -.12], ArrowDown:[0, .12] }[e.key]
+  if (step) { e.preventDefault(); yaw += step[0]; pitch += step[1] }
+}
+const label = () => { spin.textContent = spinning ? 'Pausar giro' : 'Girar'; spin.setAttribute('aria-pressed', spinning) }
+spin.onclick = () => { spinning = !spinning; label() }
+let last = 0
+const frame = time => {
+  // gira solo mientras no lo estés mirando de cerca
+  if (spinning && !drag && !cv.matches(':hover')) yaw += Math.min(50, time - last) * .00012
+  last = time; draw(time); requestAnimationFrame(frame)
+}
+label(); press(); panel(); requestAnimationFrame(frame)
+</script>
+</body>
+</html>

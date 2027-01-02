@@ -27,6 +27,31 @@ const stamp = (): string => {
 
 const summarizing = new Set<string>()
 
+/** Envío a una conversación de tarea con su contexto y memoria. `opts` lo usa Nexu para «Preguntar» (solo lectura). */
+export async function sendTaskMessage(convId: string, rawText: string, files?: Parameters<typeof chat.send>[2], ctx?: Parameters<typeof buildContext>[1], opts: { readOnly?: boolean; note?: string } = {}): Promise<void> {
+  const c = getDb().chats[convId]
+  // los comandos / (p. ej. /compact) viajan sin contexto; las variables de plantilla se rellenan con los datos de la tarea
+  if (c && !rawText.trimStart().startsWith('/')) {
+    const task = findTask(c.taskId)
+    const text = await expandVars(task, rawText)
+    const preview = ctx?.kinds.length ? await buildContext(task, ctx) : null
+    // memoria personal (opcional, desactivada por defecto): va delante como datos; con el ajuste apagado no hace nada
+    const mem = await personalForChat(text, task, { scope: `chat:${convId}`, convId, cwd: task?.branchDir || task?.folder || undefined })
+    rememberReport(convId, mem)
+    if (preview?.text || mem.text || text !== rawText || opts.readOnly || opts.note) {
+      const plain = preview ? withContext(preview, text) : text
+      // el registro de planes de la conversación viaja con el mensaje (son datos)
+      const body = opts.note ? `${opts.note}\n\n${plain}` : plain
+      const data = mem.used.filter((u) => u.kind === 'operational')
+      const recalled = mem.used.length - data.length
+      const labels = [...(preview?.labels ?? []), ...data.map((u) => `Datos de Nexu · ${u.label}`), ...(recalled ? [`Memoria personal (${recalled})`] : []), ...(mem.project && mem.used.some((u) => u.kind === 'project') ? [`Proyecto: ${mem.project.name}`] : [])]
+      chat.send(convId, text, files, { model: mem.text ? `${mem.text}\n\n${body}` : body, labels, readOnly: opts.readOnly })
+      return
+    }
+  }
+  chat.send(convId, rawText, files, opts.readOnly ? { model: rawText, labels: [], readOnly: true } : undefined)
+}
+
 /** Chat con la IA, contexto, notas de sesión, diseño (mockups), adjuntos, asistente, skills y uso. */
 export function registerAiIpc(): void {
   api('copilot:status', () => checkCopilot(getDb().settings.copilotCmd.trim() || 'copilot'))
@@ -62,23 +87,7 @@ export function registerAiIpc(): void {
   api('attach:save', (convId, name, data) => attachments.saveBytes(convId, name, data))
   api('attach:preview', (p) => attachments.preview(p))
   api('chat:send', async (convId, rawText, files, ctx): Promise<true> => {
-    const c = getDb().chats[convId]
-    // los comandos / (p. ej. /compact) viajan sin contexto; las variables de plantilla se rellenan con los datos de la tarea
-    if (c && !rawText.trimStart().startsWith('/')) {
-      const task = findTask(c.taskId)
-      const text = await expandVars(task, rawText)
-      const preview = ctx?.kinds.length ? await buildContext(task, ctx) : null
-      // memoria personal (opcional, desactivada por defecto): va delante como datos; con el ajuste apagado no hace nada
-      const mem = await personalForChat(text, task)
-      rememberReport(convId, mem)
-      if (preview?.text || mem.text || text !== rawText) {
-        const body = preview ? withContext(preview, text) : text
-        const labels = [...(preview?.labels ?? []), ...(mem.used.length ? [`Memoria personal (${mem.used.length})`] : [])]
-        chat.send(convId, text, files, { model: mem.text ? `${mem.text}\n\n${body}` : body, labels })
-        return true
-      }
-    }
-    chat.send(convId, rawText, files)
+    await sendTaskMessage(convId, rawText, files, ctx)
     return true // aceptado (el renderer restaura el input si la llamada falla)
   })
   api('chat:context', async (taskId, kinds) => buildContext(findTask(taskId), { kinds }))

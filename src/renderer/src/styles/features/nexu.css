@@ -1,0 +1,65 @@
+/* Nexu unificado (Hito 11): selector de intención del compositor y tarjeta de plan con fases, progreso e informe. */
+.nx-intent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 2px 8px; }
+.nx-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.nx-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-sm, 12px); font-weight: 600; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.nx-seg button:hover:not(:disabled) { color: inherit; }
+.nx-seg button:disabled { opacity: 0.55; cursor: default; }
+.nx-seg button.on { color: #fff; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #7c3aed)); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 45%, transparent); }
+.nx-seg button.edit.on { background: linear-gradient(135deg, #d97706, #db2777); box-shadow: 0 4px 14px rgb(219 39 119 / 35%); }
+.nx-seg button.plan.on { background: linear-gradient(135deg, #0891b2, #4f46e5); box-shadow: 0 4px 14px rgb(79 70 229 / 35%); }
+.nx-can { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--fs-xs, 11px); }
+
+.asst-msgs .plan-card, .msgs .plan-card { position: relative; border: 1px solid transparent; border-radius: 16px; padding: 14px 16px; background: linear-gradient(var(--panel), var(--panel)) padding-box, linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, transparent), rgb(219 39 119 / 35%), var(--line)) border-box; box-shadow: 0 10px 30px rgb(0 0 0 / 18%); }
+.plan-card > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-kind { font-size: var(--fs-xs, 11px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.plan-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; list-style: none; margin: 10px 0; padding: 0; }
+.plan-steps li { border-top: 3px solid var(--line); padding-top: 5px; font-size: var(--fs-xs, 11px); color: var(--muted); text-align: center; }
+.plan-steps li.nx-done { border-color: var(--accent); color: inherit; }
+.plan-steps li.nx-now { border-color: var(--accent); color: inherit; font-weight: 700; animation: nx-pulse 1.6s ease-in-out infinite; }
+.plan-steps.broken li.nx-now { border-color: #ef4444; animation: none; }
+.plan-live { list-style: none; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: var(--fs-sm, 12px); }
+.plan-live li::before { content: '✓'; display: inline-block; width: 18px; color: #22c55e; }
+.plan-live li.nx-now::before { content: '●'; color: var(--accent); animation: nx-pulse 1s ease-in-out infinite; }
+.plan-needs { border: 1px solid rgb(217 119 6 / 55%); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.plan-result pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+.asst-item.task b::before { content: '◆ '; color: var(--accent); }
+@keyframes nx-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .plan-steps li.nx-now, .plan-live li.nx-now::before { animation: none; } }
+@media (max-width: 760px) { .nx-can { flex-basis: 100%; } .plan-steps li { font-size: 10px; } }
+/* hilo estrecho: la fila del modelo y Enviar baja de línea en vez de desbordar */
+.asst-composer .cmeta { flex-wrap: wrap; row-gap: 6px; }
+.asst-composer .asst-send { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; min-width: 0; }
+.asst-composer .model-pill { min-width: 0; max-width: 190px; }
+.asst-composer .nx-intent { min-width: 0; max-width: 100%; }
+.asst-composer .nx-seg button { padding-inline: 10px; }
+/* con el hilo estrecho el compositor no puede comerse el historial: fuera las ayudas, queda lo que actúa */
+.asst-composer { container-type: inline-size; }
+@container (max-width: 520px) {
+  .asst-composer .cmeta-k, .asst-composer .nx-can { display: none; }
+  .asst-composer .nx-intent { padding-bottom: 4px; }
+}
+.cmeta .nx-intent { padding: 0; }
+.cmeta .nx-can { display: none; }
+@container (max-width: 520px) { .asst-composer .cmeta.cmeta-v2 .cmeta-k { display: none; } }
+.plan-list { scroll-margin-top: 8px; }
+/* en el chat de tarea la columna es vertical: el aviso ocupa solo su línea (nunca el alto del hilo) y va alineado con el compositor */
+.chat-main > .asst-plan-why { flex: none; width: calc(100% - 24px); max-width: 860px; margin: 0 auto 8px; justify-content: flex-start; }
+.chat-main > .asst-plan-why span { flex: 0 1 auto; }
+.msgs > .plan-list { flex: none; }
+/* ventana baja: el aviso se queda en una línea (el texto completo, al pasar el ratón) para dejar sitio al hilo */
+@media (max-height: 700px) {
+  .chat-main > .asst-plan-why { flex-wrap: nowrap; margin-bottom: 4px; }
+  .chat-main > .asst-plan-why span { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-main > .asst-plan-why .btn { flex: none; padding-block: 2px; }
+}
+/* y el relleno del hilo cede antes de que el aviso se salga de la columna */
+@media (max-height: 700px) { html .chatpane .chat-main:has(> .asst-plan-why) > .msgs { padding-block: 0; min-height: 0; } }
+
+/* Hito 12: aprendizaje pendiente y valoración del resultado, dentro del hilo */
+.learn-ask { flex: none; display: flex; flex-direction: column; gap: 8px; max-width: 860px; width: calc(100% - 24px); margin: 0 auto 8px; max-height: min(220px, 34vh); overflow-y: auto; }
+.learn-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+.learn-item p { flex: 1 1 260px; margin: 0; overflow-wrap: anywhere; }
+.learn-item small { display: block; color: var(--muted); }
+.learn-actions, .plan-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plan-verdict b { flex: 1 1 100%; font-size: var(--fs-sm, 13px); }
+.plan-verdict input { flex: 1 1 220px; min-width: 0; }

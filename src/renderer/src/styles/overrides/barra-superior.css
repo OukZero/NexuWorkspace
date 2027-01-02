@@ -1,68 +1,10 @@
 /* Menú en barra superior (Ajustes → Apariencia → Menú): el riel pasa a ser una fila horizontal arriba de todo,
    con las herramientas (buscar, música, timer, avisos…) dentro. Diseño y etiquetas se eligen en Personalizar. */
-html[data-dock="top"] {
-  --tb-bg: #15131c; --tb-fg: #f2f0f8; --tb-mute: #a9a4bd; --tb-hover: rgba(255, 255, 255, .09); --tb-on: rgba(255, 255, 255, .14); --tb-line: rgba(255, 255, 255, .12);
-}
-html[data-dock="top"][data-top-style="tema"] { --tb-bg: var(--panel); --tb-fg: var(--text); --tb-mute: var(--muted); --tb-hover: var(--gl2, var(--panel2)); --tb-on: var(--gl2, var(--panel2)); --tb-line: var(--ln); }
-html[data-dock="top"][data-top-style="acento"] { --tb-bg: var(--grad, var(--accent)); --tb-fg: #fff; --tb-mute: rgba(255, 255, 255, .78); --tb-hover: rgba(255, 255, 255, .16); --tb-on: rgba(255, 255, 255, .28); --tb-line: rgba(255, 255, 255, .25); }
-
-html[data-dock="top"] body { flex-direction: column; }
-html[data-dock="top"] body .navrail {
-  position: relative; inset: auto; order: -1; flex: none; z-index: 40;
-  width: 100%; height: 48px; min-height: 0; padding: 0 12px; gap: 8px;
-  flex-direction: row; align-items: center; overflow: visible;
-  border-radius: 0; clip-path: none; transform: none; box-shadow: none;
-  border: 0; border-bottom: 1px solid var(--tb-line);
-  background: var(--tb-bg); color: var(--tb-fg);
-}
 /* el plegado (guardado en localStorage) y los temas con riel estrecho no aplican aquí: si no, solo se vería la «N» */
-html[data-dock="top"] body .navrail.navrail[data-folded] { width: 100%; clip-path: none; transition: none; }
-html[data-dock="top"] body main { flex: 1; min-height: 0; }
-
-html[data-dock="top"] .navrail .tn-head { flex: none; margin: 0; display: flex; align-items: center; gap: 8px; }
-html[data-dock="top"] .navrail .tn-logo { margin: 0; width: 28px; height: 28px; border-radius: 9px; font-size: 14px; box-shadow: none; animation: none; }
-html[data-dock="top"] .navrail .tn-brand { font-size: 15px; font-weight: 800; letter-spacing: .01em; color: var(--tb-fg); }
-
-html[data-dock="top"] .navrail .tn-items { scrollbar-width: none; flex: 0 1 auto; flex-direction: row; align-items: center; gap: 2px; margin: 0 0 0 6px; overflow-x: auto; overflow-y: hidden; }
-html[data-dock="top"] .navrail .tn-items::-webkit-scrollbar { display: none; }
-html[data-dock="top"] .navrail .tn-items .tn-glabel,
-html[data-dock="top"] .navrail .tn-items .tn-gsep,
-html[data-dock="top"] .navrail .tn-fold { display: none; }
-html[data-dock="top"] .navrail .nr-sp { display: none; }
-
-html[data-dock="top"] .navrail .tn-i { flex: none; width: auto; height: 32px; margin: 0; padding: 0 12px; gap: 6px; justify-content: flex-start; text-align: left; border-radius: 9px; font-size: 13px; color: var(--tb-mute); background: none; box-shadow: none; transform: none; }
-html[data-dock="top"] .navrail .tn-i:hover { color: var(--tb-fg); background: var(--tb-hover); transform: none; }
-html[data-dock="top"] .navrail.navrail .tn-i.on { color: var(--tb-fg); background: var(--tb-on); box-shadow: inset 0 -2px 0 var(--accent); }
-html[data-dock="top"] .navrail .tn-plus { border: 1px dashed var(--tb-line); }
-html[data-dock="top"] .navrail .tn-t { display: inline !important; max-width: none; opacity: 1; }
 /* solo iconos: los nombres salen en el tooltip */
-html[data-dock="top"][data-top-labels="off"] .navrail .tn-t { display: none !important; }
-html[data-dock="top"][data-top-labels="off"] .navrail .tn-i { padding: 0 10px; }
 
 /* herramientas dentro de la barra */
-html[data-dock="top"] .navrail .tb-tools { margin-left: auto; flex: none; gap: 10px; color: var(--tb-fg); }
-html[data-dock="top"] .navrail .tb-search { height: 32px; width: auto; min-width: 180px; max-width: 280px; border-radius: 9px; background: var(--tb-hover); border: 1px solid var(--tb-line); color: var(--tb-mute); }
-html[data-dock="top"] .navrail .tb-search kbd { border-color: var(--tb-line); color: var(--tb-mute); }
-html[data-dock="top"] .navrail .tb-grp + .tb-grp::before { background: var(--tb-line); }
-html[data-dock="top"] .navrail .tb-tools .ib { width: 30px; height: 30px; background: none; border-color: transparent; color: var(--tb-mute); }
-html[data-dock="top"] .navrail .tb-tools .ib:hover { background: var(--tb-hover); color: var(--tb-fg); transform: none; box-shadow: none; }
-html[data-dock="top"] .navrail .tb-live .now, html[data-dock="top"] .navrail .tb-live .miniplayer { background: var(--tb-hover); border-color: var(--tb-line); color: var(--tb-fg); }
-@media (max-width: 1250px) { html[data-dock="top"] .navrail .tb-search span, html[data-dock="top"] .navrail .tb-search kbd { display: none; } html[data-dock="top"] .navrail .tb-search { min-width: 0; } }
 
 /* el tema Sorvo convierte el avatar en una tarjeta ancha con nombre: aquí vuelve a ser el círculo */
-html[data-dock="top"] body .navrail .rail-av { flex: 0 0 30px; align-self: center; box-sizing: border-box; margin: 0; width: 30px !important; height: 30px !important; padding: 0; gap: 0; justify-content: center; border-radius: 50%; min-width: 30px !important; min-height: 30px !important; max-height: 30px !important; aspect-ratio: 1; overflow: hidden; }
-html[data-dock="top"] body .navrail .rail-av .rs-av { position: absolute; inset: 0; width: auto !important; height: auto !important; min-height: 0 !important; display: grid; place-items: center; font-size: 13px; margin: 0; border-radius: 50%; }
-html[data-dock="top"] body .navrail .rail-av .rs-txt,
-html[data-dock="top"] body .navrail .rail-av .rs-gear { display: none !important; }
 
 /* Modo edición: la barra está bloqueada salvo que se pulse el candado */
-:root[data-dock="top"] .tn-edit { opacity: .55; margin-left: 4px }
-:root[data-dock="top"] .tn-edit:hover, :root[data-dock="top"] .tn-edit.on { opacity: 1 }
-:root[data-dock="top"] .tn-edit.on .tn-t { display: inline !important }
-:root[data-dock="top"] .tn-i.editing { outline: 1px dashed var(--tb-mute); outline-offset: -2px; cursor: grab; position: relative; padding-right: 22px }
-:root[data-dock="top"] .tn-i.editing:active { cursor: grabbing }
-:root[data-dock="top"] .tn-i.editing.dragging { opacity: .4 }
-:root[data-dock="top"] .tn-i.editing.dropto { outline: 2px solid var(--accent); background: var(--tb-hover) }
-:root[data-dock="top"] .tn-x { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 14px; height: 14px; line-height: 14px; text-align: center; font-size: 9px; border-radius: 50%; background: var(--tb-hover); cursor: pointer }
-:root[data-dock="top"] .tn-x:hover { background: #e5484d; color: #fff }
-:root[data-dock="top"] .tn-pin { font-size: 11px; opacity: .7 }

@@ -145,7 +145,7 @@ export function FintocView(): ReactNode {
 
   if (!status.configured)
     return (
-      <div style={{ padding: 16, maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="fintoc-setup" style={{ padding: 16, maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <b>Conecta tu organización de Fintoc</b>
         <span className="meta">Pega la secret key (sk_live_… o sk_test_…). Se guarda cifrada en este equipo y nunca vuelve a mostrarse.</span>
         <input type="password" autoComplete="off" value={keyDraft} placeholder="sk_live_…" onChange={(e) => setKeyDraft(e.target.value)} />

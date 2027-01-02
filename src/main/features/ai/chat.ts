@@ -69,7 +69,7 @@ function onControl(convId: string, child: ChildProcess, ev: ControlEvent): void 
     return
   }
   const r = ev.request
-  if (r?.subtype !== 'can_use_tool' || !r.tool_name) return reply(child, id, {}, 'Solicitud no soportada por Nexu Workspace')
+  if (r?.subtype !== 'can_use_tool' || !r.tool_name) return reply(child, id, {}, 'Solicitud no soportada por Nexu')
   const tool = r.tool_name
   const input = r.input ?? {}
   // preguntas al usuario y planes necesitan una interfaz propia que el chat no tiene: Claude debe preguntar en texto
@@ -593,6 +593,8 @@ function buildContent(text: string, files: Attachment[]): string | Array<Record<
 export interface SendExtra {
   model: string
   labels: string[]
+  /** Nexu «Preguntar»: este turno no puede editar archivos ni ejecutar comandos. */
+  readOnly?: boolean
 }
 
 export function send(convId: string, rawText: string, rawFiles?: Attachment[], extra?: SendExtra): void {
@@ -631,7 +633,8 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
   const startRun = (): void => {
   const provider: Provider = chat.provider ?? 'claude'
   const prof = profilesOf(db.settings).find((p) => p.id === chat.profileId)
-  const readOnly = chat.kind === 'review' || chat.kind === 'diagram' ||!!prof?.readOnly
+  const readOnly = chat.kind === 'review' || chat.kind === 'diagram' ||!!prof?.readOnly || !!extra?.readOnly
+  const askOnly = !!extra?.readOnly
   // cuenta cerca del límite: pasa al modelo más barato (si se activó en Ajustes)
   let useModel = chat.model
   const cheapAt = db.settings.cheapAt ?? 0
@@ -673,8 +676,8 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
       prompt,
       sessionId: chat.sessionId,
       model: useModel,
-      allow: copilotAllow(chat.mode === 'agent'),
-      deny: readOnly ? [...copilotDeny(), 'write'] : copilotDeny(),
+      allow: askOnly ? [] : copilotAllow(chat.mode === 'agent'),
+      deny: readOnly ? [...copilotDeny(), 'write', ...(askOnly ? ['shell'] : [])] : copilotDeny(),
       addDirs: [...dirs.dirs, ...(files.length ? [attachRoot()] : []), ...(design ? [mockupsDir(task.id), styleDir()] : [])],
       images: files.filter((f) => f.image).map((f) => f.path)
     })
@@ -694,7 +697,7 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     const note = resume ? '' : [groupNote(task), prof?.instructions, dNote(chat, convId)].filter(Boolean).join('\n\n')
     if (note) prompt = `[Contexto de carpetas]\n${note}\n\n[Pedido]\n${prompt}`
     // sin modelo elegido se usa uno concreto: el «auto» del CLI no devuelve respuesta con clave de API
-    child = spawn(`${db.settings.geminiCmd.trim() || 'gemini'} ${geminiArgs({ sessionId: sid, resume, model: useModel || 'gemini-3-flash-preview', readOnly, agent: chat.mode === 'agent' }).join(' ')}`, { shell: true, cwd: task.folder, windowsHide: true })
+    child = spawn(`${db.settings.geminiCmd.trim() || 'gemini'} ${geminiArgs({ sessionId: sid, resume, model: useModel || 'gemini-3-flash-preview', readOnly, agent: !askOnly && chat.mode === 'agent' }).join(' ')}`, { shell: true, cwd: task.folder, windowsHide: true })
     child.stdin?.on('error', () => {})
     child.stdin?.end(prompt)
     // el texto llega en fragmentos (delta) o completo; los fragmentos se acumulan y se guardan al terminar
@@ -740,23 +743,23 @@ export function send(convId: string, rawText: string, rawFiles?: Attachment[], e
     // la entrada por stream-json (en vez de texto plano) es lo que permite ejecutar comandos / como /compact
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages']
     // modo del chat: «agent» actúa sin preguntar; «ask» pregunta antes de editar o ejecutar; sin elegir, manda la política de Ajustes
-    const mode: ChatMode | undefined = chat.mode
+    const mode: ChatMode | undefined = askOnly ? undefined : chat.mode
     // «plan»: Claude investiga en solo lectura y responde con un plan, sin editar ni ejecutar
-    args.push('--permission-mode', mode === 'plan' ? 'plan' : mode === 'ask' ? 'default' : 'acceptEdits')
+    args.push('--permission-mode', askOnly ? 'default' : mode === 'plan' ? 'plan' : mode === 'ask' ? 'default' : 'acceptEdits')
     // aprobación interactiva: lo que no esté permitido ni bloqueado llega como control_request y lo contesta la interfaz
-    interactive = mode ? mode === 'ask' : db.settings.commandPolicy === 'ask'
+    interactive = !askOnly && (mode ? mode === 'ask' : db.settings.commandPolicy === 'ask')
     if (interactive) args.push('--permission-prompt-tool', 'stdio')
     if (chat.sessionId) args.push('--resume', chat.sessionId)
     if (useModel) args.push('--model', useModel)
     if (db.settings.autocompactTokens >= 100_000) args.push('--autocompact', String(db.settings.autocompactTokens))
     // comandos de shell permitidos (Ajustes); el bloqueo fijo va junto con la denegación de edición de las carpetas de solo lectura
-    const allow = claudeAllow(mode === 'agent')
+    const allow = askOnly ? [] : claudeAllow(mode === 'agent')
     // Diseño: consultar la web para referencias (marca, colores, estructura). Un solo --allowedTools con todo.
     if (chat.kind === 'design' || db.settings.claudeWeb !== false) allow.push('WebFetch', 'WebSearch')
     if (allow.length) args.push('--allowedTools', ...allow.map((r) => `"${r}"`))
     // grupos de carpetas: acceso de lectura/escritura (--add-dir) y solo lectura (regla de denegación de edición)
     // la revisión es de solo lectura: no puede editar ni crear archivos
-    const access = groupAccess(task, readOnly ? [...claudeDeny(), 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'] : claudeDeny())
+    const access = groupAccess(task, readOnly ? [...claudeDeny(), 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', ...(askOnly ? ['Bash'] : [])] : claudeDeny())
     args.push(...access.args)
     if (files.length) args.push('--add-dir', `"${attachRoot()}"`) // para que Claude pueda leer los adjuntos no gráficos
     // pestaña Diseño: acceso a la carpeta de mockups de la tarea e instrucciones de diseño como parte del system prompt

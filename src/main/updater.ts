@@ -10,6 +10,7 @@ import { stopActive } from './features/time/timer'
 import { cleanup } from './quit'
 import { showUpdating } from './splash'
 import { markInjectedToken } from './childEnv'
+import { updateFeed } from './auth'
 
 const HOUR = 3_600_000
 let state: UpdateState = { status: app.isPackaged ? 'idle' : 'dev', current: app.getVersion() }
@@ -32,7 +33,7 @@ function explain(e: Error): string {
   if (/404|Not Found/i.test(m)) return `No hay publicaciones accesibles en GitHub. Si el repositorio es privado, pon un token de solo lectura en Ajustes → Actualizaciones; si no, aún no se ha publicado ninguna versión. [${clip(m.split('\n')[0], 260)}]`
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|net::|getaddrinfo/i.test(m)) return 'Sin conexión con GitHub: se reintentará más tarde.'
   if (/latest\.yml/i.test(m)) return 'La publicación no incluye latest.yml: usa «npm run release» para publicarla.'
-  if (/app-update\.yml/i.test(m)) return 'Esta copia no trae la configuración de actualizaciones. Instala la versión con el instalador (Nexu-Workspace-Setup) para que se actualice sola.'
+  if (/app-update\.yml/i.test(m)) return 'Esta copia no trae la configuración de actualizaciones. Instala la versión con el instalador (Umbra-Workspace-Setup) para que se actualice sola.'
   return clip(m.split('\n')[0], 220)
 }
 
@@ -43,6 +44,21 @@ function applyToken(): void {
   if (process.env.GH_TOKEN !== t) markInjectedToken(t) // solo si lo pone la app: un GH_TOKEN propio del usuario no se toca
   process.env.GH_TOKEN = t // electron-updater lo usa para pedir los assets privados
   autoUpdater.addAuthHeader(`token ${t}`)
+}
+
+/** Origen de las actualizaciones. Devuelve false si hay control de acceso y todavía no hay sesión. */
+async function applySource(): Promise<boolean> {
+  const feed = await updateFeed()
+  if (feed === 'sin-sesion') return false
+  if (!feed) {
+    applyToken()
+    return true
+  }
+  autoUpdater.setFeedURL({ provider: 'generic', url: feed.url })
+  autoUpdater.requestHeaders = feed.headers
+  // la descarga parcial pediría trozos a través de la función; se baja entero desde el enlace firmado
+  autoUpdater.disableDifferentialDownload = true
+  return true
 }
 
 function wire(): void {
@@ -67,8 +83,8 @@ export async function check(): Promise<UpdateState> {
   wire()
   if (['checking', 'downloading', 'ready'].includes(state.status)) return state
   autoUpdater.autoDownload = auto()
-  applyToken()
   try {
+    if (!(await applySource())) return state
     await autoUpdater.checkForUpdates()
   } catch (e) {
     if (state.status !== 'error') set({ status: 'error', error: explain(e as Error), checkedAt: Date.now() })
@@ -79,8 +95,8 @@ export async function check(): Promise<UpdateState> {
 export async function download(): Promise<void> {
   if (!app.isPackaged || state.status !== 'available') return
   set({ status: 'downloading', percent: 0 })
-  applyToken()
   try {
+    if (!(await applySource())) throw new Error('Inicia sesión para descargar la actualización.')
     await autoUpdater.downloadUpdate()
   } catch (e) {
     set({ status: 'error', error: explain(e as Error) })

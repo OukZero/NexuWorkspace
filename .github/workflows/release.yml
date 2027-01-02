@@ -55,4 +55,4 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           ls release
-          gh release create "v$v" "release/Nexu-Workspace-Setup-$v.exe" "release/Nexu-Workspace-Setup-$v.exe.blockmap" release/latest.yml --title "v$v" --generate-notes --verify-tag
+          gh release create "v$v" "release/Umbra-Workspace-Setup-$v.exe" "release/Umbra-Workspace-Setup-$v.exe.blockmap" release/latest.yml --title "v$v" --generate-notes --verify-tag

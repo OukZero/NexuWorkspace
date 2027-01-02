@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { DEFAULT_APPEARANCE, DEFAULT_CUSTOM, ACCENTS, CODE_FONTS, PRESETS, SYNTAX, UI_FONTS, applyLook, currentLook, fontInstalled, isHex, parseLook, presetFor, update, useAppearance } from '../../theme'
+import { DEFAULT_APPEARANCE, DEFAULT_CUSTOM, ACCENTS, CODE_FONTS, NAV_ARTS, PRESETS, SYNTAX, UI_FONTS, applyLook, currentLook, fontInstalled, isHex, parseLook, presetFor, update, useAppearance } from '../../theme'
 import type { Appearance, Bubbles, Density, Preset, Radius, ThemeMode } from '../../theme'
 import { useDB } from '../../store'
 import { useUi } from '../../ui'
-import { NAV_GROUPS } from '../../navDefs'
 import { LIMITS, applyPreset, deletePreset, savePreset, savedLayouts, setLayout, useLayout } from '../../layout'
 import { Select } from '../ui/Select'
 import { BackgroundPicker } from '../ui/BackgroundPicker'
@@ -115,12 +114,12 @@ const SEC_PART: Record<string, string> = {
   'Cambio de tema': 'apariencia',
   'Tipografía': 'interfaz',
   'Forma y densidad': 'interfaz',
-  'Menú lateral y ventana': 'interfaz',
+  Ventana: 'interfaz',
+  'Fondo del menú lateral': 'apariencia',
   'Animaciones y sonido': 'efectos',
   'Acompañante': 'personaje',
   'Chat y código': 'interfaz',
   'Disposiciones': 'interfaz',
-  'Menú superior': 'interfaz',
   'Color por proyecto y cliente': 'interfaz',
   'Mi personaje': 'personaje'
 }
@@ -218,22 +217,11 @@ export function AppearanceSettings({ part = 'apariencia' }: { part?: string }): 
   }
 
   const reset = async (): Promise<void> => {
-    if (!(await ui.confirm('Se restablecen colores, tipografía, forma, menú y colores por proyecto. Tus temas guardados se conservan.', { title: 'Restablecer apariencia', confirmLabel: 'Restablecer', danger: true }))) return
+    if (!(await ui.confirm('Se restablecen colores, tipografía, forma y colores por proyecto. Tus temas guardados se conservan.', { title: 'Restablecer apariencia', confirmLabel: 'Restablecer', danger: true }))) return
     update({ ...DEFAULT_APPEARANCE, saved: a.saved })
   }
 
   const fontOptions = (list: string[], def: string): Array<{ value: string; label: string }> => [{ value: '', label: def }, ...list.map((f) => ({ value: f, label: f }))]
-  const navMove = (id: string, group: string[], d: -1 | 1): void => {
-    const base = ordered(group)
-    const i = base.indexOf(id)
-    const j = i + d
-    if (j < 0 || j >= base.length) return
-    ;[base[i], base[j]] = [base[j], base[i]]
-    update({ nav: { ...a.nav, order: [...a.nav.order.filter((x) => !group.includes(x)), ...base] } })
-  }
-  const ordered = (group: string[]): string[] => [...group].sort((x, y) => (a.nav.order.indexOf(x) < 0 ? 1000 + group.indexOf(x) : a.nav.order.indexOf(x)) - (a.nav.order.indexOf(y) < 0 ? 1000 + group.indexOf(y) : a.nav.order.indexOf(y)))
-  const togglePin = (id: string): void => update({ nav: { ...a.nav, pinned: a.nav.pinned.includes(id) ? a.nav.pinned.filter((x) => x !== id) : [...a.nav.pinned, id] } })
-  const toggleNav = (id: string): void => update({ nav: { ...a.nav, hidden: a.nav.hidden.includes(id) ? a.nav.hidden.filter((x) => x !== id) : [...a.nav.hidden, id] } })
 
   const accentSwatch = (key: string): string => (key in ACCENTS ? ACCENTS[key][0] : '')
   const presetOptions = (extra?: string): Array<{ value: string; label: string; group?: string }> => [
@@ -281,6 +269,18 @@ export function AppearanceSettings({ part = 'apariencia' }: { part?: string }): 
           <Mock p={presetFor('custom') as Preset} />
         </Card>
       </div>
+      </Sec>
+
+      {/* ---------------- fondo del menú ---------------- */}
+      <Sec icon="menu" title="Fondo del menú lateral" sub="Un dibujo detrás de las secciones, con los colores del tema">
+        <div className="ap-arts">
+          {NAV_ARTS.map(([id, label]) => (
+            <button key={id} type="button" className={`ap-art${a.navArt === id ? ' on' : ''}`} aria-pressed={a.navArt === id} onClick={() => update({ navArt: id })}>
+              <span className="nav-art" data-art={id === 'tema' ? (PRESETS[a.preset]?.art ?? 'luces') : id} aria-hidden="true" />
+              <small>{label}</small>
+            </button>
+          ))}
+        </div>
       </Sec>
 
       {/* ---------------- fondo ---------------- */}
@@ -475,35 +475,7 @@ export function AppearanceSettings({ part = 'apariencia' }: { part?: string }): 
       )}
       </Sec>
 
-      <Sec icon="disp" title="Menú lateral y ventana" sub="Dónde va el menú y qué pasa al minimizar">
-      <div className="ap-row">
-        <label>Menú lateral</label>
-        <Seg<Appearance['dock']> label="Menú lateral" value={a.dock} onChange={(dock) => update({ dock })} options={[['left', 'Fijo a la izquierda'], ['right', 'Barra derecha que se esconde'], ['top', 'Barra superior'], ['v2', 'V2: riel de áreas']]} />
-      </div>
-      {a.dock === 'v2' && (
-        <div className="ap-row">
-          <label>Vista del inicio</label>
-          <Seg<Appearance['homeLayout']> label="Vista del inicio" value={a.homeLayout} onChange={(homeLayout) => update({ homeLayout })} options={[['foco', 'Foco protagonista'], ['bento', 'Mosaico'], ['agenda', 'Agenda del día']]} />
-        </div>
-      )}
-      {a.dock === 'v2' && (
-        <div className="ap-row">
-          <label>Color del recuadro</label>
-          <Seg<Appearance['tileColor']> label="Color del recuadro" value={a.tileColor} onChange={(tileColor) => update({ tileColor })} options={[['auto', 'Automático (contraste)'], ['acento', 'Acento del tema'], ['violeta', 'Violeta'], ['azul', 'Azul'], ['coral', 'Coral'], ['ambar', 'Ámbar'], ['rosa', 'Rosa'], ['grafito', 'Grafito']]} />
-        </div>
-      )}
-      {a.dock === 'top' && (
-        <>
-          <div className="ap-row">
-            <label>Barra superior: módulos</label>
-            <Seg<'si' | 'no'> label="Nombre de los módulos" value={a.topLabels ? 'si' : 'no'} onChange={(v) => update({ topLabels: v === 'si' })} options={[['si', 'Con nombre'], ['no', 'Solo iconos (tooltip)']]} />
-          </div>
-          <div className="ap-row">
-            <label>Barra superior: diseño</label>
-            <Seg<Appearance['topStyle']> label="Diseño de la barra superior" value={a.topStyle} onChange={(topStyle) => update({ topStyle })} options={[['oscura', 'Oscura'], ['tema', 'Color del tema'], ['acento', 'Acento']]} />
-          </div>
-        </>
-      )}
+      <Sec icon="disp" title="Ventana" sub="Qué pasa al minimizar">
       <div className="ap-row">
         <label>Al minimizar</label>
         <Seg<'barra' | 'flotante'>
@@ -590,42 +562,6 @@ export function AppearanceSettings({ part = 'apariencia' }: { part?: string }): 
       <Sec icon="disp" title="Disposiciones" sub="Ventanas guardadas: panel, tamaños y modo foco">
       <div className="meta">Guarda cómo tienes la ventana (panel lateral, anchos, terminal y modo foco) y vuelve a ella con un clic o con Ctrl+K. Los bordes de los paneles se arrastran con el mouse.</div>
       <Layouts />
-      </Sec>
-
-      {/* ---------------- menú ---------------- */}
-      <Sec icon="menu" title="Menú superior" sub="Qué se fija arriba y en qué orden">
-      <div className="meta">Fija en la barra superior lo más importante; el resto queda en el botón «+». También puedes ordenar u ocultar secciones (siguen disponibles con Ctrl+K).</div>
-      <div className="ap-nav">
-        {NAV_GROUPS.map((g) => {
-          const ids = g.items.map(([v]) => v as string)
-          const label = (id: string): string => g.items.find(([v]) => v === id)?.[2] ?? id
-          const icon = (id: string): string => g.items.find(([v]) => v === id)?.[1] ?? ''
-          return (
-            <div key={g.title}>
-              <div className="ap-nav-g">{g.title}</div>
-              {ordered(ids).map((id) => (
-                <div key={id} className={`ap-nav-i ${a.nav.hidden.includes(id) ? 'off' : ''}`}>
-                  <span aria-hidden>{icon(id)}</span>
-                  <span className="grow">{label(id)}</span>
-                  <button className="icon" title="Subir" aria-label={`Subir ${label(id)}`} onClick={() => navMove(id, ids, -1)}>
-                    ↑
-                  </button>
-                  <button className="icon" title="Bajar" aria-label={`Bajar ${label(id)}`} onClick={() => navMove(id, ids, 1)}>
-                    ↓
-                  </button>
-                  <button className="icon" title={a.nav.pinned.includes(id) ? 'Quitar de la barra' : 'Fijar en la barra'} aria-label={`${a.nav.pinned.includes(id) ? 'Desfijar' : 'Fijar'} ${label(id)}`} aria-pressed={a.nav.pinned.includes(id)} onClick={() => togglePin(id)}>
-                    {a.nav.pinned.includes(id) ? '📌' : '＋'}
-                  </button>
-                  <button className="icon" title={a.nav.hidden.includes(id) ? 'Mostrar' : 'Ocultar'} aria-label={`${a.nav.hidden.includes(id) ? 'Mostrar' : 'Ocultar'} ${label(id)}`} onClick={() => toggleNav(id)}>
-                    {a.nav.hidden.includes(id) ? '🚫' : '👁'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )
-        })}
-      </div>
-
       </Sec>
 
       {/* ---------------- color por proyecto ---------------- */}

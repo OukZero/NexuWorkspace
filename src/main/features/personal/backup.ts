@@ -97,7 +97,12 @@ export interface RestoreOptions {
   migrations?: Migration[]
   /** Se ejecuta siempre al terminar, con éxito o con error (p. ej. invalidar la caché de vectores). */
   onFinish?: () => void
+  /** Dentro de la transacción, tras el volcado y las migraciones (p. ej. reaplicar exclusiones). Si lanza, se revierte todo. */
+  afterRestore?: (conn: DatabaseSync) => void
 }
+
+/** Privacidad: una copia antigua no puede «des-excluir» nada, así que estas tablas siempre conservan lo vivo. */
+const KEEP_LIVE = new Set(['pai_exclusions', 'pai_exclusion_log'])
 
 /**
  * Vuelca una copia en la base abierta. Solo toca las tablas que existen en ambas; las que la copia no tiene
@@ -137,6 +142,7 @@ export function restoreBackup(conn: DatabaseSync, dir: string, name: string, opt
       conn.exec('BEGIN IMMEDIATE')
       try {
         for (const t of tables) {
+          if (KEEP_LIVE.has(t)) continue
           const live = (conn.prepare(`PRAGMA main.table_info("${t}")`).all() as { name: string }[]).map((c) => c.name)
           if (!live.length) continue
           const bk = new Set((conn.prepare(`PRAGMA bk.table_info("${t}")`).all() as { name: string }[]).map((c) => c.name))
@@ -146,6 +152,7 @@ export function restoreBackup(conn: DatabaseSync, dir: string, name: string, opt
         }
         // si la copia era de un esquema anterior se deja al día dentro de la misma transacción
         applyMigrations(conn, list)
+        opts.afterRestore?.(conn)
         conn.exec('COMMIT')
       } catch (e) {
         conn.exec('ROLLBACK')

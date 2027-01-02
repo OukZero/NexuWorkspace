@@ -79,11 +79,19 @@ const finish = <T>(item: T, relevance: number, tie: number, reason: string): Sco
 
 export function scoreFacts(facts: PersonalFact[], q: Query, o: ContextOptions): Scored<PersonalFact>[] {
   const out: Scored<PersonalFact>[] = []
+  const forced: Scored<PersonalFact>[] = []
   for (const f of facts) {
     const { score, hits } = match(q, `${f.category} ${f.key}`, f.value)
-    if (score < o.minRelevance) continue
-    out.push(finish(f, score, f.confidence * 0.5 + recency(f.updatedAt, o.now) * 0.5, `coincide con: ${hits.slice(0, 4).join(', ')}`))
+    const tie = f.confidence * 0.5 + recency(f.updatedAt, o.now) * 0.5
+    if (score >= o.minRelevance) {
+      out.push(finish(f, score, tie, `coincide con: ${hits.slice(0, 4).join(', ')}`))
+    } else if (f.category === 'procedural' && f.status === 'confirmed') {
+      // preferencia de estilo confirmada: entra siempre (con tope), aunque el mensaje no tenga relación
+      forced.push(finish(f, Math.max(score, o.minRelevance), tie, 'preferencia de estilo confirmada'))
+    }
   }
+  forced.sort((a, b) => b.score - a.score)
+  out.push(...forced.slice(0, Math.max(0, o.maxProcedural)))
   return out
 }
 

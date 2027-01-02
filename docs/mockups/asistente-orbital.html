@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente orbital — mockup</title>
+<style>
+  :root { --bg:#04060d; --ink:#e8f1ff; --mut:#7f8db0; --ln:rgba(130,170,255,.14); --glass:rgba(12,18,36,.62); --c:#4ff2d8; --v:#9d8cff; --a:#ffb454; }
+  * { box-sizing:border-box; margin:0; padding:0 }
+  body { background:var(--bg); color:var(--ink); font:13px/1.55 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; height:100vh; min-height:640px; min-width:1100px; overflow:hidden }
+  body::before { content:""; position:fixed; inset:0; background:radial-gradient(900px 600px at 62% 42%,rgba(79,242,216,.09),transparent 65%),radial-gradient(700px 500px at 95% 90%,rgba(157,140,255,.12),transparent 70%); }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--c); outline-offset:2px }
+  .mono { font-family:"Cascadia Code",Consolas,monospace; font-size:11px; letter-spacing:.04em }
+  svg#sky { position:fixed; inset:0; width:100%; height:100% }
+  .ring { fill:none; stroke:var(--ln); stroke-dasharray:2 7 }
+  .ringlbl { fill:var(--mut); font:10px "Cascadia Code",Consolas,monospace; letter-spacing:.18em }
+  .edge { stroke:rgba(140,175,255,.22); fill:none; transition:stroke .2s }
+  .edge.hi { stroke:var(--c); stroke-width:1.6; stroke-dasharray:6 6; animation:flow 1.2s linear infinite }
+  @keyframes flow { to { stroke-dashoffset:-12 } }
+  .node { cursor:pointer } .node circle { transition:r .2s }
+  .node text { fill:var(--ink); font-size:11.5px; paint-order:stroke; stroke:var(--bg); stroke-width:4px; stroke-linejoin:round }
+  .node.dim { opacity:.25 }
+  .panel { position:fixed; background:var(--glass); border:1px solid var(--ln); border-radius:18px; backdrop-filter:blur(18px); box-shadow:0 20px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05) }
+  header { position:fixed; top:16px; left:20px; right:20px; display:flex; align-items:center; gap:14px }
+  header h1 { font-size:17px; font-weight:600; letter-spacing:.02em } header h1 span { color:var(--c) }
+  header .mono { color:var(--mut) }
+  .seg { margin-left:auto; display:flex; gap:2px; padding:3px; border:1px solid var(--ln); border-radius:999px; background:var(--glass) }
+  .seg button { padding:4px 14px; border-radius:999px; color:var(--mut) } .seg button.on { background:rgba(79,242,216,.14); color:var(--c) }
+  #chat { left:20px; top:62px; bottom:134px; width:390px; display:flex; flex-direction:column }
+  #chat h2 { padding:14px 18px 10px; font-size:14px; border-bottom:1px solid var(--ln); display:flex; justify-content:space-between; align-items:center }
+  #chat h2 small { color:var(--c) }
+  #msgs { flex:1; overflow:auto; padding:14px 18px; display:flex; flex-direction:column; gap:14px }
+  .me { align-self:flex-end; max-width:85%; padding:8px 13px; border-radius:14px 14px 3px 14px; background:rgba(157,140,255,.18); border:1px solid rgba(157,140,255,.35) }
+  .ai { border-left:2px solid var(--c); padding-left:12px } .ai p+p { margin-top:8px }
+  .cite { display:inline-block; padding:0 7px; border-radius:6px; border:1px solid rgba(79,242,216,.35); color:var(--c); font:11px "Cascadia Code",Consolas,monospace }
+  .cite:hover { background:rgba(79,242,216,.14) }
+  #focus { right:20px; top:62px; width:272px; padding:16px 18px }
+  #focus .mono { color:var(--mut) } #focus h3 { font-size:19px; margin:2px 0; overflow-wrap:anywhere }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); margin:12px 0; border-block:1px solid var(--ln); padding:10px 0 }
+  .stats b { display:block; font-size:20px; font-weight:300; font-variant-numeric:tabular-nums }
+  .stats span { color:var(--mut); font-size:11px }
+  .acts { display:grid; gap:6px } .acts button { text-align:left; padding:7px 12px; border:1px solid var(--ln); border-radius:10px }
+  .acts button:hover { border-color:var(--c); background:rgba(79,242,216,.08) }
+  #cmd { left:430px; right:312px; bottom:134px; max-width:640px; margin:0 auto; display:flex; align-items:center; gap:10px; padding:8px 8px 8px 18px; border-radius:999px; border-color:rgba(79,242,216,.3) }
+  #cmd input { flex:1; background:none; border:0; color:var(--ink); font:inherit }
+  #cmd button { padding:7px 18px; border-radius:999px; background:linear-gradient(100deg,var(--c),var(--v)); color:#04101a; font-weight:700 }
+  #time { left:20px; right:20px; bottom:16px; height:102px; padding:12px 18px }
+  #time .mono { color:var(--mut); display:flex; justify-content:space-between }
+  .track { position:relative; display:flex; margin-top:8px }
+  .track::before { content:""; position:absolute; left:0; right:0; top:7px; height:1px; background:linear-gradient(90deg,transparent,var(--ln) 10%,var(--c)) }
+  .ev { flex:1; position:relative; padding-top:20px; text-align:left; color:var(--mut); min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .ev::before { content:""; position:absolute; top:3px; left:0; width:9px; height:9px; border-radius:50%; background:var(--bg); border:1.5px solid var(--mut) }
+  .ev b { display:block; color:var(--ink); font-weight:600; overflow:hidden; text-overflow:ellipsis }
+  .ev.on::before { border-color:var(--c); background:var(--c); box-shadow:0 0 0 5px rgba(79,242,216,.18) } .ev.on b { color:var(--c) }
+  @media (prefers-reduced-motion:reduce) { .edge.hi { animation:none } }
+</style>
+</head>
+<body>
+<svg id="sky" aria-label="Mapa orbital de archivos"></svg>
+
+<header>
+  <h1>Nexu <span>· órbita</span></h1>
+  <div class="mono">NexuWorkspace / 948 archivos / análisis al día</div>
+  <div class="seg" role="group" aria-label="Capa"><button class="on">Código</button><button>Decisiones</button><button>Pendientes</button></div>
+</header>
+
+<section class="panel" id="chat" aria-label="Conversación">
+  <h2><span id="title">estructura de nexu</span><small class="mono">● memoria local</small></h2>
+  <div id="msgs">
+    <div class="me">¿Dónde se guarda el estado de la app?</div>
+    <div class="ai">
+      <p>El estado principal pasa por <button class="cite" data-n="db.ts">db.ts</button> y se persiste en SQLite.</p>
+      <p>La memoria personal vive aparte, en su propia base, y la gestiona <button class="cite" data-n="store.ts">store.ts</button>.</p>
+      <p>Los tipos compartidos están en <button class="cite" data-n="types.ts">types.ts</button>: casi todo depende de él.</p>
+    </div>
+    <div class="me">¿Qué pasa si cambio types.ts?</div>
+    <div class="ai"><p>Afectaría a los archivos de la primera órbita. Toca un nombre resaltado y el mapa se centra en él.</p></div>
+  </div>
+</section>
+
+<aside class="panel" id="focus" aria-live="polite">
+  <div class="mono">EN FOCO</div>
+  <h3 id="fname"></h3>
+  <div class="mono" id="fpath"></div>
+  <div class="stats"><div><b id="s1"></b><span>lo usan</span></div><div><b id="s2"></b><span>usa</span></div><div><b id="s3"></b><span>decisiones</span></div></div>
+  <div class="acts">
+    <button data-q="Explica ">Explicar este archivo</button>
+    <button data-q="¿Qué se rompe si cambio ">¿Qué se rompe si lo cambio?</button>
+    <button data-q="Planifica un cambio en ">Planificar un cambio</button>
+  </div>
+</aside>
+
+<form class="panel" id="cmd">
+  <span class="mono" style="color:var(--c)">›_</span>
+  <input id="q" placeholder="Pregunta sobre lo que ves en el mapa…" aria-label="Mensaje">
+  <button type="submit">Enviar</button>
+</form>
+
+<nav class="panel" id="time" aria-label="Historial">
+  <div class="mono"><span>LÍNEA DE TIEMPO · cada conversación recuerda dónde estabas en el mapa</span><span>hoy →</span></div>
+  <div class="track">
+    <button class="ev" data-n="ui.tsx"><b>Temas Aurora</b>lun · 12 mensajes</button>
+    <button class="ev" data-n="api.ts"><b>Integración Graph</b>mar · 8 mensajes</button>
+    <button class="ev" data-n="store.ts"><b>Portabilidad</b>mié · 31 mensajes</button>
+    <button class="ev" data-n="db.ts"><b>Rendimiento</b>ayer · 17 mensajes</button>
+    <button class="ev on" data-n="types.ts"><b>estructura de nexu</b>05:22 · 5 mensajes</button>
+  </div>
+</nav>
+
+<script>
+const FILES = {
+  'types.ts':['src/shared',['db.ts','ipc.ts','store.ts','ui.tsx','api.ts','chat.ts'],3],
+  'db.ts':['src/main',['ipc.ts','types.ts','backup.ts','timer.ts'],2],
+  'store.ts':['src/main/features/memory',['db.ts','types.ts','indexer.ts','context.ts'],4],
+  'ipc.ts':['src/main',['db.ts','chat.ts','timer.ts','api.ts'],1],
+  'ui.tsx':['src/renderer',['App.tsx','Chat.tsx','Board.tsx','Sidebar.tsx','types.ts'],1],
+  'api.ts':['src/main',['auth.ts','ipc.ts','types.ts'],0],
+  'chat.ts':['src/main/features/ai',['context.ts','types.ts','usage.ts'],2]
+}
+const extra = ['App.tsx','Chat.tsx','Board.tsx','Sidebar.tsx','backup.ts','timer.ts','indexer.ts','context.ts','auth.ts','usage.ts','git.ts','notes.ts','excel.ts','tray.ts']
+const sky = document.getElementById('sky'), NS = 'http://www.w3.org/2000/svg'
+let focus = 'types.ts'
+const el = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); parent.appendChild(e); return e }
+const neighbours = n => FILES[n] ? FILES[n][1] : Object.keys(FILES).filter(k => FILES[k][1].includes(n))
+
+function draw() {
+  sky.textContent = ''
+  const w = innerWidth, h = Math.max(640, innerHeight), cx = (410 + w - 292) / 2, cy = (h - 134) / 2 + 6
+  const R1 = Math.min((w - 700) * .28, (h - 200) * .27), R2 = R1 * 1.75
+  ;[R1, R2].forEach((r, i) => {
+    el('ellipse', { cx, cy, rx: r * 1.15, ry: r * .86, class: 'ring' }, sky)
+    el('text', { x: cx, y: cy - r * .86 - 8, 'text-anchor': 'middle', class: 'ringlbl' }, sky).textContent = i ? 'INDIRECTOS' : 'DIRECTOS'
+  })
+  const near = neighbours(focus)
+  const far = [...new Set([...near.flatMap(neighbours), ...extra])].filter(n => n !== focus && !near.includes(n)).slice(0, 14)
+  const pos = { [focus]: [cx, cy] }
+  const place = (list, r, off) => list.forEach((n, i) => { const a = off + i / list.length * Math.PI * 2; pos[n] = [cx + Math.cos(a) * r * 1.15, cy + Math.sin(a) * r * .86] })
+  place(near, R1, -.35); place(far, R2, .2)
+  const edge = (a, b, hi) => { const [x1, y1] = pos[a], [x2, y2] = pos[b]; el('path', { d: `M${x1},${y1} Q${(x1 + x2) / 2 + (y1 - y2) * .12},${(y1 + y2) / 2 + (x2 - x1) * .12} ${x2},${y2}`, class: 'edge' + (hi ? ' hi' : '') }, sky) }
+  far.forEach(n => near.filter(m => neighbours(m).includes(n)).slice(0, 2).forEach(m => edge(m, n)))
+  near.forEach(n => edge(focus, n, true))
+  Object.entries(pos).forEach(([n, [x, y]]) => {
+    const main = n === focus, direct = near.includes(n), col = main ? '#4ff2d8' : direct ? '#9d8cff' : '#53668f'
+    const g = el('g', { class: 'node', tabindex: 0, role: 'button', 'aria-label': n }, sky)
+    const r = main ? 22 : direct ? 9 : 5
+    el('circle', { cx: x, cy: y, r: r * 2.1, fill: col, opacity: main ? .14 : .1 }, g)
+    el('circle', { cx: x, cy: y, r, fill: main ? '#06121a' : col, stroke: col, 'stroke-width': main ? 3 : 1 }, g)
+    if (main) el('circle', { cx: x, cy: y, r: 8, fill: col }, g)
+    el('text', { x, y: y + r + 16, 'text-anchor': 'middle', style: main ? 'font-size:14px;font-weight:700' : direct ? '' : 'fill:#7f8db0' }, g).textContent = n
+    g.onclick = () => go(n)
+    g.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && go(n)
+  })
+  fname.textContent = focus
+  fpath.textContent = (FILES[focus] ? FILES[focus][0] : 'src') + '/' + focus
+  s1.textContent = Object.values(FILES).filter(f => f[1].includes(focus)).length
+  s2.textContent = FILES[focus] ? FILES[focus][1].length : 0
+  s3.textContent = FILES[focus] ? FILES[focus][2] : 0
+}
+const go = n => { focus = n; draw() }
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+  if (b.classList.contains('ev')) { document.querySelectorAll('.ev').forEach(e => e.classList.toggle('on', e === b)); title.textContent = b.querySelector('b').textContent }
+  go(b.dataset.n)
+})
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { q.value = b.dataset.q + focus; q.focus() })
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)))
+cmd.onsubmit = e => {
+  e.preventDefault(); if (!q.value.trim()) return
+  const d = document.createElement('div'); d.className = 'me'; d.textContent = q.value; msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight; q.value = ''
+}
+addEventListener('resize', draw)
+draw()
+</script>
+</body>
+</html>

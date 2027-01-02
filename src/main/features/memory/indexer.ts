@@ -6,7 +6,9 @@ import { dataPath, getDb } from '../../db'
 import { tasksRepo } from '../../data/repos'
 import { DIMS, MODEL, embed, modelState } from './embedder'
 import { redact } from './redact'
-import { type DumpFile, clearAll, counts, dump, fileHash, getRoots, indexedPaths, putDumped, putFile, removeFile, search } from './store'
+import { getGuardEnv } from '../personal/conversations/guard'
+import { type DocGate, type DocScope, docGate, purgeDocs, setPurgeListener, vetImport } from './scope'
+import { type DumpFile, clearAll, counts, dropCache, dump, fileHash, getRoots, indexedPaths, memDb, putDumped, putFile, removeFile, search } from './store'
 
 const CODE = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.cs', '.java', '.go', '.rs', '.sql', '.html', '.css', '.sh', '.ps1'])
 const DOCS = new Set(['.md', '.mdx', '.txt'])
@@ -74,13 +76,45 @@ function* walk(dir: string, depth = 0): Generator<string> {
   }
 }
 
-/** Carpetas a indexar: las de las tareas (y sus ramas), las añadidas a mano y las notas. */
-function sources(): { dir: string; kind: 'repo' | 'notes' }[] {
+/** Ámbito actual (tareas, chats, diseños y guarda) para la puerta de privacidad. */
+function docScope(): DocScope {
+  const db = getDb()
+  const groups = db.groups ?? []
+  return {
+    tasks: db.tasks.map((t) => ({
+      id: t.id,
+      project: t.project,
+      folder: t.folder,
+      branchDir: t.branchDir,
+      folders: [t.folder, ...(t.groupIds ?? []).flatMap((id) => groups.find((g) => g.id === id)?.folders.map((f) => f.path) ?? [])].filter((f): f is string => !!f?.trim())
+    })),
+    chatTask: Object.fromEntries(Object.entries(db.chats ?? {}).map(([id, c]) => [id, c.taskId])),
+    archDir: Object.fromEntries((db.architectures ?? []).map((a) => [a.id, a.dir ?? ''])),
+    notesDir: path.join(path.dirname(dataPath()), 'notes'),
+    env: getGuardEnv()
+  }
+}
+/** Puerta sobre la base viva. Si no se puede construir (guarda sin configurar, base caída) no se indexa ni se devuelve nada. */
+const gate = (): DocGate => docGate(memDb(), docScope())
+
+// cualquier purga (también la de revocar un proyecto, que vive fuera de este módulo) descarta la caché de vectores
+setPurgeListener(dropCache)
+
+/** Quita del índice lo que ya no puede estar (exclusiones nuevas, proyecto revocado, copia restaurada). Devuelve cuántos archivos. */
+export function enforceDocScope(): number {
+  return purgeDocs(memDb(), gate())
+}
+
+/**
+ * Carpetas a indexar: las de las tareas (y sus ramas), las añadidas a mano y las notas. Cada una se revalida contra la guarda,
+ * las exclusiones y los proyectos revocados; las que no pasan se omiten (y lo ya indexado de ellas se retira al final).
+ */
+function sources(g: DocGate): { dir: string; kind: 'repo' | 'notes' }[] {
   const dirs = new Set<string>(getRoots())
   for (const t of tasksRepo.all()) {
     for (const d of [t.folder, t.branchDir]) if (d && fs.existsSync(d)) dirs.add(path.resolve(d))
   }
-  const out: { dir: string; kind: 'repo' | 'notes' }[] = [...dirs].map((dir) => ({ dir, kind: 'repo' as const }))
+  const out: { dir: string; kind: 'repo' | 'notes' }[] = [...dirs].filter((dir) => !g.dirDenied(dir)).map((dir) => ({ dir, kind: 'repo' as const }))
   const notes = path.join(path.dirname(dataPath()), 'notes')
   if (fs.existsSync(notes)) out.push({ dir: notes, kind: 'notes' })
   return out
@@ -107,15 +141,17 @@ export async function reindex(full = false): Promise<void> {
   progress.total = 0
   try {
     if (full) clearAll()
+    const g = gate()
+    purgeDocs(memDb(), g) // primero se retira lo que ya no se puede tener
     const files: { file: string; source: MemoryHit['source'] }[] = []
-    for (const s of sources()) {
+    for (const s of sources(g)) {
       for (const f of walk(s.dir)) {
-        const ext = path.extname(f).toLowerCase()
-        files.push({ file: f, source: s.kind === 'notes' ? 'notes' : DOCS.has(ext) ? 'docs' : CODE.has(ext) ? 'code' : 'infra' })
+        const source: MemoryHit['source'] = s.kind === 'notes' ? 'notes' : DOCS.has(path.extname(f).toLowerCase()) ? 'docs' : CODE.has(path.extname(f).toLowerCase()) ? 'code' : 'infra'
+        if (!g.denied(f, source)) files.push({ file: f, source })
       }
     }
-    const chats = chatDocs()
-    const archs = archDocs()
+    const chats = chatDocs().filter((d) => !g.denied(d.key, d.source))
+    const archs = archDocs().filter((d) => !g.denied(d.key, d.source))
     progress.total = files.length + chats.length + archs.length
     const seen = new Set(files.map((f) => f.file))
     for (const { file, source } of files) {
@@ -202,6 +238,11 @@ export async function remember(text: string, title?: string): Promise<void> {
  * Sin IA (las notas ya la usaron); la ruta es fija por tarea, así que cerrarla otra vez reemplaza el registro.
  */
 export async function recordTask(task: Task): Promise<void> {
+  try {
+    if (gate().denied(`${MEMORY_PREFIX}tarea-${task.id}`, 'memory')) return // tarea excluida: no deja registro
+  } catch {
+    return // sin puerta no hay certeza: no se guarda
+  }
   const notes = task.sessions ?? []
   const list = (label: string, items: string[]): string => (items.length ? `${label}:\n${items.map((i) => `- ${i}`).join('\n')}` : '')
   const uniq = (xs: string[]): string[] => [...new Set(xs.map((x) => x.trim()).filter(Boolean))]
@@ -220,7 +261,10 @@ export async function recordTask(task: Task): Promise<void> {
 export async function query(q: string, limit = 8): Promise<MemoryHit[]> {
   if (!q.trim()) return []
   const [vec] = await embed([q.trim()], 'query')
-  return search(vec, q, Math.min(Math.max(limit, 1), 30))
+  // puerta al LEER: aunque quede algo en la base o en la caché, lo excluido o revocado no sale. Se pide de más para no quedarse corto.
+  const g = gate()
+  const cap = Math.min(Math.max(limit, 1), 30)
+  return search(vec, q, Math.min(cap * 4, 120)).filter((h) => !g.denied(h.path, h.source)).slice(0, cap)
 }
 
 export function status(): MemoryStatus {
@@ -247,14 +291,17 @@ export function applyImport(raw: unknown): number {
   if (!x || x.app !== 'nexu-memory' || !Array.isArray(x.files)) throw new Error('No es un archivo de memoria de Nexu.')
   if (x.model !== MODEL || x.dims !== DIMS) throw new Error(`El archivo usa otro modelo (${String(x.model)}); no se puede mezclar.`)
   let n = 0
+  // la procedencia se decide AQUÍ, antes de guardar: el JSON es ajeno y no se confía en lo que declare. Chats, diseños y tareas de
+  // otra instalación pasan a `memoria://import-<tipo>-<id>` (así la próxima pasada no los toma por huérfanos y las exclusiones los alcanzan).
+  const scope = docScope()
+  const g = docGate(memDb(), scope)
+  const dirs = sources(g).filter((s) => s.kind === 'repo').map((s) => s.dir)
+  const sha = (s: string): string => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16)
   for (const f of x.files) {
     if (typeof f?.path !== 'string' || !Array.isArray(f.chunks) || !EXPORTABLE.includes(f.source)) continue
-    // los chats y diseños que no existen aquí se renombran: si no, la próxima pasada los tomaría por huérfanos y los borraría
-    let key = f.path
-    if (key.startsWith(CHAT_PREFIX)) key = getDb().chats?.[key.slice(CHAT_PREFIX.length)] ? '' : `${MEMORY_PREFIX}import-${key.slice(CHAT_PREFIX.length)}`
-    else if (key.startsWith(`${MEMORY_PREFIX}arq-`)) key = (getDb().architectures ?? []).some((d) => key === `${MEMORY_PREFIX}arq-${d.id}`) ? '' : `${MEMORY_PREFIX}import-${key.slice(MEMORY_PREFIX.length)}`
-    if (!key) continue // ya lo tiene esta instalación
-    putDumped({ ...f, path: key })
+    const v = vetImport(f, g, scope, dirs, sha)
+    if ('skip' in v) continue
+    putDumped({ ...f, path: v.key, source: v.source as MemoryHit['source'] })
     n++
   }
   return n

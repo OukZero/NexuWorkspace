@@ -18,11 +18,26 @@ test('personal AI: IPC, persistencia y copia', async () => {
   const st = (await call(a.page, 'personal:status')) as any
   expect(st.facts.confirmed).toBe(1)
   expect(st.facts.proposed).toBe(1)
-  expect(st.schemaVersion).toBe(1)
+  // la versión no se fija a mano: se contrasta con lo que dejaron las migraciones en el archivo (ver más abajo)
+  const reported = st.schemaVersion as number
+  expect(reported).toBeGreaterThanOrEqual(4)
   const bad = await a.page.evaluate(() => (window as any).api.call('personal:fact-create', { category: 'profile', key: 'k', value: 'token=abcdef123456', sourceType: 'user' }).then(() => 'ok', (e: Error) => e.message))
   expect(String(bad)).toMatch(/secreto/)
   const dir = a.dataDir
   await a.close(true)
+  // migraciones reales sobre una base nueva: la versión guardada coincide con la informada y existen las tablas de cada versión
+  {
+    const { DatabaseSync } = await import('node:sqlite')
+    const raw = new DatabaseSync(path.join(dir, 'memoria.db'), { readOnly: true })
+    try {
+      const v = raw.prepare("SELECT value FROM pai_meta WHERE key = 'schema_version'").get() as { value: string }
+      expect(Number(v.value)).toBe(reported)
+      const tables = (raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'pai_%'").all() as { name: string }[]).map((t) => t.name)
+      for (const t of ['pai_facts', 'pai_fact_history', 'pai_episodes', 'pai_observations', 'pai_task_events', 'pai_exclusions', 'pai_projects', 'pai_conversations', 'pai_conv_projects', 'pai_conv_messages', 'pai_conv_events']) expect(tables).toContain(t)
+    } finally {
+      raw.close()
+    }
+  }
   // reabrir con los mismos datos: sigue ahí
   const c = await launchApp(dir)
   expect(((await call(c.page, 'personal:facts')) as any[]).length).toBe(2)

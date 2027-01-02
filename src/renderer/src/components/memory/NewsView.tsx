@@ -81,6 +81,13 @@ export function NewsView(): ReactNode {
   }
 
   const cfg = st?.config
+  const all = st?.items ?? []
+  const stats: [string, number, string][] = [
+    ['Relevantes', all.filter((i) => i.score >= 0.4).length, 'a'],
+    ['Sin leer', all.filter((i) => !i.read && i.score >= 0.4).length, 'b'],
+    ['Urgentes', all.filter((i) => i.urgent && !i.read).length, 'c'],
+    ['Fuentes activas', cfg?.sources.filter((s) => s.enabled).length ?? 0, 'd']
+  ]
   return (
     <div className="news">
       <header className="news-head">
@@ -98,7 +105,18 @@ export function NewsView(): ReactNode {
 
       {st?.error && <p className="news-err">{st.error}</p>}
 
-      <section className="news-card">
+      <div className="news-stats">
+        {stats.map(([label, value, tone]) => (
+          <div key={label} className={`news-stat t-${tone}`}>
+            <b>{value}</b>
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="news-body">
+      <div className="news-main">
+      <section className="news-card news-digest">
         <h3>Resumen {st?.digest ? `· ${st.digest.day}` : ''}</h3>
         {st?.digest ? (
           <>
@@ -120,15 +138,18 @@ export function NewsView(): ReactNode {
         {items.length === 0 && <p className="news-sub">Nada que mostrar con este filtro.</p>}
         <ul className="news-list">
           {items.map((i) => (
-            <li key={i.id} className={`news-item${i.read ? ' read' : ''}`}>
+            <li key={i.id} className={`news-item${i.read ? ' read' : ''}${i.urgent ? ' urgent' : ''}`}>
+              <div className="news-top">
+                <span className="news-source">{i.source}</span>
+                <span className="news-score" title="Relevancia para tus temas y tu stack">{Math.round(i.score * 100)} %</span>
+              </div>
+              <div className="news-bar" aria-hidden="true"><i style={{ width: `${Math.round(i.score * 100)}%` }} /></div>
               <div className="news-line">
                 {i.urgent && <span className="news-urgent">urgente</span>}
                 <a href={i.url} onClick={(e) => { e.preventDefault(); void ui.run('url:open', i.url); void read(i) }}>{i.title}</a>
               </div>
               <div className="news-meta">
-                <span>{i.source}</span>
                 <span>{age(i.published)}</span>
-                <span className="news-score" title="Relevancia para tus temas y tu stack">{Math.round(i.score * 100)} %</span>
                 {i.topics.map((t) => <span key={t} className="news-topic">{t}</span>)}
                 <span className="news-btns">
                   <button className="btn sm" onClick={() => void save(i)}>Guardar en memoria</button>
@@ -139,9 +160,10 @@ export function NewsView(): ReactNode {
           ))}
         </ul>
       </section>
+      </div>
 
       {cfg && (
-        <section className="news-card">
+        <section className="news-card news-config">
           <h3>Configuración</h3>
           <div className="news-row">
             <label><input type="checkbox" checked={cfg.enabled} onChange={(e) => void saveConfig({ enabled: e.target.checked })} /> Vigía activo</label>
@@ -173,6 +195,7 @@ export function NewsView(): ReactNode {
           </div>
         </section>
       )}
+      </div>
     </div>
   )
 }

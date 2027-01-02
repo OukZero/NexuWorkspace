@@ -13,7 +13,12 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
       ['guide', '❓', 'Guía'],
       ['board', '▦', 'Tablero'],
       ['workspace', '▥', 'Espacio'],
-      ['chat', '💬', 'Chats']
+      ['chat', '💬', 'Chats'],
+      ['assistant', '✦', 'Asistente'],
+      ['pi', '◇', 'Proyectos'],
+      ['brain', '✺', 'Memoria viva'],
+      ['plans', '☑', 'Planes'],
+      ['news', '📰', 'Novedades']
     ]
   },
   {
@@ -34,7 +39,6 @@ export const NAV_GROUPS: Array<{ title: string; items: Array<[View, string, stri
       ['diagrams', '⬡', 'Diagramas'],
       ['learn', '🎓', 'Aprender'],
       ['memory', '🧠', 'Memoria'],
-      ['news', '📰', 'Novedades'],
       ['groups', '🗂', 'Carpetas']
     ]
   },

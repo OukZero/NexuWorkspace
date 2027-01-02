@@ -88,7 +88,7 @@ function createSocial(): void {
     x: a.x + a.width - size.width,
     y: a.y,
     backgroundColor: '#0f1115',
-    title: 'Social · Nexu Workspace',
+    title: 'Social · Nexu',
     ...icon(),
     autoHideMenuBar: true,
     webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false }
@@ -235,7 +235,7 @@ export function openPopout(taskId: string, convId?: string, atCursor = false): v
     ...fitSize(920, 720, 520, 400),
     ...(pos ? { x: Math.max(0, pos.x - 460), y: Math.max(0, pos.y - 24) } : {}),
     backgroundColor: '#0f1115',
-    title: 'Nexu Workspace',
+    title: 'Nexu · Personal Intelligence Workspace',
     ...icon(),
     autoHideMenuBar: true,
     webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false }
@@ -259,7 +259,7 @@ export function openSkills(): void {
   const w = new BrowserWindow({
     ...fitSize(860, 680, 520, 400),
     backgroundColor: '#0f1115',
-    title: 'Skills · Nexu Workspace',
+    title: 'Skills · Nexu',
     ...icon(),
     autoHideMenuBar: true,
     webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false }
@@ -285,9 +285,10 @@ export function createWindows(): void {
     show: false, // se muestra al terminar de cargar (mientras tanto se ve la pantalla de inicio)
     ...fitSize(1200, 780, 900, 560),
     backgroundColor: '#0f1115',
-    title: 'Nexu Workspace',
+    title: 'Nexu · Personal Intelligence Workspace',
     ...icon(),
     autoHideMenuBar: true,
+    frame: false, // la barra de título la dibuja la app (WindowBar); los bordes siguen redimensionando
     webPreferences: { preload: preload(), contextIsolation: true, nodeIntegration: false, webviewTag: true }
   })
   registerWindow(win)
@@ -319,7 +320,7 @@ export function createWindows(): void {
       // empaquetada, resources/ queda dentro de app.asar y el shell de Windows no lee ahí: se usa el icono incrustado en el .exe
       appIconPath: app.isPackaged ? process.execPath : iconPath,
       appIconIndex: 0,
-      relaunchDisplayName: 'Nexu Workspace',
+      relaunchDisplayName: 'Nexu',
       // en desarrollo, fijarla en la barra la reabre compilando los últimos cambios
       ...(!app.isPackaged && fs.existsSync(launcher)
         ? { relaunchCommand: `powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${launcher}"` }

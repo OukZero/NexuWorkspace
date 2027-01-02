@@ -117,9 +117,6 @@ button.choice:hover { border-color: var(--accent); }
 .side-panel .panel-body h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
 .side-panel .rail { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 0 12px 12px 0; }
 .side-panel.closed .rail { border-radius: calc(12px * var(--rs, 1)); }
-.rail-btn { position: relative; width: 32px; height: 32px; display: grid; place-items: center; background: none; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--muted); cursor: pointer; font-size: 15px; padding: 0; }
-.rail-btn:hover { background: var(--panel2); color: var(--text); }
-.rail-btn.on { background: var(--panel2); color: var(--text); border-color: var(--line); box-shadow: inset 2px 0 0 var(--accent); }
 .badge { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent, #0b0d14); font: 600 10px/16px system-ui; text-align: center; font-style: normal; }
 .badge.run { min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--accent2); animation: p 1.2s infinite; }
 .session { margin: 0; padding: 0; border: 0; }

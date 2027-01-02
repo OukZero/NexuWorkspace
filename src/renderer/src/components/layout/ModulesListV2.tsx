@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { PROFILES, isExtra, moduleOn, setMode, toggleExtra, useAppMode } from '../../modes'
 import { useUi, type View } from '../../ui'
-import { AREAS, LABEL } from './ShellV2'
+import { AREAS, LABEL } from './navAreas'
 import { INFO } from './ModulesView'
 
 /** V2: módulos como filas con interruptor, agrupadas por área (en lugar de 21 tarjetas). */

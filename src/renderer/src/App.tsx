@@ -13,9 +13,9 @@ import { ChatView } from './components/chat/Chat'
 import { DiffModal } from './components/git/DiffModal'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { NewTabModal } from './components/tasks/NewTabModal'
-import { Rail, TopTools } from './components/layout/Sidebar'
-import { ShellV2 } from './components/layout/ShellV2'
+import { TopTools } from './components/layout/TopTools'
 import { HomeV2 } from './components/layout/HomeV2'
+import { NexuNav } from './components/layout/NexuNav'
 import { StatusBar } from './components/layout/StatusBar'
 import { RedmineBar } from './components/hours/RedmineBar'
 import { ConvTabs, TaskTabs, type TaskMode } from './components/layout/TabBar'
@@ -31,7 +31,7 @@ import { TerminalDock, type TermRequest } from './components/chat/TerminalDock'
 import { Confetti } from './components/ui/Confetti'
 import { Ambient } from './components/ui/Ambient'
 import { Companion } from './components/chat/Companion'
-import { confettiEnabled, getFocus, getName, setFocusMode, useAppearance, useFocusMode } from './theme'
+import { confettiEnabled, getFocus, getName, setFocusMode, useFocusMode } from './theme'
 import { getLayout, setLayout, useLayout } from './layout'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { TaskInfoModal } from './components/tasks/TaskInfoModal'
@@ -45,7 +45,7 @@ import { Panel } from './components/layout/Panel'
 import { ConvPane } from './components/chat/ConvPane'
 import { VIEWS } from './views'
 const SocialDock = lazy(() => import('./components/plaza/SocialDock').then((m) => ({ default: m.SocialDock })))
-import { toggleFullscreen, useFullscreen } from './fullscreen'
+import { toggleFullscreen } from './fullscreen'
 import { openConvs } from './conversations'
 import { activeEntry, call, findTask, peek, useDB } from './store'
 import { UiContext, type Ui, type View } from './ui'
@@ -102,8 +102,10 @@ export function App(): ReactNode {
   const [toastState, setToastState] = useState<{ msg: string; err: boolean; action?: { label: string; run: () => void } } | null>(null)
   const [confetti, setConfetti] = useState(0)
   const [quickTick, setQuickTick] = useState(0)
-  const fullscreen = useFullscreen()
-  const appearance = useAppearance()
+  // el tema V2.1 colorea cada módulo según la vista abierta
+  useEffect(() => {
+    document.documentElement.dataset.view = view
+  }, [view])
   const lay = useLayout() // terminal integrada y anchos de paneles (se guardan como disposición)
   const dockOpen = lay.dockOpen
   const dockH = lay.dockH
@@ -570,20 +572,22 @@ export function App(): ReactNode {
     diagrams: 'BPMN, flujo, UML y ER: dibújalos a mano o pídeselos a la IA',
     learn: 'Cursos de diseño UI/UX, diseño de sistemas y despliegues en AWS',
     news: 'Resumen diario de IA, frameworks y buenas prácticas para tu stack',
+    assistant: 'Conversaciones independientes con tu asistente personal; comparten tu memoria y solo ven las carpetas que autorices',
     memory: 'Busca por significado en tu código, docs y notas; todo en local',
     videos: 'Graba videos de funcionalidades de tus apps web: guion con IA, voz y MP4',
     team: 'Agentes especializados con su propio prompt y skills; tu personaje decora la sala',
     music: 'Spotify: reproduce, pausa y cambia de pista sin salir de la app',
     groups: 'Conjuntos de carpetas a los que la IA puede acceder',
-    settings: 'Preferencias de la aplicación'
+    settings: 'Preferencias de la aplicación',
+    pi: 'Project Intelligence: cómo se conectan tus archivos',
+    brain: 'Lo que Nexu sabe y en qué archivos se apoya',
+    plans: 'Nada cambia en tus proyectos sin tu aprobación'
   }
   const heading =
     view === 'chat' && activeTaskObj
       ? { title: mode === 'design' ? 'Diseño' : mode === 'git' ? 'Git' : mode === 'files' ? 'Archivos' : 'Chat IA', sub: `Tarea: ${activeTaskObj.title}${activeTaskObj.project ? ' · ' + activeTaskObj.project : ''}` }
       : view === 'today'
-        ? appearance.dock === 'v2'
         ? { title: `${hello}${myName ? ', ' + myName : ''}`, sub: `${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · te ${openTasks === 1 ? 'queda 1 tarea' : `quedan ${openTasks} tareas`} hoy` }
-        : { title: 'Inicio', sub: `${hello}${myName ? ', ' + myName : ''} · ${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}` }
         : view === 'chat'
         ? { title: `${hello}${myName ? ', ' + myName : ''}`, sub: `${new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · ${openTasks} ${openTasks === 1 ? 'tarea activa' : 'tareas activas'}` }
         : { title: PANEL_LABEL[view] ?? 'Panel', sub: SUBS[view] ?? '' }
@@ -607,13 +611,12 @@ export function App(): ReactNode {
         ) : (
           <Panel />
         )
-  } else content = view === 'today' && appearance.dock === 'v2' ? <HomeV2 /> : <Panel />
+  } else content = view === 'today' ? <HomeV2 /> : <Panel />
 
   return (
     <UiContext.Provider value={ui}>
       {!popTask && appMode.picker && <ModePicker />}
-      {!popTask && appearance.dock === 'v2' && <ShellV2 onSearch={() => setModal({ kind: 'palette' })} />}
-      {!popTask && appearance.dock !== 'v2' && <Rail onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />}
+      {!popTask && <NexuNav onSearch={() => setModal({ kind: 'palette' })} />}
       <main>
         <div className="topstack">
           {!popTask && (
@@ -625,8 +628,7 @@ export function App(): ReactNode {
                 <h1>{heading.title}</h1>
                 <small>{heading.sub}</small>
               </div>
-              {/* con la barra superior las herramientas ya van dentro de ella */}
-              {appearance.dock !== 'top' && <TopTools onSearch={() => setModal({ kind: 'palette' })} fullscreen={fullscreen} onFullscreen={() => void toggleFullscreen()} />}
+              <TopTools onSearch={() => setModal({ kind: 'palette' })} />
             </header>
           )}
           {(!popTask && view === 'chat' && (tabs.length > 0 || active)) || (popTask && active) ? (
