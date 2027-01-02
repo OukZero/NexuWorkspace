@@ -57,6 +57,8 @@ export function AssistantView(): ReactNode {
     return text ? { text, n: -1 } : null
   })
   const seq = useRef(0)
+  /** Texto que se deja escrito al abrir una conversación recién creada. */
+  const pending = useRef('')
   // reparto del espacio: conversar, ambos a la vez o explorar el mapa
   const [layout, setLayout] = useState<Layout>(() => (LAYOUTS.find(([id]) => id === localStorage.getItem('asst.layout'))?.[0] ?? 'split'))
   const showLayout = (l: Layout): void => {
@@ -104,7 +106,11 @@ export function AssistantView(): ReactNode {
     if (!sel && convs?.length) setSel([...convs].sort((a, b) => b.lastActivityAt - a.lastActivityAt)[0].id)
   }, [convs, sel])
   // nada preparado para una conversación pasa a otra
-  useEffect(() => { setPrefill(null); setRequest(null) }, [sel])
+  useEffect(() => {
+    setPrefill(pending.current ? { text: pending.current, n: ++seq.current } : null)
+    pending.current = ''
+    setRequest(null)
+  }, [sel])
   useEffect(() => setEff(null), [selected?.id])
   useEffect(() => {
     if (!selected) return
@@ -133,6 +139,16 @@ export function AssistantView(): ReactNode {
   const openDialog = (d: 'new' | 'projects' | 'portability' | 'brain'): void => {
     setDialog(d)
     void load()
+  }
+  /** Proyecto recién reconstruido: conversación propia, con acceso de lectura y la pregunta escrita sin enviar. */
+  const openRestored = async (projectId: number, text: string): Promise<void> => {
+    const c = await ui.run('personal:conv-create', { title: 'Proyecto importado', projects: [{ projectId, access: 'read' }] })
+    if (!c) return
+    pending.current = text
+    setDialog(null)
+    setFilter('active')
+    setSel(c.id)
+    await load()
   }
   const archive = async (c: PersonalConversation): Promise<void> => {
     if (await ui.run('personal:conv-archive', c.id, c.state !== 'archived')) {
@@ -173,7 +189,7 @@ export function AssistantView(): ReactNode {
           }}
         />
       )}
-      {dialog === 'portability' && <PortabilityDialog onClose={() => { setDialog(null); bump() }} />}
+      {dialog === 'portability' && <PortabilityDialog onClose={() => { setDialog(null); bump() }} onAsk={(projectId, text) => void openRestored(projectId, text)} />}
       {dialog === 'brain' && <BrainDialog onClose={() => { setDialog(null); bump() }} onPlan={(id) => { setDialog(null); setFilter('active'); setSearch(''); setSel(id); void load() }} />}
       {dialog === 'projects' && <ProjectsDialog onClose={() => { setDialog(null); bump() }} onChanged={() => { void load(); bump() }} />}
     </>

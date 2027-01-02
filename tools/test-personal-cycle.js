@@ -168,7 +168,7 @@ test('6. el veredicto actualiza lo pendiente y tu nota solo llega como propuesta
 })
 test('8. Preguntar, Editar y Planificar llevan los planes anteriores; una preferencia no genera un plan', async () => {
   const sent = []
-  const deps = { enabled: () => true, isTask: () => true, askTask: async (c, t) => sent.push(['ask', t]), askGeneral: () => {}, createPlan: (c, t, intent, files) => (sent.push([intent, t, files.length]), { id: 'x' }), record: () => undefined }
+  const deps = { enabled: () => true, isTask: () => true, askTask: async (c, t) => sent.push(['ask', t]), askGeneral: () => {}, editTask: async (c, t, i) => sent.push(['edit', t, i.files.length]), editGeneral: () => {}, createPlan: (c, t, intent, files) => (sent.push([intent, t, files.length]), { id: 'x' }), record: () => undefined }
   const pref = await nexuSend(deps, 'c', { text: 'Prefiero que me respondas con listas cortas y sin introducciones.', intent: 'edit' })
   assert.strictEqual(pref.intent, 'ask')
   assert.strictEqual(resolveIntent('edit', 'Recuerda que los viernes reviso las tareas').intent, 'ask')

@@ -130,7 +130,12 @@ export function resizeMini(w: number, h: number): void {
 /** Muestra la ventana flotante (si no está desactivada en Ajustes). */
 function showMini(): void {
   if (getDb().settings.miniEnabled === false || !isSignedIn()) return
-  if (mini && !mini.isDestroyed()) mini.showInactive()
+  if (mini && !mini.isDestroyed()) return mini.showInactive()
+  // se crea al necesitarla por primera vez (un proceso de interfaz menos en el arranque)
+  createMini()
+  mini?.once('ready-to-show', () => {
+    if (win && !win.isDestroyed() && (win.isMinimized() || !win.isVisible())) mini?.showInactive()
+  })
 }
 
 export function hideMini(): void {
@@ -139,7 +144,10 @@ export function hideMini(): void {
 
 /** Aplica los cambios de Ajustes a la ventana flotante: formato, encima de todo y activada. */
 export function applyMini(): void {
-  if (!mini || mini.isDestroyed()) return
+  if (!mini || mini.isDestroyed()) {
+    if (win && !win.isDestroyed() && (win.isMinimized() || !win.isVisible())) showMini()
+    return
+  }
   const s = getDb().settings
   const [w, h] = miniSize()
   const b = mini.getBounds()
@@ -328,7 +336,6 @@ export function createWindows(): void {
     })
   }
   loadPage(win, 'index')
-  createMini()
   // al minimizar aparece la ventana flotante; al volver, se oculta
   win.on('enter-full-screen', () => emit('fullscreen', true))
   win.on('leave-full-screen', () => emit('fullscreen', false))

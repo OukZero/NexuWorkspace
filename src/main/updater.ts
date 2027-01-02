@@ -1,7 +1,19 @@
 // Actualizaciones automáticas con electron-updater. Los instaladores se publican en GitHub Releases (`npm run release`).
 // Solo funciona con la app instalada: en desarrollo no hay nada que actualizar.
 import { app } from 'electron'
-import { autoUpdater } from 'electron-updater'
+// solo en la app instalada y pasado el arranque: no se carga antes
+let loaded: typeof import('electron-updater').autoUpdater | undefined
+const autoUpdater = new Proxy({} as typeof import('electron-updater').autoUpdater, {
+  get: (_, k) => {
+    loaded ??= (require('electron-updater') as typeof import('electron-updater')).autoUpdater
+    const v = Reflect.get(loaded, k)
+    return typeof v === 'function' ? v.bind(loaded) : v
+  },
+  set: (_, k, v) => {
+    loaded ??= (require('electron-updater') as typeof import('electron-updater')).autoUpdater
+    return Reflect.set(loaded, k, v)
+  }
+})
 import type { UpdateState } from '../shared/types'
 import { clip } from '../shared/util'
 import { broadcast, commit, getDb } from './db'

@@ -39,6 +39,33 @@ const TOKEN = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'
 fs.writeFileSync(fake, `
 const fs = require('fs')
 let s = ''
+// «Editar»: stdin queda abierto; cada escritura se pide por control_request y solo se hace si la app la permite
+if (process.argv.includes('--permission-prompt-tool')) {
+  const path = require('path')
+  const say = (o) => console.log(JSON.stringify(o))
+  const argv = process.argv.slice(2)
+  const dirs = argv.flatMap((a, i) => (argv[i - 1] === '--add-dir' ? [a] : []))
+  const plan = [['Write', { file_path: path.join(dirs[0], 'nueva', 'README.md'), content: '# creado' }], ['Edit', { file_path: path.join(dirs[0], 'viejo.txt') }], ['Write', { file_path: path.join(dirs[0], 'viejo.txt'), content: 'pisado' }], ['Write', { file_path: path.join(dirs[0], '.env'), content: 'X=1' }], ['Write', { file_path: path.join(dirs[0], '..', 'fuera.txt'), content: 'no' }], ['Bash', { command: 'echo hola' }]]
+  let at = 0, asked = false
+  const next = () => {
+    if (at >= plan.length) { say({ type: 'result', subtype: 'success', is_error: false, result: 'hecho', session_id: 'sess-edit' }); return }
+    say({ type: 'control_request', request_id: 'r' + at, request: { subtype: 'can_use_tool', tool_name: plan[at][0], input: plan[at][1] } })
+  }
+  require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
+    const m = JSON.parse(l)
+    if (m.type === 'user') { fs.appendFileSync(${JSON.stringify(capture)}, JSON.stringify({ argv, text: m.message.content, sys: '', cwd: process.cwd() }) + '\\n'); return next() }
+    const res = m.response.response
+    const [tool, input] = plan[at++]
+    fs.appendFileSync(${JSON.stringify(capture)} + '.edit', tool + ' ' + res.behavior + '\\n')
+    if (res.behavior === 'allow') {
+      fs.mkdirSync(path.dirname(input.file_path), { recursive: true })
+      fs.writeFileSync(input.file_path, tool === 'Edit' ? 'cambiado' : input.content)
+    }
+    next()
+  })
+  process.stdin.on('end', () => process.exit(0))
+  return
+}
 process.stdin.on('data', (b) => (s += b))
 process.stdin.on('end', () => {
   const argv = process.argv.slice(2)
@@ -89,6 +116,43 @@ function fresh(opts = {}) {
 
 const proj = dir('mi proyecto'), otro = dir('otro')
 
+test('0. «Editar»: escribe solo dentro de la carpeta con permiso, guarda copia, no ejecuta nada e informa lo comprobado', async () => {
+  const { store, reg, eng } = fresh()
+  const target = dir('editable')
+  fs.writeFileSync(path.join(target, 'viejo.txt'), 'original')
+  const p = reg.add({ path: target, access: 'write' })
+  const conv = store.create({ projects: [{ projectId: p.id, access: 'write' }] })
+  await eng.send(conv.id, 'reconstruye el esqueleto', 'edit').finished
+  assert.deepStrictEqual(fs.readFileSync(capture + '.edit', 'utf8').trim().split('\n'), ['Write allow', 'Edit allow', 'Write deny', 'Write deny', 'Write deny', 'Bash deny'])
+  assert.strictEqual(fs.readFileSync(path.join(target, 'nueva', 'README.md'), 'utf8'), '# creado')
+  assert.strictEqual(fs.readFileSync(path.join(target, 'viejo.txt'), 'utf8'), 'cambiado')
+  assert(!fs.existsSync(path.join(target, '.env')) && !fs.existsSync(path.join(target, '..', 'fuera.txt')) && !fs.existsSync(path.join(target, '.git')))
+  const c = caps().at(-1)
+  assert(c.text.includes('Modo de ESTE mensaje: «Editar»'))
+  assert(c.argv.includes('--restricted') && c.argv.includes('--permission-prompt-tool'))
+  assert.deepStrictEqual(flag(c.argv, '--allowedTools'), ['Read', 'Glob', 'Grep', 'LS'])
+  assert(flag(c.argv, '--disallowedTools').includes('Bash') && !c.argv.some((a) => /acceptEdits|bypass/i.test(a)))
+  const report = store.messages(conv.id).at(-1)
+  assert(report.role === 'system' && /creado: .*README/.test(report.text) && /modificado: .*viejo/.test(report.text) && /No se amplió ningún permiso/.test(report.text), report.text)
+  const copies = report.text.split('Copia de los archivos anteriores: ')[1]
+  assert.strictEqual(fs.readFileSync(path.join(copies, '1-viejo.txt'), 'utf8'), 'original')
+  assert.strictEqual(store.messages(conv.id)[0].mode, 'edit')
+  // el modo no se hereda: el siguiente mensaje sin modo explícito es solo lectura, y un valor raro también
+  await eng.send(conv.id, 'y ahora explica').finished
+  assert.strictEqual(store.messages(conv.id).filter((m) => m.role === 'user').at(-1).mode, 'ask')
+  assert(!caps().at(-1).argv.includes('--permission-prompt-tool'))
+  await eng.send(conv.id, 'otra', 'agent').finished
+  assert.strictEqual(store.messages(conv.id).filter((m) => m.role === 'user').at(-1).mode, 'ask')
+})
+
+test('0b. «Editar» sin carpeta con escritura se rechaza explicando el permiso, sin guardar nada', async () => {
+  const { store, reg, eng } = fresh()
+  const p = reg.add({ path: dir('solo-lectura'), access: 'read' })
+  const conv = store.create({ projects: [{ projectId: p.id, access: 'read' }] })
+  assert.throws(() => eng.send(conv.id, 'cambia algo', 'edit'), /ninguna carpeta con permiso de escritura/)
+  assert.strictEqual(store.messages(conv.id).length, 0)
+})
+
 test('1. turno completo: guarda usuario y respuesta, título, sesión y emite estados', async () => {
   const { store, reg, eng, events } = fresh()
   const p = reg.add({ path: proj })
@@ -123,7 +187,8 @@ test('2. argumentos: modo plan, solo lectura, escritura/red/Bash bloqueados, car
   assert.deepStrictEqual(flag(c.argv, '--add-dir'), [proj])
   assert(!c.argv.some((a) => /acceptEdits|dangerously|bypass/i.test(a)))
   assert.strictEqual(fs.realpathSync.native(c.cwd).toLowerCase(), work.toLowerCase())
-  assert(c.sys.includes('SOLO ANÁLISIS') && c.sys.includes(proj) && c.sys.includes('no confiables'))
+  assert(c.sys.includes('Sin indicación, solo puedes leer') && c.sys.includes(proj) && c.sys.includes('no confiables'))
+  assert(c.text.includes('Modo de ESTE mensaje: «Preguntar»'))
 })
 
 test('3. sin permiso global no se pasa ninguna carpeta; sin proyectos tampoco', async () => {
@@ -156,13 +221,13 @@ test('5. memoria personal: va delante como dato, no se guarda en el historial; s
   const conv = store.create()
   memMode = 'ok'; await eng.send(conv.id, 'pregunta').finished
   const c = caps().at(-1)
-  assert(c.text.startsWith('[MEMORIA-NO-CONFIABLE]') && c.text.endsWith('pregunta'))
+  assert(c.text.startsWith('[MEMORIA-NO-CONFIABLE]') && c.text.includes('«Preguntar»') && c.text.endsWith('pregunta'))
   assert(!store.messages(conv.id).some((m) => m.text.includes('MEMORIA-NO-CONFIABLE')))
   assert(store.events(conv.id)[0].detail.includes('memoria=1'))
   memMode = 'throw'; await eng.send(conv.id, 'otra').finished
-  assert.strictEqual(caps().at(-1).text, 'otra'); assert.strictEqual(store.messages(conv.id).at(-1).role, 'assistant')
+  assert(caps().at(-1).text.startsWith('Modo de ESTE mensaje') && caps().at(-1).text.endsWith('\notra')); assert.strictEqual(store.messages(conv.id).at(-1).role, 'assistant')
   memMode = 'off'; await eng.send(conv.id, 'tercera').finished
-  assert.strictEqual(caps().at(-1).text, 'tercera')
+  assert(caps().at(-1).text.endsWith('\ntercera'))
   memMode = 'ok'
 })
 

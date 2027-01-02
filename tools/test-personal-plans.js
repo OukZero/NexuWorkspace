@@ -344,8 +344,28 @@ test('E11. error del proveedor al ejecutar: «failed», sin cambios en el proyec
   assert.strictEqual(r.state, 'failed'); assert(/se cayó/.test(r.error))
   assert.strictEqual(git(e.d, 'status', '--porcelain'), ''); assert.strictEqual(git(e.d, 'worktree', 'list').split('\n').length, 1)
 })
-test('E12. un proyecto que no es la raíz de un repositorio Git no se ejecuta', async () => {
+test('E12b. una carpeta SIN Git se planifica, se ejecuta en una copia propia y se aplica; en ella no se crea nada de Git', async () => {
+  const t = await setup('plain', { 'src/a.ts': 'export const hi = "hola"\r\n', 'src/viejo.ts': 'x\n', '.env': 'TOKEN=abc\n' }, { analyze: false })
+  t.svc.projectSetAccess(t.pid, 'write')
+  const cv = t.svc.convCreate({ title: 'g', projects: [{ projectId: t.pid, access: 'write' }] }); const id = (cv.conversation || cv).id
+  const seen = []
+  const runner = fakeRunner((s) => { if (s.mode !== 'edit') return ok(planJson({ files: [{ path: 'src/a.ts', action: 'modify', reason: 'x' }, { path: 'src/nuevo.ts', action: 'create', reason: 'y' }, { path: 'src/viejo.ts', action: 'delete', reason: 'z' }] })); seen.push([s.cwd, fs.existsSync(path.join(s.cwd, '.env'))]); editA(s); fs.writeFileSync(path.join(s.cwd, 'src', 'nuevo.ts'), 'n\n'); return ok('listo') })
+  const plans = createPlanService({ conn: t.c, pi: t.pi, pk: { context: () => ({ text: '', used: [], freshness: 'none' }), resolve: () => ({ projectId: t.pid }), learn: () => [] }, convGet: (i) => t.svc.convGet(i)?.conversation ?? null, runner, preflight: async () => ({ ok: true }), emit: () => {}, checks: CHECKS, plainDir: path.join(t.d, '..', 'copias-' + path.basename(t.d)) })
+  const p = plans.create(id, 'cambia el saludo'); await plans.idle(p.id)
+  const a = plans.approve(p.id, plans.get(p.id).hash, plans.get(p.id).risk.ack)
+  await plans.execute(a.id); await plans.idle(a.id)
+  const r = plans.get(a.id)
+  assert(r.result, r.error)
+  assert(!seen[0][0].startsWith(t.d) && seen[0][1] === false, 'se trabaja fuera de la carpeta del usuario y sin .env')
+  assert.strictEqual(fs.readFileSync(path.join(t.d, 'src', 'a.ts'), 'utf8'), 'export const hi = "hola"\r\n', 'nada cambia antes de aplicar')
+  await plans.apply(r.id, r.result.diffHash)
+  assert.strictEqual(fs.readFileSync(path.join(t.d, 'src', 'a.ts'), 'utf8'), 'export const hi = "hola mundo"\n')
+  assert(fs.existsSync(path.join(t.d, 'src', 'nuevo.ts')) && !fs.existsSync(path.join(t.d, 'src', 'viejo.ts')) && fs.existsSync(path.join(t.d, '.env')))
+  assert(!fs.existsSync(path.join(t.d, '.git')) && !fs.existsSync(path.join(t.d, '.shutoki-worktrees')))
+})
+test('E12. un repositorio sin ningún commit no se trata como carpeta sin Git: no se ejecuta y explica por qué', async () => {
   const t = await setup('nogit', { 'src/a.ts': 'x\n' }, { analyze: false })
+  git(t.d, 'init', '-q')
   t.svc.projectSetAccess(t.pid, 'write')
   const cv = t.svc.convCreate({ title: 'g', projects: [{ projectId: t.pid, access: 'write' }] }); const id = (cv.conversation || cv).id
   const plans = createPlanService({ conn: t.c, pi: t.pi, pk: { context: () => ({ text: '', used: [], freshness: 'none' }), resolve: () => ({ projectId: t.pid }), learn: () => [] }, convGet: (i) => t.svc.convGet(i)?.conversation ?? null, runner: fakeRunner(() => ok(planJson())), preflight: async () => ({ ok: true }), emit: () => {} })

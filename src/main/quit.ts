@@ -10,15 +10,16 @@ import { destroyTray } from './tray'
 
 /** Detiene todo lo que la app deja corriendo fuera de su ventana: chats, terminales, procesos de apoyo, timer y servicios. */
 export function cleanup(): void {
-  try {
-    stopTelegram()
-    chat.killAll()
-    killPtysOf()
-    killTracked()
-    globalShortcut.unregisterAll()
-    destroyTray()
-  } catch {
-    /* seguir cerrando aunque algo falle */
+  lifecycle.quitting = true
+  // cada paso por separado: que falle uno no puede dejar procesos vivos
+  // primero el registro común (síncrono, árboles enteros); después cada módulo marca lo suyo como cancelado
+  const steps = [killTracked, killPersonalRuns, () => chat.killAll(), () => killPtysOf(), stopTelegram, () => globalShortcut.unregisterAll(), destroyTray]
+  for (const step of steps) {
+    try {
+      step()
+    } catch {
+      /* seguir cerrando aunque algo falle */
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { DatabaseSync } from 'node:sqlite'
+import { Worker } from 'node:worker_threads'
 import type { PersonalBackup } from '../../../shared/types'
 import { MIGRATIONS, type Migration, applyMigrations, assertSupported, peekVersion } from './schema'
 
@@ -83,6 +84,51 @@ export function backupNow(conn: DatabaseSync, dir: string, date = new Date()): P
   copyTo(conn, dir, name)
   pruneDaily(dir)
   return info(dir, name, 'daily')
+}
+
+// La copia diaria va en un hilo aparte: VACUUM INTO y la verificación de integridad bloqueaban la app ~0,5 s con ~140 MB.
+// Lee con su propia conexión (la base está en WAL: no frena las escrituras) y solo renombra lo ya verificado.
+const WORKER = `const { workerData: w, parentPort } = require('node:worker_threads')
+const { DatabaseSync } = require('node:sqlite')
+const fs = require('node:fs')
+try {
+  const src = new DatabaseSync(w.source)
+  try { src.exec('PRAGMA busy_timeout = 5000'); src.exec('VACUUM INTO ' + w.sql) } finally { src.close() }
+  const probe = new DatabaseSync(w.tmp, { readOnly: true })
+  try {
+    if (probe.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') throw new Error('La copia está dañada; no se usa.')
+  } finally { probe.close() }
+  fs.renameSync(w.tmp, w.dest)
+  parentPort.postMessage('')
+} catch (e) {
+  try { fs.rmSync(w.tmp, { force: true }) } catch {}
+  parentPort.postMessage(String(e.message || e))
+}`
+
+const inFlight = new Map<string, Promise<PersonalBackup | null>>()
+
+/** Como `backupNow`, sin bloquear. Nunca hay dos copias a la vez hacia la misma carpeta. */
+export function backupInBackground(source: string, dir: string, date = new Date()): Promise<PersonalBackup | null> {
+  const running = inFlight.get(dir)
+  if (running) return running
+  const name = `memoria-${day(date)}.db`
+  if (fs.existsSync(path.join(dir, name))) return Promise.resolve(null)
+  const job = new Promise<PersonalBackup | null>((resolve, reject) => {
+    fs.mkdirSync(dir, { recursive: true })
+    for (const n of fs.readdirSync(dir)) if (STALE_TMP.test(n)) fs.rmSync(path.join(dir, n), { force: true })
+    const tmp = path.join(dir, `${name}.tmp`)
+    const w = new Worker(WORKER, { eval: true, workerData: { source, tmp, sql: sqlText(tmp), dest: path.join(dir, name) } })
+    let result: string | null = null
+    w.on('message', (m: string) => (result = m))
+    w.on('error', (e: Error) => (result = e.message))
+    w.on('exit', () => {
+      if (result !== '') return reject(new Error(result ?? 'La copia se interrumpió.'))
+      pruneDaily(dir)
+      resolve(info(dir, name, 'daily'))
+    })
+  }).finally(() => inFlight.delete(dir))
+  inFlight.set(dir, job)
+  return job
 }
 
 /** Instantánea puntual (antes de migrar o restaurar). Solo crea: la retención es `pruneSnapshots`. */

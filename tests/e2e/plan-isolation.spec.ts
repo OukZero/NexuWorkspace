@@ -69,7 +69,7 @@ if(!fs.readFileSync('src/a.ts','utf8').includes('mundo')){console.error('FALLO-C
     const copy = path.join(dataDir, 'adjuntos', conv, 'notas.txt')
     fs.mkdirSync(path.dirname(copy), { recursive: true })
     fs.writeFileSync(copy, 'DATO-DEL-ADJUNTO')
-    await call('nexu:send', conv, { text: 'cambia el saludo', intent: 'edit', files: [{ name: 'notas.txt', path: copy, image: false }] })
+    await call('nexu:send', conv, { text: 'cambia el saludo', intent: 'plan', files: [{ name: 'notas.txt', path: copy, image: false }] })
     await until(conv, ['awaiting'])
 
     // reinicio: plan y adjunto siguen ahí
@@ -95,7 +95,7 @@ if(!fs.readFileSync('src/a.ts','utf8').includes('mundo')){console.error('FALLO-C
     expect(git('status', '--porcelain')).toBe(' M src/a.ts')
 
     // un plan que reescribe los scripts: no se ejecutan ni se aplica solo
-    await call('nexu:send', conv, { text: 'cambia los scripts del proyecto', intent: 'edit' })
+    await call('nexu:send', conv, { text: 'cambia los scripts del proyecto', intent: 'plan' })
     await expect.poll(async () => (await list(conv))[0].request, { timeout: 30_000 }).toContain('scripts')
     p = await until(conv, ['awaiting'])
     await call('personal:plan-approve', p.id, p.hash, p.risk.ack)

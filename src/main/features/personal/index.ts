@@ -1,7 +1,7 @@
 import path from 'path'
 import { app } from 'electron'
 import { memDb } from '../memory/store'
-import { backupNow, pruneSnapshots, snapshot } from './backup'
+import { backupInBackground, pruneSnapshots, snapshot } from './backup'
 import { ensureSchema } from './schema'
 import { type PersonalService, createPersonalService } from './service'
 
@@ -39,10 +39,11 @@ export function personal(): PersonalService {
   return svc
 }
 
-/** Copia diaria de la memoria; sin llamadas a IA. */
-export function dailyBackup(): void {
+/** Copia diaria de la memoria (en segundo plano); sin llamadas a IA. */
+export async function dailyBackup(): Promise<void> {
   try {
-    backupNow(memDb(), backupDir())
+    const source = memDb().location()
+    if (source) await backupInBackground(source, backupDir())
   } catch (e) {
     console.error('[personal] copia de seguridad:', (e as Error).message)
   }

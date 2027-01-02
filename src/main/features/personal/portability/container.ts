@@ -4,6 +4,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync }
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
 
 export const ZIP_LIMITS = { packageBytes: 40 * 1024 * 1024, entries: 200, entryBytes: 16 * 1024 * 1024, totalBytes: 64 * 1024 * 1024 }
+/** Paquetes con archivos originales (Hito 16): mucho más grandes, con el contenido repartido en una entrada por archivo. */
+export const PROJECT_ZIP_LIMITS: typeof ZIP_LIMITS = { packageBytes: 450 * 1024 * 1024, entries: 20_200, entryBytes: 50 * 1024 * 1024, totalBytes: 480 * 1024 * 1024 }
 export const MIN_PASSPHRASE = 10
 
 export class PackageError extends Error {}
@@ -14,11 +16,13 @@ export const sha256 = (b: Buffer | string): string => createHash('sha256').updat
 export const safeEntryName = (n: string): boolean =>
   n.length > 0 && n.length <= 200 && /^[A-Za-z0-9._\-/]+$/.test(n) && n.split('/').every((s) => s !== '' && s !== '.' && s !== '..')
 
-export function writeZip(files: ReadonlyMap<string, Buffer>): Buffer {
+export function writeZip(files: ReadonlyMap<string, Buffer>, tick?: (done: number, total: number) => void): Buffer {
   const parts: Buffer[] = []
   const central: Buffer[] = []
   let offset = 0
+  let done = 0
   for (const [name, data] of files) {
+    tick?.(++done, files.size)
     if (!safeEntryName(name)) throw new PackageError(`Nombre de archivo no válido en el paquete: ${name}`)
     const nameBuf = Buffer.from(name, 'utf8')
     const packed = deflateRawSync(data)
@@ -53,7 +57,7 @@ export function writeZip(files: ReadonlyMap<string, Buffer>): Buffer {
 }
 
 /** Lee un ZIP validando todo antes de fiarse: tamaños, número de entradas, nombres, método, duplicados y CRC. */
-export function readZip(buf: Buffer, limits: typeof ZIP_LIMITS = ZIP_LIMITS): Map<string, Buffer> {
+export function readZip(buf: Buffer, limits: typeof ZIP_LIMITS = ZIP_LIMITS, tick?: (done: number, total: number) => void): Map<string, Buffer> {
   const bad = (why: string): never => {
     throw new PackageError(`Paquete dañado o no admitido: ${why}.`)
   }
@@ -68,6 +72,7 @@ export function readZip(buf: Buffer, limits: typeof ZIP_LIMITS = ZIP_LIMITS): Ma
   const out = new Map<string, Buffer>()
   let total = 0
   for (let i = 0; i < count; i++) {
+    tick?.(i + 1, count)
     if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) bad('índice incorrecto')
     const flags = buf.readUInt16LE(at + 8)
     const method = buf.readUInt16LE(at + 10)
@@ -124,7 +129,7 @@ export function decrypt(buf: Buffer, passphrase: string): Buffer {
   const bad = (): never => {
     throw new PackageError('No se pudo descifrar: contraseña incorrecta o paquete modificado.')
   }
-  if (!isEncrypted(buf) || buf.length > ZIP_LIMITS.packageBytes + 4096 || buf.length < 12 + 16) bad()
+  if (!isEncrypted(buf) || buf.length > PROJECT_ZIP_LIMITS.packageBytes + 4096 || buf.length < 12 + 16) bad()
   const len = buf.readUInt32LE(MAGIC.length)
   if (len > 1024 || 12 + len + 16 > buf.length) bad()
   try {

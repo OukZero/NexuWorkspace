@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IntentBar, INTENTS, usePlanAvailability } from '../assistant/IntentBar'
-import { PlanPanel } from '../assistant/PlanPanel'
+import { usePlans } from '../assistant/PlanPanel'
+import { ModelPicker } from '../assistant/ModelPicker'
+import { timeline } from '../../../../shared/timeline'
 import { ProjectsDialog } from '../assistant/ProjectsDialog'
 import { type Intent, resolveIntent } from '../../../../shared/intent'
 import { createPortal } from 'react-dom'
@@ -28,7 +30,7 @@ import { getFilesDraft, getInputDraft, onInputDraftChange, saveFilesDraft, saveI
 import { useTaskSlot } from '../../taskSlot'
 import { Markdown } from '../ui/Markdown'
 import { Menu, type MenuItem } from '../ui/Menu'
-import { Select, type SelectOption } from '../ui/Select'
+import { type SelectOption } from '../ui/Select'
 import { SidePanel } from '../layout/SidePanel'
 import { ChatSideV2 } from './ChatSideV2'
 import { ChatTrail } from './ChatTrail'
@@ -225,14 +227,28 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
   // Nexu unificado (Hito 11): con la memoria activada, las conversaciones normales usan Preguntar / Editar / Planificar.
   // Diseño, revisión y diagramas conservan sus propios modos.
   const unified = db.settings.personalAi === true && !chat?.kind
-  const intent: Intent = chat?.mode === 'agent' ? 'edit' : chat?.mode === 'plan' ? 'plan' : 'ask'
-  const setIntent = (v: Intent): void => void ui.run('chat:config', convId, { mode: v === 'edit' ? 'agent' : v })
+  const stored: Intent = chat?.mode === 'agent' ? 'edit' : chat?.mode === 'plan' ? 'plan' : 'ask'
+  // lo elegido manda desde el clic: guardar el modo tarda un instante y un envío rápido no puede salir con el anterior
+  const [picked, setPicked] = useState<{ conv: string; mode: Intent } | null>(null)
+  const intent: Intent = picked?.conv === convId ? picked.mode : stored
+  useEffect(() => setPicked(null), [chat?.mode, convId])
+  const setIntent = (v: Intent): void => {
+    setPicked({ conv: convId, mode: v })
+    void ui.run('chat:config', convId, { mode: v === 'edit' ? 'agent' : v })
+  }
+  const planThread = usePlans(unified ? convId : '', messages.length)
+  // un plan nuevo se sigue solo si ya se estaba al final; aprobarlo o ejecutarlo no mueve la vista
+  useEffect(() => {
+    if (stick.current && box.current) box.current.scrollTop = box.current.scrollHeight
+  }, [planThread.plans.length])
   const resolved = resolveIntent(intent, input.trim()).intent
   const [projectsOpen, setProjectsOpen] = useState(false)
   const [availTick, setAvailTick] = useState(0)
   // cambiar las carpetas de la tarea cambia lo que se puede editar: se vuelve a comprobar
-  const planInfo = usePlanAvailability(convId, unified && resolved !== 'ask', `${availTick} ${JSON.stringify([task?.folder, task?.groupIds, task?.launch, db.groups])}`)
-  const planBlocked = unified && resolved !== 'ask' && !planInfo.canPlan && !input.trimStart().startsWith('/')
+  const planInfo = usePlanAvailability(convId, unified && resolved === 'plan', `${availTick} ${JSON.stringify([task?.folder, task?.groupIds, task?.launch, db.groups])}`)
+  // «Editar» no necesita análisis ni Git: solo una carpeta donde se pueda escribir (main lo vuelve a comprobar)
+  const noWrite = unified && resolved === 'edit' && !!task && !workFolder(task, db.groups)
+  const planBlocked = (noWrite || (unified && resolved === 'plan' && !planInfo.canPlan)) && !input.trimStart().startsWith('/')
   const sendNexu = (text: string, sent: Attachment[], ctx?: { kinds: ContextKind[]; terminal?: string }): Promise<unknown> =>
     unified && !text.startsWith('/') ? ui.run('nexu:send', convId, { text, intent, files: sent, ctx }) : ui.run('chat:send', convId, text, sent, ctx)
 
@@ -431,11 +447,11 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
     ui.toast('Terminal abierta: completa el inicio de sesión en el navegador y luego pulsa "Reintentar mensaje"')
   }
 
-  // con Copilot, un chat nuevo recupera el último modelo elegido (si no se fijó otro)
+  // un chat nuevo recupera el último modelo elegido con ese proveedor (si no se fijó otro)
   useEffect(() => {
-    if (provider !== 'copilot' || !chat || chat.model || chat.sessionId || chat.messages.length) return
-    const last = readCopilotModel()
-    if (last && copilotModels.includes(last)) void window.api.call('chat:config', convId, { model: last })
+    if (!chat || chat.kind || chat.model || chat.sessionId || chat.messages.length) return
+    const last = provider === 'copilot' ? readCopilotModel() : (localStorage.getItem(`nexu.model.${provider}`) ?? '')
+    if (last && modelOptions.some((o) => o.value === last)) void window.api.call('chat:config', convId, { model: last })
   }, [provider, chat?.model, chat?.sessionId, chat?.messages.length, convId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const install = async (): Promise<void> => {
@@ -589,10 +605,11 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 Mostrar anteriores ({messages.length - shown})
               </button>
             )}
-            {messages.slice(-shown).map((m, j) => {
-              const i = Math.max(0, messages.length - shown) + j // posición real en la conversación
+            {timeline(messages, unified ? planThread.plans : [], Math.max(0, messages.length - shown)).map((item) => {
+              if (item.type === 'plan') return planThread.card(item.plan)
+              const { message: m, index: i } = item // posición real en la conversación
               return (
-              <MessageRow key={i} role={m.role} who={m.role === 'user' ? 'Tú' : m.role === 'system' ? 'Sistema' : m.agentName ? `🤖 ${m.agentName}` : ai} ts={m.ts} provider={provider} cont={i > 0 && messages[i - 1].role === m.role} copy={m.text}>
+              <MessageRow key={i} mode={m.mode} role={m.role} who={m.role === 'user' ? 'Tú' : m.role === 'system' ? 'Sistema' : m.agentName ? `🤖 ${m.agentName}` : ai} ts={m.ts} provider={provider} cont={i > 0 && messages[i - 1].role === m.role} copy={m.text}>
                 {m.attachments?.length ? <AttachmentList items={m.attachments} /> : null}
                 {m.role === 'assistant' && <ChatTrail items={trailFor(i)} />}
                 {m.role === 'user' ? <UserText text={m.text} /> : <Markdown text={m.text} />}
@@ -667,7 +684,6 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
                 )}
               </MessageRow>
             )}
-            {unified && <PlanPanel convId={convId} tick={messages.length} />}
           </div>
           {unified && <LearnPrompt convId={convId} tick={`${messages.length} ${running}`} />}
           {tplMatches.length > 0 && (
@@ -832,26 +848,26 @@ export function ChatView({ convId, embedded, slot, extraMenu }: { convId: string
               {running ? <span className="cfoot-run" /> : !unified && <span className="cmeta-k"><kbd>↵</kbd> Enter para enviar</span>}
               <span className="cfoot-sp" />
               {provider === 'copilot' && <CopilotQuota />}
-              <Select
-                className="mini-sel model-pill"
-                ariaLabel="Modelo"
-                title="Modelo de esta conversación"
+              <ModelPicker
+                provider={provider}
                 disabled={running}
                 value={chat?.model ?? ''}
-                onChange={(v) => {
+                models={modelOptions}
+                onModel={(v) => {
                   if (provider === 'copilot') saveCopilotModel(v)
+                  else localStorage.setItem(`nexu.model.${provider}`, v)
                   void ui.run('chat:config', convId, { model: v })
                 }}
-                options={modelOptions}
-                menuMinWidth={220}
-                searchable
-                creatable
+                // solo se cambia de proveedor en una conversación normal; iniciada, se abre otra
+                onProvider={!chat?.kind && !chat?.sessionId && !messages.length ? (next) => void ui.run('chat:config', convId, { provider: next }) : undefined}
+                onNewWith={!chat?.kind ? (next) => void ui.run('chat:new', taskId).then(async (id) => id && (await ui.run('chat:config', id, { provider: next }), ui.openChat(taskId, id))) : undefined}
+                fixedReason="En esta conversación el proveedor no se puede cambiar."
               />
             </div>
           </div>
           {planBlocked && (
             <p className="asst-plan-why" role="status">
-              <span title={planInfo.reason}>{resolved === 'edit' ? 'Editar' : 'Planificar'} no está disponible aquí. {planInfo.reason}</span>
+              <span title={noWrite ? undefined : planInfo.reason}>{noWrite ? 'Editar no está disponible: la tarea no tiene ninguna carpeta con permiso de escritura (no es el modo).' : `Planificar no está disponible aquí. ${planInfo.reason}`}</span>
               <button className="btn sm" onClick={() => task && ui.editTask(task)}>Editar tarea</button>
               <button className="btn sm ghost" onClick={() => setProjectsOpen(true)}>Carpetas autorizadas</button>
               <button className="btn sm ghost" onClick={planInfo.reload}>Comprobar de nuevo</button>

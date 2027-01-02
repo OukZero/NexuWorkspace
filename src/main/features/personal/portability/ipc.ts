@@ -4,19 +4,20 @@ import { app, BrowserWindow, dialog, safeStorage, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { api } from '../../../api'
-import { getDb } from '../../../db'
+import { broadcast, getDb } from '../../../db'
 import { memDb } from '../../memory/store'
 import { REDIRECT, REDIRECT_PORT } from '../../calendar/service'
 import { personalEnabled } from '../context/runtime'
-import { ZIP_LIMITS } from './container'
+import { PROJECT_ZIP_LIMITS } from './container'
 import { createGraphMail, MAX_ATTACHMENT, validRecipient, type MailTokens } from './mail'
 import { createPortability, type Portability } from './service'
+import { workerHeavy } from './heavy'
 
 let cached: { conn: unknown; svc: Portability } | null = null
 function service(): Portability {
   if (!personalEnabled()) throw new Error('La memoria personal está desactivada.')
   const conn = memDb()
-  if (cached?.conn !== conn) cached = { conn, svc: createPortability({ conn, appVersion: app.getVersion() }) }
+  if (cached?.conn !== conn) cached = { conn, svc: createPortability({ conn, appVersion: app.getVersion(), stage: (label, done, total) => broadcast('kx:stage', { label, done, total }), heavy: workerHeavy(path.join(__dirname, 'portability-worker.js')), backupDir: path.join(app.getPath('userData'), 'restore-backups') }) }
   return cached.svc
 }
 
@@ -49,40 +50,86 @@ const text = (v: unknown, max = 200): string => {
   if (typeof v !== 'string' || !v || v.length > max) throw new Error('El dato no es válido.')
   return v
 }
+const PACKAGE = /\.(nexu|zip|nxkx)$/i
 const pass = (v: unknown): string | undefined => (typeof v === 'string' && v ? v.slice(0, 500) : undefined)
 
-export function registerPortabilityIpc(): void {
+export function registerPortabilityIpc(scan: (projectId: number) => void): void {
   api('personal:kx-projects', () => (personalEnabled() ? service().projects() : []))
   api('personal:kx-preview', (req) => service().preview(req))
   api('personal:kx-preview-file', (p, f) => service().previewFile(text(p), text(f)))
+  let saved = ''
   api('personal:kx-export', async (previewId, passphrase) => {
     const s = service()
     const pkg = s.bytes(text(previewId), pass(passphrase))
     const ext = path.extname(pkg.fileName).slice(1)
     const w = win()
-    const opts = { title: 'Guardar paquete de conocimiento', defaultPath: pkg.fileName, filters: [{ name: ext === 'nxkx' ? 'Paquete cifrado' : 'Paquete de conocimiento', extensions: [ext] }] }
+    const opts = { title: 'Guardar paquete', defaultPath: pkg.fileName, filters: [{ name: ext === 'nxkx' ? 'Paquete cifrado' : ext === 'nexu' ? 'Proyecto de Nexu' : 'Paquete de conocimiento', extensions: [ext] }] }
     const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts)
     if (r.canceled || !r.filePath) {
       s.record('exportar', pkg.name, 'cancelado')
       return { canceled: true as const }
     }
     s.write(r.filePath, pkg.data, pkg.name)
+    s.exported(previewId)
+    saved = r.filePath
     return { canceled: false as const, path: r.filePath, size: pkg.data.length, encrypted: pkg.encrypted }
   })
-  api('personal:kx-open', async () => {
+  const openFile = async (file: string) => {
     const s = service()
+    const st = fs.statSync(file)
+    if (!PACKAGE.test(file) || !st.isFile() || st.size > PROJECT_ZIP_LIMITS.packageBytes + 4096) throw new Error('El archivo no es un paquete de Nexu (.nexu, .zip o .nxkx) o supera el tamaño máximo.')
+    return s.openAsync(await fs.promises.readFile(file), path.basename(file))
+  }
+  api('personal:kx-open', async () => {
+    service()
     const w = win()
-    const opts = { title: 'Importar conocimiento', properties: ['openFile' as const], filters: [{ name: 'Paquete de conocimiento', extensions: ['zip', 'nxkx'] }] }
+    const opts = { title: 'Importar proyecto', properties: ['openFile' as const], filters: [{ name: 'Paquete de Nexu', extensions: ['nexu', 'zip', 'nxkx'] }] }
     const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts)
     if (r.canceled || !r.filePaths[0]) return { status: 'canceled' as const }
-    const file = r.filePaths[0]
-    const st = fs.statSync(file)
-    if (!st.isFile() || st.size > ZIP_LIMITS.packageBytes + 4096) throw new Error('El archivo no es un paquete o supera el tamaño máximo.')
-    return s.open(fs.readFileSync(file), path.basename(file))
+    return openFile(r.filePaths[0])
   })
-  api('personal:kx-unlock', (t, p) => service().unlock(text(t), text(p, 500)))
+  api('personal:kx-open-path', (p) => openFile(text(p, 1000)))
+  api('personal:kx-unlock', (t, p) => service().validate(text(t), text(p, 500)))
+  api('personal:kx-cancel', () => {
+    service().cancel()
+    return true
+  })
+  api('personal:kx-restore-suggest', (t) => {
+    // solo las pruebas cambian la base: Documentos reales no se tocan y el temporal está vetado
+    const base = (process.env.SHUTOKI_TEST && process.env.SHUTOKI_KX_BASE) || path.join(app.getPath('documents'), 'Proyectos Nexu')
+    return service().suggestDestination(text(t), base)
+  })
+  api('personal:kx-reveal', (what, token) => {
+    const target = what === 'export' ? saved : service().destinationOf(text(token))
+    if (!target || !fs.existsSync(target)) throw new Error('No hay nada que abrir.')
+    if (what === 'export') shell.showItemInFolder(target)
+    else void shell.openPath(target)
+    return true
+  })
   api('personal:kx-import', (t, pid) => service().import(text(t), id(pid)))
   api('personal:kx-discard', (t) => service().discard(text(t)))
+  api('personal:kx-restore-pick', async (t) => {
+    const s = service()
+    const w = win()
+    // el destino solo puede salir de este diálogo: el renderer no propone rutas
+    const opts = { title: 'Carpeta donde reconstruir el proyecto', properties: ['openDirectory' as const, 'createDirectory' as const] }
+    const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts)
+    if (r.canceled || !r.filePaths[0]) return { canceled: true as const }
+    return s.restorePlan(text(t), r.filePaths[0])
+  })
+  api('personal:kx-restore-diff', (t, f) => service().restoreDiff(text(t), text(f, 400)))
+  api('personal:kx-restore', async (t, o) => {
+    const overwrite = Array.isArray(o?.overwrite) ? o.overwrite.filter((x): x is string => typeof x === 'string').slice(0, 20_000) : []
+    const report = await service().restore(text(t), { overwrite, adopt: o?.adopt === true })
+    if (report.projectId) {
+      try {
+        scan(report.projectId) // Project Intelligence vuelve a leer lo reconstruido: estructura, dependencias y comandos salen de ahí
+      } catch (e) {
+        report.errors.push(`No se pudo iniciar la exploración: ${(e as Error).message}`)
+      }
+    }
+    return report
+  })
   api('personal:kx-imports', () => (personalEnabled() ? service().imports() : []))
   api('personal:kx-items', (i) => service().items(id(i)))
   api('personal:kx-link', (i, p) => service().link(id(i), id(p)))

@@ -1,5 +1,5 @@
 import { dialog, shell } from 'electron'
-import ExcelJS from 'exceljs'
+import type ExcelJSTypes from 'exceljs'
 import { dayKey } from '../../../shared/util'
 import { getDb } from '../../db'
 import { getMain } from '../../windows'
@@ -32,6 +32,8 @@ export async function exportExcel(from: string, to: string): Promise<string | nu
   }
   const list = [...grouped.values()].sort((a, b) => a.day.localeCompare(b.day))
 
+  // pesada (~0,4 s al cargar): solo cuando se exporta
+  const ExcelJS = ((await import('exceljs')) as unknown as { default: typeof ExcelJSTypes }).default
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Horas')
   ws.columns = [

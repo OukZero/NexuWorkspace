@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PersonalPlan, PersonalPlanDiff, PersonalPlanEvent, PersonalPlanState } from '../../../../shared/types'
 import { useUi } from '../../ui'
@@ -261,8 +261,11 @@ function PlanCard({ plan, onChange, open: startOpen }: { plan: PersonalPlan; onC
   )
 }
 
-/** Planes supervisados de la conversación: se ven en el hilo, con aprobación, ejecución aislada, diff y resultado verificado. */
-export function PlanPanel({ convId, tick }: { convId: string; tick: number }): ReactNode {
+/**
+ * Planes supervisados de la conversación. No se pintan como un bloque aparte: cada tarjeta va en su lugar del hilo
+ * (ver `shared/timeline.ts`), con aprobación, ejecución aislada, diff y resultado verificado.
+ */
+export function usePlans(convId: string, tick: number): { plans: PersonalPlan[]; card: (plan: PersonalPlan) => ReactNode } {
   const [plans, setPlans] = useState<PersonalPlan[]>([])
   const load = useCallback(async (): Promise<void> => {
     try { setPlans(await window.api.call('personal:plan-list', convId)) } catch { /* sin planes que mostrar */ }
@@ -273,19 +276,11 @@ export function PlanPanel({ convId, tick }: { convId: string; tick: number }): R
   useEffect(() => { void load() }, [load, tick])
   useEffect(() => window.api.onPersonalRun((e) => { if (e.convId === convId && e.type === 'plan') void load() }), [convId, load])
 
-  // el plan nuevo, o uno que acaba de cambiar de fase, se trae a la vista
-  const latest = plans.reduce<PersonalPlan | null>((a, p) => (!a || p.createdAt > a.createdAt ? p : a), null)
-  const mark = latest ? `${latest.id}:${latest.state}` : ''
-  const list = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (mark) list.current?.lastElementChild?.scrollIntoView({ block: 'start' })
-  }, [mark])
-
-  if (!plans.length) return null
-  const sorted = [...plans].sort((a, b) => a.createdAt - b.createdAt)
-  return (
-    <section ref={list} className="plan-list" aria-label="Planes de cambio">
-      {sorted.map((p, i) => <PlanCard key={p.id} plan={p} open={i === sorted.length - 1 || ACTIVE.has(p.state) || p.state === 'awaiting'} onChange={() => void load()} />)}
+  const newest = plans.reduce<PersonalPlan | null>((a, p) => (!a || p.createdAt > a.createdAt ? p : a), null)?.id
+  const card = (p: PersonalPlan): ReactNode => (
+    <section key={p.id} className="plan-list" aria-label="Plan de cambios">
+      <PlanCard plan={p} open={p.id === newest || ACTIVE.has(p.state) || p.state === 'awaiting'} onChange={() => void load()} />
     </section>
   )
+  return { plans, card }
 }

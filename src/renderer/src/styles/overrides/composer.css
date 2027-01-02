@@ -626,3 +626,70 @@ html .dialog.confirm .confirm-actions .btn.danger-solid { background: var(--dang
   .login-welcome *, .login-welcome, html[data-enter] :is(.nxnav, main) { animation: none !important; }
   .login-scene .pulse { display: none; }
 }
+
+/* ── Hito 15: proveedor/modelo, modo de cada mensaje y planes dentro del hilo ─────────────── */
+.mp-trigger { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.mp-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-trigger:disabled { opacity: 0.55; cursor: default; }
+.mp-trigger i, .mp-prov i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.mp-trigger.p-claude i, .mp-prov.p-claude i { background: #d97757; }
+.mp-trigger.p-copilot i, .mp-prov.p-copilot i { background: #8b7cf6; }
+.mp-trigger.p-gemini i, .mp-prov.p-gemini i { background: #38a3f5; }
+.mp-pop { z-index: 60; width: min(290px, calc(100vw - 24px)); max-height: var(--radix-popover-content-available-height); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 14px 40px rgb(0 0 0 / 35%); font-size: var(--fs-sm, 12px); }
+.mp-head { color: var(--muted); font-size: var(--fs-xs, 11px); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.mp-providers, .mp-models { display: flex; flex-direction: column; gap: 2px; }
+.mp-models { max-height: 190px; overflow-y: auto; }
+.mp-pop button[data-opt] { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mp-pop button[data-opt]:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.mp-pop button[data-opt]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mp-pop button[data-opt].on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.mp-pop button[data-opt]:disabled { opacity: 0.45; cursor: default; }
+.mp-prov small { margin-left: auto; color: var(--muted); font-size: var(--fs-xs, 11px); white-space: nowrap; }
+.mp-models button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-note { margin: 0; color: var(--muted); font-size: var(--fs-xs, 11px); }
+.mp-custom input { width: 100%; box-sizing: border-box; }
+.nx-seg button { display: inline-flex; align-items: center; gap: 5px; }
+.nx-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nx-can.changed { color: #d8a84a; }
+.cmeta .nx-can.changed { display: inline-flex; font-size: var(--fs-xs, 11px); }
+.mmode { padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 10px; font-weight: 600; }
+.msgs > .plan-list { flex: none; }
+
+/* ventana baja (mínima 900×560): cabecera y compositor compactos para que quede hilo y nada se salga de la columna */
+@media (max-height: 640px) {
+  html .chatpane .chat-head { min-height: 0; padding-block: 4px; margin-block: 0; }
+  html .chatpane .chat-head .ch-sub, html .chatpane .chat-head .ch-av { display: none; }
+  html .chatpane .chat-main .msgs { padding-block: 4px; }
+  /* los atajos se superponían al hilo; siguen disponibles con «/» */
+  html .chatpane .chat-main .cquick { display: none; }
+  html[data-dock] .chatpane .chat-main .composer.cbox { padding-block: 6px; row-gap: 4px; margin-bottom: 4px; }
+  html[data-dock] .chatpane .chat-main .composer.cbox textarea { min-height: 0; padding-block: 4px; }
+  html .chatpane .chat-main .asst-plan-why { margin: 0 8px 2px; padding-block: 2px; flex: none; }
+}
+
+/* Hito 16: proyecto portable */
+.asst-kx-project { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.asst-kx-project > button { align-self: flex-start; }
+.asst-kx-project li { overflow-wrap: anywhere; }
+.asst-kx-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.asst-kx-diff > div { min-width: 0; }
+.asst-kx-project fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.asst-kx-project fieldset .asst-kx-row { width: 100%; }
+
+/* Hito 17: flujos guiados de portabilidad */
+.kx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; }
+.kx-card { border: 1px solid var(--line); border-left: 3px solid var(--muted); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; }
+.kx-card header { display: flex; justify-content: space-between; gap: 8px; }
+.kx-card header span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.kx-card .asst-hint, .kx-excl .asst-hint { margin: 0; font-size: 11.5px; }
+.kx-card.kx-full { border-left-color: #3fb27f; }
+.kx-card.kx-part { border-left-color: #d8a84a; }
+.kx-excl { margin: 6px 0; }
+.kx-dest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; overflow-wrap: anywhere; }
+.kx-dest small { flex-basis: 100%; margin: 0; }
+.kx-adopt { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.kx-adopt small { display: block; margin: 0; }
+.asst-kx-project > button.kx-main { align-self: stretch; padding: 10px; font-size: 14px; }
+.kx-progress { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+.kx-progress progress { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.kx-drop.over { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 12px; }

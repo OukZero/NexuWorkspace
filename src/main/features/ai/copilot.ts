@@ -1,4 +1,5 @@
 // Ejecución del CLI de GitHub Copilot (`copilot -p --output-format json`) y lectura de su uso.
+import { trackChild } from '../../lifecycle'
 import { execFile } from 'child_process'
 import fs from 'fs'
 import os from 'os'
@@ -100,11 +101,11 @@ function copilotLoggedIn(): boolean | null {
 /** Comprueba que el comando de Copilot existe (`--version`) y estima si hay sesión. */
 export function checkCopilot(cmd: string): Promise<CopilotStatus> {
   return new Promise((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `& ${psq(cmd)} --version`], { timeout: 15000, windowsHide: true }, (err, stdout) => {
+    trackChild(execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `& ${psq(cmd)} --version`], { timeout: 15000, windowsHide: true }, (err, stdout) => {
       const version = String(stdout ?? '').split(/\r?\n/).find((l) => l.trim())?.trim()
       if (err || !version) return resolve({ installed: false, loggedIn: null })
       resolve({ installed: true, version, loggedIn: copilotLoggedIn() })
-    })
+    }))
   })
 }
 

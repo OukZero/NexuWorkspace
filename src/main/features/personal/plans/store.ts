@@ -80,7 +80,7 @@ export interface PlanRow {
   ack: string[]
   error: string
   result: PersonalPlanResult | null
-  work: { dir: string; branch: string; base: string; repo: string; baseSha: string } | null
+  work: { dir: string; branch: string; base: string; repo: string; baseSha: string; plain?: string } | null
   createdAt: number
   updatedAt: number
 }

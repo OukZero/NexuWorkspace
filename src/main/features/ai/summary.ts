@@ -1,5 +1,6 @@
 // Resumen de lo trabajado en Claude durante una entrada de tiempo.
 // Lee las transcripciones locales (~/.claude/projects/<carpeta>/*.jsonl) del proyecto de la tarea.
+import { trackChild } from '../../lifecycle'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -144,7 +145,7 @@ function askCopilot(prompt: string, timeoutMs: number, model: string | null, rea
       addDirs: [run?.cwd, readDir].filter((d): d is string => !!d),
       images: []
     })
-    const child = spawn(inv.file, inv.argv, { cwd: run?.cwd ?? os.tmpdir(), windowsHide: true, env: childEnv() })
+    const child = trackChild(spawn(inv.file, inv.argv, { cwd: run?.cwd ?? os.tmpdir(), windowsHide: true, env: childEnv() }))
     let buf = ''
     let err = ''
     let delta = ''
@@ -207,7 +208,7 @@ export function askClaude(prompt: string, cmd: string, timeoutMs = 120000, model
     if (!edit && run?.cwd) perms += ' --allowedTools "Read" "Glob" "Grep"'
     if (readDir) perms += `${edit || run?.cwd ? '' : ' --allowedTools "Read"'} --add-dir "${readDir}"`
     const stream = !!run?.onProgress
-    const child = spawn(`${cmd}${model ? ` --model ${model}` : ''}${perms}${stream ? ' --output-format stream-json --verbose' : ''} -p`, { shell: true, cwd: edit?.cwd ?? run?.cwd ?? os.tmpdir(), windowsHide: true })
+    const child = trackChild(spawn(`${cmd}${model ? ` --model ${model}` : ''}${perms}${stream ? ' --output-format stream-json --verbose' : ''} -p`, { shell: true, cwd: edit?.cwd ?? run?.cwd ?? os.tmpdir(), windowsHide: true }))
     let out = ''
     let err = ''
     let buf = ''

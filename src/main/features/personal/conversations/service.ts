@@ -211,8 +211,8 @@ export function createPersonalService(d: ServiceDeps) {
       return true
     },
 
-    convSend(id: unknown, text: unknown): PersonalConvMessage {
-      const { message, finished } = d.engine.send(idOf(id), text)
+    convSend(id: unknown, text: unknown, mode: 'ask' | 'edit' = 'ask'): PersonalConvMessage {
+      const { message, finished } = d.engine.send(idOf(id), text, mode)
       finished.catch(() => undefined) // los fallos del turno ya quedan como mensaje de sistema; no deben tumbar main
       return message
     },

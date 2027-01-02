@@ -3,9 +3,13 @@ import os from 'os'
 import path from 'path'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
-import { chromium, type Browser, type Locator, type Page } from 'playwright-core'
+import type { Browser, Locator, Page } from 'playwright-core'
 import ffmpegStatic from 'ffmpeg-static'
-import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts'
+import type { MsEdgeTTS } from 'msedge-tts'
+
+// dependencias pesadas: solo al grabar un video
+const playwright = (): typeof import('playwright-core') => require('playwright-core') as typeof import('playwright-core')
+const edgeTts = (): typeof import('msedge-tts') => require('msedge-tts') as typeof import('msedge-tts')
 import type { VideoLogin, VideoStep } from '../../../shared/types'
 
 const run = promisify(execFile)
@@ -17,7 +21,7 @@ const ACTION_MS = 8000
 export async function launchBrowser(): Promise<Browser> {
   for (const channel of ['chrome', 'msedge']) {
     try {
-      return await chromium.launch({ channel, headless: true })
+      return await playwright().chromium.launch({ channel, headless: true })
     } catch {
       /* prueba el siguiente */
     }
@@ -341,7 +345,8 @@ export async function recordVideo(o: RecordOptions): Promise<string> {
     const voiceName = o.voice === 'sapi' ? '' : VOICES[o.voice ?? 'dalia'] ?? VOICES.dalia
     if (voiceName) {
       try {
-        neural = new MsEdgeTTS({ connectionTimeoutMs: 10000, synthesisTimeoutMs: 30000 })
+        const { MsEdgeTTS: Tts, OUTPUT_FORMAT } = edgeTts()
+        neural = new Tts({ connectionTimeoutMs: 10000, synthesisTimeoutMs: 30000 })
         await neural.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3)
       } catch {
         progress('Sin conexión para la voz natural: uso la voz local del sistema.')

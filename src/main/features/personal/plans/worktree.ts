@@ -8,6 +8,7 @@ import path from 'node:path'
 import type { PersonalPlanChange } from '../../../../shared/types'
 import { IDENT, gitx } from './gitx'
 import { isSensitiveFile } from '../conversations/guard'
+import { resolveInside } from '../conversations/paths'
 
 export interface Work {
   dir: string
@@ -18,6 +19,8 @@ export interface Work {
   baseSha: string
   /** HEAD del proyecto al crear la copia. */
   base: string
+  /** Carpeta SIN Git: `repo` es un repositorio propio de la app (copia de esta carpeta); en la del usuario no se crea nada de Git. */
+  plain?: string
 }
 export const WT_DIR = '.shutoki-worktrees'
 const MAX_DIFF = 400_000
@@ -33,17 +36,117 @@ export async function inspectRepo(root: string): Promise<{ ok: true; head: strin
     const branch = (await gitx(root, ['rev-parse', '--abbrev-ref', 'HEAD'])).stdout.trim()
     return { ok: true, head, branch }
   } catch (e) {
-    return { ok: false, reason: /not a git repository/i.test(String(e)) ? 'El proyecto no es un repositorio Git: la ejecución aislada necesita Git con al menos un commit.' : 'No se pudo leer el repositorio Git (¿tiene al menos un commit?).' }
+    if (/no está instalado/i.test(String(e))) return { ok: false, reason: 'La ejecución aislada prepara su copia con Git y no está instalado. Para cambiar archivos sin ejecutar nada usa «Editar», que no lo necesita.' }
+    return { ok: false, reason: /not a git repository/i.test(String(e)) ? 'El proyecto no es un repositorio Git.' : 'Este repositorio Git no tiene ningún commit todavía y la copia aislada sale del último. Haz un primer commit tú, o usa «Editar», que no usa Git.' }
+  }
+}
+
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'venv', 'target', 'bin', 'obj', '__pycache__', '.gradle', 'vendor', '.terraform', '.aws', '.ssh', 'dist', 'build', WT_DIR])
+const MAX_FILES = 20_000
+const MAX_BYTES = 300 * 1024 * 1024
+
+/** ¿La carpeta no pertenece a ningún repositorio Git? (Un repositorio sin commits o una subcarpeta NO cuentan como «sin Git».) */
+export async function isPlainFolder(root: string): Promise<boolean> {
+  try {
+    await gitx(root, ['rev-parse', '--git-dir'])
+    return false
+  } catch (e) {
+    return /not a git repository/i.test(String(e))
+  }
+}
+
+/**
+ * Borra una carpeta de la app. Git deja sus objetos de solo lectura y en Windows (Node de Electron) eso hace fallar el borrado.
+ * Nunca lanza: es limpieza, y no puede convertir un resultado correcto en un error. No sigue enlaces.
+ */
+function removeTree(dir: string): void {
+  const unlock = (d: string): void => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name)
+      if (e.isDirectory()) unlock(full)
+      else if (e.isFile()) fs.chmodSync(full, 0o666)
+    }
+  }
+  try {
+    if (!fs.existsSync(dir)) return
+    unlock(dir)
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch (e) {
+    console.error('[planes] no se pudo borrar la copia temporal:', e instanceof Error ? e.message : e)
+  }
+}
+
+/** Copia los archivos de una carpeta sin Git: sin dependencias, salidas, claves ni enlaces. */
+function copyPlain(from: string, to: string): void {
+  let files = 0
+  let bytes = 0
+  const walk = (rel: string): void => {
+    for (const e of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
+      const r = rel ? path.join(rel, e.name) : e.name
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name.toLowerCase())) walk(r)
+      } else if (e.isFile() && !isSensitiveFile(r) && !/^\.env(\.|$)/i.test(e.name)) {
+        bytes += fs.statSync(path.join(from, r)).size
+        if (++files > MAX_FILES || bytes > MAX_BYTES) throw new Error('La carpeta es demasiado grande para prepararle una copia aislada sin Git. Usa «Editar», que cambia los archivos directamente.')
+        fs.mkdirSync(path.join(to, path.dirname(r)), { recursive: true })
+        fs.copyFileSync(path.join(from, r), path.join(to, r))
+      }
+    }
+  }
+  walk('')
+}
+
+const shadowOf = (base: string, planId: string): string => path.join(base, `plan-${planId.replace(/[^\w]/g, '').slice(0, 8)}`)
+
+/**
+ * Copia aislada para una carpeta sin Git: se crea un repositorio DE LA APP en `base` con una copia de los archivos, y sobre él se
+ * trabaja como siempre (diff, comprobaciones en el sandbox, revisión). En la carpeta del usuario no se inicializa nada.
+ */
+export async function createPlainWork(root: string, planId: string, base: string): Promise<Work> {
+  const shadow = shadowOf(base, planId)
+  removeTree(shadow)
+  fs.mkdirSync(shadow, { recursive: true })
+  try {
+    copyPlain(root, shadow)
+    await gitx(shadow, ['init', '-q'])
+    // los bytes tal cual: sin conversión de finales de línea entre la copia y la carpeta
+    await gitx(shadow, ['config', 'core.autocrlf', 'false'])
+    await gitx(shadow, ['add', '-A', '-f'], { timeout: 120_000 })
+    await gitx(shadow, [...IDENT, 'commit', '--no-verify', '--allow-empty', '-q', '-m', 'Copia para un plan de Nexu'], { timeout: 120_000 })
+    return { ...(await createWork(shadow, planId)), plain: root }
+  } catch (e) {
+    removeTree(shadow)
+    throw e
+  }
+}
+
+/** Lleva a la carpeta sin Git los archivos revisados. El llamador ya comprobó que no cambiaron desde la copia. */
+export function applyPlain(w: Work, changes: PersonalPlanChange[]): void {
+  if (!w.plain || !isOurs(w)) throw new Error('La copia aislada no es la creada por la aplicación.')
+  // primero se resuelven todas las rutas: si una no es válida, no se escribe ninguna
+  const ops = changes.map((c) => {
+    const to = resolveInside(w.plain as string, c.path)
+    if (c.status === 'A' && fs.existsSync(to)) throw new Error(`«${c.path}» ya existe en tu carpeta: no se sobrescribe.`)
+    return { to, from: c.status === 'D' ? '' : path.join(w.dir, c.path) }
+  })
+  for (const o of ops) {
+    if (!o.from) fs.rmSync(o.to, { force: true })
+    else {
+      fs.mkdirSync(path.dirname(o.to), { recursive: true })
+      fs.copyFileSync(o.from, o.to)
+    }
   }
 }
 
 /** De los indicados (rutas relativas con «/»), los que ya no están como en la foto: el usuario los tocó después. */
-export async function changedSince(root: string, baseSha: string, rels: string[]): Promise<string[]> {
+export async function changedSince(root: string, baseSha: string, rels: string[], repo = root): Promise<string[]> {
+  // en un repositorio propio se compara por ruta (con sus finales de línea); en una copia de carpeta sin Git, byte a byte
+  const how = (rel: string): string => (repo === root ? `--path=${rel}` : '--no-filters')
   const out: string[] = []
   for (const rel of rels) {
-    const before = await gitx(root, ['rev-parse', '--verify', '-q', `${baseSha}:${rel}`], { ok: [0, 1] }).then((r) => r.stdout.trim())
+    const before = await gitx(repo, ['rev-parse', '--verify', '-q', `${baseSha}:${rel}`], { ok: [0, 1] }).then((r) => r.stdout.trim())
     const abs = path.join(root, rel)
-    const now = fs.existsSync(abs) ? (await gitx(root, ['hash-object', `--path=${rel}`, '--', abs])).stdout.trim() : ''
+    const now = fs.existsSync(abs) ? (await gitx(repo, ['hash-object', how(rel), '--', abs])).stdout.trim() : ''
     if (before !== now) out.push(rel)
   }
   return out
@@ -157,6 +260,11 @@ export async function applyPatch(w: Work, patch: string): Promise<void> {
 /** Elimina la copia y la rama que creó la app. Si no es la suya, no hace nada. */
 export async function removeWork(w: Work): Promise<void> {
   if (!isOurs(w)) return
+  // la copia de una carpeta sin Git es toda de la app (repositorio incluido)
+  if (w.plain) {
+    if (path.basename(w.repo).startsWith('plan-') && path.resolve(w.repo) !== path.resolve(w.plain)) removeTree(w.repo)
+    return
+  }
   try {
     if (fs.existsSync(w.dir)) await gitx(w.repo, ['worktree', 'remove', '--force', w.dir], { timeout: 120_000 })
   } catch {

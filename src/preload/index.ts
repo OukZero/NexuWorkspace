@@ -1,5 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, AuthStatus, SocialBattle, SocialBoard, SocialBuzz, SocialEmote, SocialLayout, SocialRtc, RedmineProgress, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, DB, IpcChannels, PersonalRunEvent, UpdateState, Unsubscribe } from '../shared/types'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { Api, AuthStatus, SocialBattle, SocialBoard, SocialBuzz, SocialEmote, SocialLayout, SocialRtc, RedmineProgress, SocialMove, SocialPeer, SocialSay, TeamProgress, VideoProgress, KxStage, DB, IpcChannels, PersonalRunEvent, UpdateState, Unsubscribe } from '../shared/types'
 
 type Reply<T> = { ok: true; data: T } | { ok: false; error: string }
 
@@ -17,6 +17,8 @@ const api: Api = {
   },
   onState: (cb) => on<DB>('state', cb),
   onDelta: (cb) => on('chat:delta', cb),
+  onKxStage: (cb) => on<KxStage>('kx:stage', cb),
+  pathOfDropped: (file) => webUtils.getPathForFile(file as File),
   onPersonalRun: (cb) => on<PersonalRunEvent>('personal:run', cb),
   onPtyData: (cb) => on('pty:data', cb),
   onPtyExit: (cb) => on('pty:exit', cb),

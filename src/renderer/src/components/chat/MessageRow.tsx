@@ -4,10 +4,14 @@ import { G } from '../plaza/glyphs'
 import { hhmm } from '../../utils'
 
 /** Una fila de conversación, igual en Chat IA y en el Asistente: avatar, cabecera, contenido y «Copiar». */
-export function MessageRow({ role, who, ts, status, provider, cont, live, className, copy, children }: {
+const MODE = { ask: 'Preguntar', edit: 'Editar', plan: 'Planificar' }
+
+export function MessageRow({ role, who, ts, mode, status, provider, cont, live, className, copy, children }: {
   role: 'user' | 'assistant' | 'system'
   who: string
   ts?: number
+  /** Modo efectivo con el que se trató el mensaje. */
+  mode?: keyof typeof MODE
   /** Texto junto al nombre mientras responde («escribiendo…»). */
   status?: string
   provider?: string
@@ -30,6 +34,7 @@ export function MessageRow({ role, who, ts, status, provider, cont, live, classN
       <article className={`msg ${role}${live ? ' live' : ''}${className ? ` ${className}` : ''}`} data-ai={role === 'assistant' ? provider : undefined} aria-busy={live || undefined}>
         <div className="mhead">
           <b className="mwho">{who}</b>
+          {mode && <span className={`mmode ${mode}`}>{MODE[mode]}</span>}
           {status ? <span className="time">{status}</span> : ts ? <span className="time">{hhmm(ts)}</span> : null}
         </div>
         {children}

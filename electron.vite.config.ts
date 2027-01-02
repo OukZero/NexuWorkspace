@@ -10,7 +10,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
-          'analysis-worker': resolve(__dirname, 'src/main/features/personal/projects/analysis/worker-entry.ts')
+          'analysis-worker': resolve(__dirname, 'src/main/features/personal/projects/analysis/worker-entry.ts'),
+          'portability-worker': resolve(__dirname, 'src/main/features/personal/portability/worker-entry.ts')
         }
       }
     }

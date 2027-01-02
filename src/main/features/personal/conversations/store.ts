@@ -20,6 +20,16 @@ import { redact } from '../../memory/redact'
 const AUTONOMY: PersonalAutonomy[] = ['analysis', 'proposal', 'supervised']
 const ACCESS: PersonalConvAccess[] = ['read', 'write']
 export const DEFAULT_TITLE = 'Nueva conversación'
+/** Modo y plan de un mensaje (columna meta, ya existente). Lo ilegible se ignora. */
+function parseMeta(meta: string): Pick<PersonalConvMessage, 'mode' | 'planId'> {
+  try {
+    const m = JSON.parse(meta || '{}') as { mode?: unknown; planId?: unknown }
+    return { ...(m.mode === 'ask' || m.mode === 'edit' || m.mode === 'plan' ? { mode: m.mode } : {}), ...(typeof m.planId === 'string' ? { planId: m.planId } : {}) }
+  } catch {
+    return {}
+  }
+}
+
 const MAX = { title: 120, goal: 1000, provider: 40, model: 80, message: 100_000, event: 300, meta: 2000, projects: 50 }
 const KIND = /^[a-z][a-z0-9_.]{0,39}$/
 
@@ -196,7 +206,7 @@ export function createConversationStore(conn: DatabaseSync, now: () => number = 
         conn.prepare('UPDATE pai_conversations SET last_activity_at = ? WHERE id = ?').run(t, convId)
         return Number(r.lastInsertRowid)
       })
-      return { id, convId, role, text, ts: t }
+      return { id, convId, role, text, ts: t, ...parseMeta(meta) }
     },
 
     /** Mensajes de UNA conversación, del más antiguo al más reciente. `beforeId` pagina hacia atrás. */
@@ -204,14 +214,15 @@ export function createConversationStore(conn: DatabaseSync, now: () => number = 
       must(convId)
       const limit = Math.min(Math.max(Math.trunc(Number(opts.limit)) || 200, 1), 1000)
       const before = Number.isInteger(opts.beforeId) ? (opts.beforeId as number) : Number.MAX_SAFE_INTEGER
-      const rows = conn.prepare('SELECT id, conv_id, role, text, ts FROM pai_conv_messages WHERE conv_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(convId, before, limit) as {
+      const rows = conn.prepare('SELECT id, conv_id, role, text, ts, meta FROM pai_conv_messages WHERE conv_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(convId, before, limit) as {
         id: number
         conv_id: string
         role: PersonalConvMessage['role']
         text: string
         ts: number
+        meta: string
       }[]
-      return rows.reverse().map((m) => ({ id: m.id, convId: m.conv_id, role: m.role, text: m.text, ts: m.ts }))
+      return rows.reverse().map((m) => ({ id: m.id, convId: m.conv_id, role: m.role, text: m.text, ts: m.ts, ...parseMeta(m.meta) }))
     },
 
     getSession(convId: string): string {

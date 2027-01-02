@@ -39,7 +39,10 @@ export interface NexuDeps {
   isTask: (convId: string) => boolean
   askTask: (convId: string, text: string, input: NexuSendInput) => Promise<void>
   askGeneral: (convId: string, text: string) => NexuSendResult['message']
-  createPlan: (convId: string, text: string, intent: 'edit' | 'plan', files: NexuSendInput['files']) => PersonalPlan
+  /** «Editar»: cambios directos en los archivos, sin plan, sin Git y sin ejecutar nada. */
+  editTask: (convId: string, text: string, input: NexuSendInput) => Promise<void>
+  editGeneral: (convId: string, text: string) => NexuSendResult['message']
+  createPlan: (convId: string, text: string, intent: 'plan', files: NexuSendInput['files']) => PersonalPlan
   /** Deja en el hilo el mensaje que originó un plan. */
   record: (convId: string, text: string, plan: PersonalPlan) => NexuSendResult['message']
 }
@@ -64,6 +67,14 @@ export async function nexuSend(d: NexuDeps, convId: unknown, input: unknown): Pr
   }
   if (!d.enabled()) throw new Error('Editar y Planificar necesitan la memoria personal activada.')
   if (!text) throw new Error('Describe qué quieres cambiar.')
+  if (intent === 'edit') {
+    if (task) {
+      await d.editTask(convId, text, { ...(i as NexuSendInput), files })
+      return { intent, note }
+    }
+    if (files.length) throw new Error('Las conversaciones generales todavía no admiten adjuntos.')
+    return { intent, note, message: d.editGeneral(convId, text) }
+  }
   if (text.length > MAX_TEXT) throw new Error(`La petición es demasiado larga para un plan (máx. ${MAX_TEXT} caracteres).`)
   if (files.length && !task) throw new Error('Las conversaciones generales todavía no admiten adjuntos.')
   const plan = d.createPlan(convId, text, intent, files)

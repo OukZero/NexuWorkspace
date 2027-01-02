@@ -17,35 +17,23 @@ function ago(iso: string): string {
 
 /** Acceso al apartado social (cuenta propia en Supabase, distinta del acceso a la app). */
 function SocialLogin({ onDone }: { onDone: (s: SocialStatus) => void }): ReactNode {
-  // in: entrar · up: registro · confirm: esperando a que abra el enlace del correo · forgot: pedir código de recuperación · reset: código + contraseña nueva
-  const [mode, setMode] = useState<'in' | 'up' | 'confirm' | 'forgot' | 'reset'>('in')
+  // in: entrar · forgot: pedir código de recuperación · reset: código + contraseña nueva. El registro está suspendido.
+  const [mode, setMode] = useState<'in' | 'forgot' | 'reset'>('in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
   const go = (m: typeof mode, text = ''): void => { setMode(m); setMsg(text); setCode('') }
 
-  // al volver del correo se intenta entrar solo; si aún no está confirmado se sigue esperando sin avisos
-  useEffect(() => {
-    if (mode !== 'confirm') return
-    const retry = (): void => void window.api.call('social:signIn', email, password).then(onDone).catch(() => undefined)
-    window.addEventListener('focus', retry)
-    return () => window.removeEventListener('focus', retry)
-  }, [mode, email, password, onDone])
-
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
     setBusy(true)
     setMsg('')
     try {
-      if (mode === 'in' || mode === 'confirm') onDone(await window.api.call('social:signIn', email, password))
-      else if (mode === 'up') {
-        const s = await window.api.call('social:signUp', email, password, name)
-        if (s.pending) go('confirm')
-        else onDone(s)
+      if (mode === 'in') {
+        onDone(await window.api.call('social:signIn', email, password))
       } else if (mode === 'forgot') {
         await window.api.call('social:recover', email)
         go('reset', 'Si el correo tiene cuenta, te enviamos un código. Escríbelo con tu contraseña nueva.')
@@ -56,17 +44,15 @@ function SocialLogin({ onDone }: { onDone: (s: SocialStatus) => void }): ReactNo
     setBusy(false)
   }
 
-  const title = { in: 'Entra al apartado social', up: 'Crea tu cuenta social', confirm: 'Confirma tu correo', forgot: 'Recupera tu contraseña', reset: 'Elige una contraseña nueva' }[mode]
-  const cta = { in: 'Entrar', up: 'Crear cuenta', confirm: 'Ya confirmé, entrar', forgot: 'Enviar código', reset: 'Cambiar contraseña' }[mode]
-  const needsPass = mode === 'in' || mode === 'up' || mode === 'reset'
+  const title = { in: 'Entra al apartado social', forgot: 'Recupera tu contraseña', reset: 'Elige una contraseña nueva' }[mode]
+  const cta = { in: 'Entrar', forgot: 'Enviar código', reset: 'Cambiar contraseña' }[mode]
+  const needsPass = mode !== 'forgot'
 
   return (
     <form className="soc-login" onSubmit={(e) => void submit(e)}>
       <h3>{title}</h3>
-      {mode === 'in' || mode === 'up' ? <p className="soc-hint">Es una cuenta aparte del acceso a la app: la usan tus compañeros para verte y leerte.</p> : null}
-      {mode === 'up' && <input placeholder="Nombre visible" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required />}
-      {mode === 'confirm' && <p className="soc-hint">Abre el enlace que enviamos a <b>{email}</b> y vuelve aquí: entrarás sin escribir ningún código. Si el enlace abre una página con error, la cuenta queda confirmada igual.</p>}
-      {mode !== 'confirm' && <input type="email" placeholder="Correo" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />}
+      {mode === 'in' ? <p className="soc-hint">Es una cuenta aparte del acceso a la app: la usan tus compañeros para verte y leerte.</p> : null}
+      <input type="email" placeholder="Correo" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
       {mode === 'reset' && <input placeholder="Código del correo" value={code} inputMode="numeric" maxLength={10} onChange={(e) => setCode(e.target.value)} required autoComplete="one-time-code" />}
       {needsPass && <input type="password" placeholder={mode === 'reset' ? 'Contraseña nueva (mín. 6)' : 'Contraseña (mín. 6)'} value={password} minLength={6} onChange={(e) => setPassword(e.target.value)} required autoComplete={mode === 'in' ? 'current-password' : 'new-password'} />}
       {msg && <div className="soc-msg">{msg}</div>}
@@ -74,12 +60,8 @@ function SocialLogin({ onDone }: { onDone: (s: SocialStatus) => void }): ReactNo
         {busy ? 'Un momento…' : cta}
       </button>
       {mode === 'in' && <button type="button" className="soc-link" onClick={() => go('forgot')}>¿Olvidaste tu contraseña?</button>}
-      {(mode === 'in' || mode === 'up') && (
-        <button type="button" className="soc-link" onClick={() => go(mode === 'in' ? 'up' : 'in')}>
-          {mode === 'in' ? '¿No tienes cuenta? Regístrate' : '¿Ya tienes cuenta? Entra'}
-        </button>
-      )}
-      {(mode === 'confirm' || mode === 'forgot' || mode === 'reset') && <button type="button" className="soc-link" onClick={() => go('in')}>Volver a entrar</button>}
+      {mode === 'in' && <p className="soc-hint">El registro público está temporalmente deshabilitado. Si no tienes cuenta, pídesela al administrador.</p>}
+      {mode !== 'in' && <button type="button" className="soc-link" onClick={() => go('in')}>Volver a entrar</button>}
     </form>
   )
 }

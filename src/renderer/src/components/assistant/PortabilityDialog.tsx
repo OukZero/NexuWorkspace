@@ -1,27 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { KxComparison, KxImport, KxInspection, KxItem, KxItemAction, KxLogEntry, KxMailStatus, KxMatchStatus, KxMode, KxOpenResult, KxPreview, KxProject } from '../../../../shared/types'
+import type { KxComparison, KxImport, KxItem, KxItemAction, KxLogEntry, KxMailStatus, KxMatchStatus, KxPreview, KxProject } from '../../../../shared/types'
 import { useUi } from '../../ui'
+import { ExportFlow, ImportFlow } from './KxProject'
 
 const MATCH: Record<KxMatchStatus, string> = { vigente: 'Vigente', modificado: 'Modificado', obsoleto: 'Obsoleto', 'no-encontrado': 'No encontrado', contradictorio: 'Contradictorio', revision: 'Pendiente de revisión' }
 const KIND: Record<KxItem['kind'], string> = { fact: 'Hecho', decision: 'Decisión', proposal: 'Propuesta sin confirmar', summary: 'Resumen', observation: 'Observación', history: 'Historial' }
 const BASIS: Record<KxItem['basis'], string> = { 'verified-code': 'verificado en el código', 'user-confirmed': 'confirmado por el usuario', derived: 'derivado de evidencia', inferred: 'inferido', unknown: 'desconocido', outdated: 'desactualizado' }
 const STATE: Record<KxItem['state'], string> = { imported: 'Importado (sin aplicar)', adopted: 'Adoptado', proposed: 'Enviado a propuestas', dismissed: 'Descartado', duplicate: 'Duplicado' }
-const COUNT: Record<string, string> = { archivos: 'archivos', dependencias: 'dependencias', vinculos: 'vínculos', fact: 'hechos', decision: 'decisiones', proposal: 'propuestas', summary: 'resúmenes', observation: 'observaciones', history: 'historial', cerebro: 'del Cerebro' }
-const counts = (c: Record<string, number>): string => Object.entries(c).map(([k, v]) => `${COUNT[k] ?? k}: ${v}`).join(', ')
 const kb = (n: number): string => `${Math.max(1, Math.round(n / 1024))} KB`
 const when = (t: number): string => new Date(t).toLocaleString()
 
 type Tab = 'export' | 'import' | 'log'
 
-export function PortabilityDialog({ onClose }: { onClose(): void }): ReactNode {
+export function PortabilityDialog({ onClose, onAsk }: { onClose(): void; onAsk?(projectId: number, text: string): void }): ReactNode {
   const [tab, setTab] = useState<Tab>('export')
   return (
     <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog asst-dialog asst-kx" role="dialog" aria-modal="true" aria-labelledby="kx-title">
         <h2 id="kx-title">Portabilidad del conocimiento</h2>
         <p className="asst-hint">
-          Lleva a otra instalación lo que NexuWorkspace sabe de un proyecto. No incluye código fuente, credenciales, archivos sensibles, conversaciones ni tu memoria personal. Nada sale sin que lo pidas tú.
+          Lleva un proyecto a otra instalación: su conocimiento y, si eliges «Proyecto completo», también sus archivos. Nunca incluye credenciales, archivos sensibles, conversaciones ni tu memoria personal. Nada sale sin que lo pidas tú.
         </p>
         <div className="asst-kx-tabs" role="tablist">
           {(['export', 'import', 'log'] as const).map((t) => (
@@ -30,121 +29,11 @@ export function PortabilityDialog({ onClose }: { onClose(): void }): ReactNode {
             </button>
           ))}
         </div>
-        {tab === 'export' ? <ExportTab /> : tab === 'import' ? <ImportTab /> : <LogTab />}
+        {tab === 'export' ? <ExportFlow mail={(preview, pass, passOk, encrypted) => <MailSection preview={preview} pass={pass} passOk={passOk} encrypted={encrypted} />} /> : tab === 'import' ? <ImportTab onAsk={onAsk} /> : <LogTab />}
         <div className="asst-actions">
           <button className="btn" onClick={onClose}>Cerrar</button>
         </div>
       </div>
-    </div>
-  )
-}
-
-function ExportTab(): ReactNode {
-  const ui = useUi()
-  const [projects, setProjects] = useState<KxProject[] | null>(null)
-  const [pid, setPid] = useState(0)
-  const [mode, setMode] = useState<KxMode>('knowledge')
-  const [include, setInclude] = useState({ proposals: true, observations: true, history: true })
-  const [preview, setPreview] = useState<KxPreview | null>(null)
-  const [view, setView] = useState<{ path: string; text: string } | null>(null)
-  const [encrypt, setEncrypt] = useState(false)
-  const [pass, setPass] = useState('')
-  const [pass2, setPass2] = useState('')
-  const [busy, setBusy] = useState('')
-  const [note, setNote] = useState('')
-
-  useEffect(() => {
-    void ui.run('personal:kx-projects').then((r) => {
-      setProjects(r ?? [])
-      setPid(r?.find((p) => p.ready)?.id ?? 0)
-    })
-    // solo al abrir: un aviso cambia `ui` y no debe pisar el proyecto elegido
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  const reset = (): void => {
-    setPreview(null)
-    setView(null)
-    setNote('')
-  }
-  const generate = async (): Promise<void> => {
-    reset()
-    setBusy('Preparando el paquete…')
-    const r = await ui.run('personal:kx-preview', { projectId: pid, mode, include })
-    setBusy('')
-    if (r) setPreview(r)
-  }
-  const passOk = !encrypt || (pass.length >= 10 && pass === pass2)
-  const save = async (): Promise<void> => {
-    if (!preview) return
-    setBusy('Guardando…')
-    const r = await ui.run('personal:kx-export', preview.previewId, encrypt ? pass : undefined)
-    setBusy('')
-    if (r) setNote(r.canceled ? 'Guardado cancelado: no se ha escrito nada.' : `Guardado en ${r.path} (${kb(r.size)}${r.encrypted ? ', cifrado' : ', sin cifrar'}).`)
-  }
-  const chosen = projects?.find((p) => p.id === pid)
-
-  if (!projects) return <p className="asst-hint" role="status">Cargando proyectos…</p>
-  if (!projects.length) return <p className="asst-hint">Aún no hay carpetas autorizadas. Añade una en «Carpetas autorizadas», prepárala y explórala.</p>
-  return (
-    <div className="asst-kx-body">
-      <label className="asst-kx-field">
-        Proyecto
-        <select value={pid} onChange={(e) => (setPid(Number(e.target.value)), reset())}>
-          <option value={0}>Elige un proyecto…</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id} disabled={!p.ready}>{p.name}{p.ready ? '' : ` — ${p.reason}`}</option>
-          ))}
-        </select>
-      </label>
-      <fieldset>
-        <legend>Qué exportar</legend>
-        <label><input type="radio" name="kx-mode" checked={mode === 'knowledge'} onChange={() => (setMode('knowledge'), reset())} /> Conocimiento: resúmenes, hechos, decisiones, relaciones e historial</label>
-        <label><input type="radio" name="kx-mode" checked={mode === 'continuity'} onChange={() => (setMode('continuity'), reset())} /> Continuidad completa: además, estructura, flujos, comandos, configuración e integraciones</label>
-        {(['proposals', 'observations', 'history'] as const).map((k) => (
-          <label key={k}>
-            <input type="checkbox" checked={include[k]} onChange={(e) => (setInclude({ ...include, [k]: e.target.checked }), reset())} />{' '}
-            {k === 'proposals' ? 'Propuestas pendientes (marcadas como sin confirmar)' : k === 'observations' ? 'Observaciones de la carpeta' : 'Historial y planes'}
-          </label>
-        ))}
-      </fieldset>
-      <button className="btn" disabled={!pid || !chosen?.ready || !!busy} onClick={() => void generate()}>Revisar contenido</button>
-      {busy && <p className="asst-hint" role="status">{busy}</p>}
-      {preview && (
-        <section aria-label="Revisión del paquete">
-          <h3>Revisión antes de exportar</h3>
-          <p>{preview.files.length} archivos · {kb(preview.size)} · {counts(preview.counts)}</p>
-          {preview.warnings.map((w) => <p key={w} className="asst-kx-warn">{w}</p>)}
-          {preview.findings.length ? (
-            <ul className="asst-kx-warn">{preview.findings.map((f) => <li key={f}>{f}</li>)}</ul>
-          ) : (
-            <p className="asst-hint">No se detectaron secretos. La detección es por patrones: revisa los archivos.</p>
-          )}
-          <ul className="asst-kx-files">
-            {preview.files.map((f) => (
-              <li key={f.path}>
-                <button className="btn sm ghost" onClick={() => void ui.run('personal:kx-preview-file', preview.previewId, f.path).then((t) => t !== undefined && setView({ path: f.path, text: t }))}>{f.path}</button>
-              </li>
-            ))}
-          </ul>
-          {view && (
-            <>
-              <b>{view.path}</b>
-              <pre className="asst-kx-view" tabIndex={0}>{view.text}</pre>
-            </>
-          )}
-          <label><input type="checkbox" checked={encrypt} onChange={(e) => setEncrypt(e.target.checked)} /> Cifrar con contraseña</label>
-          {encrypt && (
-            <div className="asst-kx-row">
-              <input type="password" aria-label="Contraseña" placeholder="Contraseña (mín. 10)" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} />
-              <input type="password" aria-label="Repite la contraseña" placeholder="Repítela" autoComplete="new-password" value={pass2} onChange={(e) => setPass2(e.target.value)} />
-              <small className="asst-hint">No se guarda en ningún sitio: si la pierdes, el paquete no se puede abrir.</small>
-            </div>
-          )}
-          <button className="btn primary" disabled={!passOk || !!busy} onClick={() => void save()}>Guardar en archivo…</button>
-          {note && <p role="status">{note}</p>}
-          <MailSection preview={preview} pass={encrypt ? pass : undefined} passOk={passOk} encrypted={encrypt} />
-        </section>
-      )}
     </div>
   )
 }
@@ -201,17 +90,11 @@ function MailSection({ preview, pass, passOk, encrypted }: { preview: KxPreview;
   )
 }
 
-function ImportTab(): ReactNode {
+function ImportTab({ onAsk }: { onAsk?(projectId: number, text: string): void }): ReactNode {
   const ui = useUi()
   const [imports, setImports] = useState<KxImport[] | null>(null)
   const [projects, setProjects] = useState<KxProject[]>([])
-  const [locked, setLocked] = useState<{ token: string; fileName: string; error: string } | null>(null)
-  const [found, setFound] = useState<KxInspection | null>(null)
-  const [target, setTarget] = useState(0)
-  const [pass, setPass] = useState('')
   const [open, setOpen] = useState(0)
-  const [note, setNote] = useState('')
-  const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
     setImports((await ui.run('personal:kx-imports')) ?? [])
@@ -221,88 +104,9 @@ function ImportTab(): ReactNode {
     void load()
   }, [load])
 
-  const take = (r: KxOpenResult | undefined): void => {
-    if (!r) return
-    if (r.status === 'canceled') return setNote('No se eligió ningún archivo.')
-    if (r.status === 'locked') return setLocked(r)
-    setLocked(null)
-    setPass('')
-    setFound(r.inspection)
-    setTarget(r.inspection.candidates[0]?.projectId ?? 0)
-  }
-  const choose = async (): Promise<void> => {
-    setNote('')
-    setFound(null)
-    setLocked(null)
-    setBusy('Comprobando el paquete…')
-    const r = await ui.run('personal:kx-open')
-    setBusy('')
-    take(r)
-  }
-  const confirm = async (): Promise<void> => {
-    if (!found) return
-    setBusy('Importando…')
-    const r = await ui.run('personal:kx-import', found.token, target)
-    setBusy('')
-    if (!r) return
-    setFound(null)
-    setNote(`Importado «${r.name}»: ${r.items} elementos, ${r.duplicates} duplicados, ${r.conflicts} conflictos. Nada se ha dado por confirmado.`)
-    setOpen(r.id)
-    await load()
-  }
-  const cancel = async (): Promise<void> => {
-    if (found) await ui.run('personal:kx-discard', found.token)
-    setFound(null)
-    setLocked(null)
-    setNote('Importación cancelada: no se ha guardado nada.')
-  }
-
   return (
     <div className="asst-kx-body">
-      <button className="btn" disabled={!!busy} onClick={() => void choose()}>Elegir paquete…</button>
-      {busy && <p className="asst-hint" role="status">{busy}</p>}
-      {locked && (
-        <form
-          className="asst-kx-row"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void ui.run('personal:kx-unlock', locked.token, pass).then(take)
-          }}
-        >
-          <span>«{locked.fileName}» está cifrado.</span>
-          <input type="password" aria-label="Contraseña del paquete" value={pass} onChange={(e) => setPass(e.target.value)} />
-          <button className="btn sm primary" disabled={!pass}>Abrir</button>
-          <button type="button" className="btn sm" onClick={() => void cancel()}>Cancelar</button>
-          {locked.error && <p className="asst-error" role="alert">{locked.error}</p>}
-        </form>
-      )}
-      {found && (
-        <section aria-label="Resumen del paquete">
-          <h3>{found.name}</h3>
-          <p>{found.mode === 'continuity' ? 'Continuidad completa' : 'Solo conocimiento'} · exportado el {when(found.createdAt)} · formato v{found.schemaVersion} · {found.encrypted ? 'cifrado' : 'sin cifrar'} · integridad correcta</p>
-          <p>{counts(found.counts)}</p>
-          {found.warnings.map((w) => <p key={w} className="asst-kx-warn">{w}</p>)}
-          {found.duplicateOf ? (
-            <p className="asst-kx-warn">Este paquete ya está importado.</p>
-          ) : (
-            <label className="asst-kx-field">
-              Asociar a un proyecto local
-              <select value={target} onChange={(e) => setTarget(Number(e.target.value))}>
-                <option value={0}>Sin asociar por ahora</option>
-                {projects.filter((p) => p.ready).map((p) => {
-                  const c = found.candidates.find((x) => x.projectId === p.id)
-                  return <option key={p.id} value={p.id}>{p.name}{c ? ` — ${c.why}` : ''}</option>
-                })}
-              </select>
-            </label>
-          )}
-          <div className="asst-kx-row">
-            <button className="btn primary" disabled={!!found.duplicateOf || !!busy} onClick={() => void confirm()}>Importar</button>
-            <button className="btn" onClick={() => void cancel()}>Cancelar</button>
-          </div>
-        </section>
-      )}
-      {note && <p role="status">{note}</p>}
+      <ImportFlow projects={projects} onImported={(id) => (id && setOpen(id), void load())} onAsk={onAsk} />
       <h3>Conocimiento importado</h3>
       {!imports ? (
         <p className="asst-hint" role="status">Cargando…</p>

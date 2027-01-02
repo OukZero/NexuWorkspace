@@ -1,3 +1,4 @@
+import { recoverSandboxes } from './features/personal/conversations'
 import { APP_ID } from './appid'
 import { app, dialog, globalShortcut, shell } from 'electron'
 import { execFile } from 'child_process'
@@ -158,6 +159,8 @@ if (!gotLock) {
     if (db.heartbeat) for (const e of db.entries) if (!e.end) e.end = Math.max(e.start, db.heartbeat)
     await auth.initAuth() // sin sesión válida el renderer solo muestra el login y el IPC rechaza todo lo demás
     createWindows()
+    // sin prisa: limpia lo que dejó una comprobación aislada cortada por el cierre anterior
+    setTimeout(() => void recoverSandboxes().catch(() => undefined), 8000).unref()
     if (TEST_MODE) return // sin bandeja, atajos globales, actualizador, Telegram ni sondeos periódicos
     initTray(openWhatsApp)
     applyLoginItem()

@@ -1,6 +1,49 @@
 -- Esquema del apartado social. Pégalo en Supabase > SQL Editor > Run (se puede ejecutar más de una vez).
 
--- Perfil público de cada usuario (el nombre que ven los demás)
+-- ANTES ejecuta supabase/access.sql (aquí se consulta app_access).
+
+do $$ begin
+  if to_regclass('public.app_access') is null then raise exception 'Ejecuta primero supabase/access.sql'; end if;
+end $$;
+
+-- QUIÉN PUEDE USAR SOCIAL. El registro público está suspendido: tener una cuenta ya no basta para ver ni escribir nada.
+-- La primera vez que se ejecuta se conservan las cuentas que ya existían (correo confirmado); las posteriores no entran solas.
+-- REVISA la lista después de ejecutarlo: el registro estaba abierto y puede haber cuentas desconocidas.
+--   select u.email, u.created_at, m.active from public.social_members m join auth.users u on u.id = m.user_id order by u.created_at;
+-- HABILITAR a alguien nuevo (créale antes la cuenta en el panel, Authentication → Add user):
+--   insert into public.social_members (user_id) select id from auth.users where email = 'correo@ejemplo.com'
+--   on conflict (user_id) do update set active = true;
+-- RETIRAR (no borra su cuenta ni sus datos):
+--   update public.social_members set active = false where user_id = (select id from auth.users where email = 'correo@ejemplo.com');
+do $$ begin
+  if to_regclass('public.social_members') is null then
+    create table public.social_members (
+      user_id uuid primary key references auth.users(id) on delete cascade,
+      active boolean not null default true,
+      added_at timestamptz not null default now()
+    );
+    insert into public.social_members (user_id) select id from auth.users where email_confirmed_at is not null;
+  end if;
+end $$;
+alter table public.social_members enable row level security;
+drop policy if exists "ves tu propia membresía" on public.social_members;
+create policy "ves tu propia membresía" on public.social_members for select to authenticated using (auth.uid() = user_id);
+revoke all on public.social_members from anon, authenticated;
+grant select on public.social_members to authenticated;
+
+-- Única regla de autorización de Social. Si la persona está en app_access, manda app_access (retirarla allí la retira
+-- también aquí); si no, vale su membresía de Social. security definer: lee las dos tablas sin abrirlas a nadie.
+create or replace function public.can_use_social() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select a.active and (a.expires_at is null or a.expires_at > now()) from public.app_access a where a.user_id = auth.uid()),
+    exists (select 1 from public.social_members s where s.user_id = auth.uid() and s.active)
+  )
+$$;
+revoke all on function public.can_use_social() from public, anon;
+grant execute on function public.can_use_social() to authenticated;
+
+-- Perfil de cada usuario (el nombre que ven los demás miembros)
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 40),
@@ -33,16 +76,16 @@ alter table public.profiles enable row level security;
 alter table public.posts enable row level security;
 
 drop policy if exists "perfiles visibles para usuarios con sesión" on public.profiles;
-create policy "perfiles visibles para usuarios con sesión" on public.profiles for select to authenticated using (true);
+create policy "perfiles visibles para usuarios con sesión" on public.profiles for select to authenticated using (auth.uid() = id or (select public.can_use_social()));
 drop policy if exists "editas solo tu perfil" on public.profiles;
-create policy "editas solo tu perfil" on public.profiles for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+create policy "editas solo tu perfil" on public.profiles for update to authenticated using (auth.uid() = id and (select public.can_use_social())) with check (auth.uid() = id);
 
 drop policy if exists "feed visible para usuarios con sesión" on public.posts;
-create policy "feed visible para usuarios con sesión" on public.posts for select to authenticated using (true);
+create policy "feed visible para usuarios con sesión" on public.posts for select to authenticated using ((select public.can_use_social()));
 drop policy if exists "publicas solo como tú" on public.posts;
-create policy "publicas solo como tú" on public.posts for insert to authenticated with check (auth.uid() = user_id);
+create policy "publicas solo como tú" on public.posts for insert to authenticated with check (auth.uid() = user_id and (select public.can_use_social()));
 drop policy if exists "borras solo lo tuyo" on public.posts;
-create policy "borras solo lo tuyo" on public.posts for delete to authenticated using (auth.uid() = user_id);
+create policy "borras solo lo tuyo" on public.posts for delete to authenticated using (auth.uid() = user_id and (select public.can_use_social()));
 
 -- Permisos de tabla para usuarios con sesión (sin esto: «permission denied for table»). RLS sigue limitando las filas.
 grant usage on schema public to authenticated;
@@ -58,7 +101,7 @@ on conflict (id) do nothing;
 -- La app también crea tu perfil si falta
 grant insert on public.profiles to authenticated;
 drop policy if exists "creas solo tu perfil" on public.profiles;
-create policy "creas solo tu perfil" on public.profiles for insert to authenticated with check (auth.uid() = id);
+create policy "creas solo tu perfil" on public.profiles for insert to authenticated with check (auth.uid() = id and (select public.can_use_social()));
 
 -- Oficina compartida de la plaza: una sola fila que edita todo el equipo
 create table if not exists public.plaza_layout (
@@ -74,11 +117,11 @@ alter table public.plaza_layout add column if not exists rot text[];
 alter table public.plaza_layout add column if not exists lights text[];
 alter table public.plaza_layout enable row level security;
 drop policy if exists "oficina visible" on public.plaza_layout;
-create policy "oficina visible" on public.plaza_layout for select to authenticated using (true);
+create policy "oficina visible" on public.plaza_layout for select to authenticated using ((select public.can_use_social()));
 drop policy if exists "oficina creada por el equipo" on public.plaza_layout;
-create policy "oficina creada por el equipo" on public.plaza_layout for insert to authenticated with check (auth.uid() = updated_by);
+create policy "oficina creada por el equipo" on public.plaza_layout for insert to authenticated with check (auth.uid() = updated_by and (select public.can_use_social()));
 drop policy if exists "oficina editada por el equipo" on public.plaza_layout;
-create policy "oficina editada por el equipo" on public.plaza_layout for update to authenticated using (true) with check (auth.uid() = updated_by);
+create policy "oficina editada por el equipo" on public.plaza_layout for update to authenticated using ((select public.can_use_social())) with check (auth.uid() = updated_by);
 grant select, insert, update on public.plaza_layout to authenticated;
 
 -- Copia de la distribución actual de la oficina (muebles, suelos y orientaciones; 28 filas, con salón y cocina). Solo se inserta si no hay ninguna,
@@ -200,18 +243,22 @@ alter table public.plaza_offices drop constraint if exists plaza_offices_room_ch
 alter table public.plaza_offices add constraint plaza_offices_room_check check (room between 1 and 10);
 alter table public.plaza_offices enable row level security;
 drop policy if exists "oficinas visibles" on public.plaza_offices;
-create policy "oficinas visibles" on public.plaza_offices for select to authenticated using (true);
+create policy "oficinas visibles" on public.plaza_offices for select to authenticated using ((select public.can_use_social()));
 drop policy if exists "reclamas solo para ti" on public.plaza_offices;
-create policy "reclamas solo para ti" on public.plaza_offices for insert to authenticated with check (auth.uid() = owner_id);
+create policy "reclamas solo para ti" on public.plaza_offices for insert to authenticated with check (auth.uid() = owner_id and (select public.can_use_social()));
 drop policy if exists "editas solo tu oficina" on public.plaza_offices;
-create policy "editas solo tu oficina" on public.plaza_offices for update to authenticated using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "editas solo tu oficina" on public.plaza_offices for update to authenticated using (auth.uid() = owner_id and (select public.can_use_social())) with check (auth.uid() = owner_id);
 drop policy if exists "la quita su dueño o un admin" on public.plaza_offices;
 create policy "la quita su dueño o un admin" on public.plaza_offices for delete to authenticated
-  using (auth.uid() = owner_id or exists (select 1 from public.plaza_admins a where a.user_id = auth.uid()));
+  using ((select public.can_use_social()) and (auth.uid() = owner_id or exists (select 1 from public.plaza_admins a where a.user_id = auth.uid())));
 grant select, insert, update, delete on public.plaza_offices to authenticated;
 
--- Plaza en tiempo real: canal privado, solo usuarios con sesión pueden leer y escribir presencia
+-- Plaza en tiempo real: canal privado «plaza», solo miembros. Los mensajes «privados» viajan por este mismo canal y se
+-- filtran en cada cliente: entre miembros NO son confidenciales.
 drop policy if exists "plaza lectura" on realtime.messages;
-create policy "plaza lectura" on realtime.messages for select to authenticated using (true);
+create policy "plaza lectura" on realtime.messages for select to authenticated using (realtime.topic() = 'plaza' and (select public.can_use_social()));
 drop policy if exists "plaza escritura" on realtime.messages;
-create policy "plaza escritura" on realtime.messages for insert to authenticated with check (true);
+create policy "plaza escritura" on realtime.messages for insert to authenticated with check (realtime.topic() = 'plaza' and (select public.can_use_social()));
+
+-- Sin sesión no hay ningún permiso sobre las tablas de Social (además de las reglas de fila).
+revoke all on public.profiles, public.posts, public.plaza_layout, public.plaza_offices from anon;
